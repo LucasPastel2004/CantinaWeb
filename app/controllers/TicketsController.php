@@ -154,8 +154,19 @@ class TicketsController extends Controller
     }
 
     /**
+     * Normaliza e valida o modo de corte para bobina térmica 80mm ('ficha' ou 'continuo')
+     */
+    protected function normalizarModoCorte(?string $corte, string $padrao = 'ficha'): string
+    {
+        if (is_string($corte) && in_array(strtolower(trim($corte)), ['ficha', 'continuo'], true)) {
+            return strtolower(trim($corte));
+        }
+        return $padrao;
+    }
+
+    /**
      * Espelho de Impressão de Tickets do Turno (/operacional/tickets/lote)
-     * Suporta ?formato=a4 (Folha A4 em grade) e ?formato=80mm (Bobina contínua)
+     * Suporta ?formato=a4 (Folha A4 em grade) e ?formato=80mm (Bobina com corte por ficha ou contínuo)
      */
     public function lote(): void
     {
@@ -163,6 +174,7 @@ class TicketsController extends Controller
         $dataConsumo = $this->normalizarData($_GET['data'] ?? null, $hoje);
         $turnoConsumo = $this->normalizarTurno($_GET['turno'] ?? null);
         $formato = $this->normalizarFormato($_GET['formato'] ?? null, 'a4');
+        $modoCorte = $this->normalizarModoCorte($_GET['corte'] ?? null, 'ficha');
 
         $tickets = Ticket::listarPorTurnoEData($dataConsumo, $turnoConsumo);
 
@@ -181,7 +193,8 @@ class TicketsController extends Controller
             'data'    => $dataConsumo,
             'turno'   => $turnoConsumo,
             'baseUrl' => $baseUrl,
-            'formato' => $formato
+            'formato' => $formato,
+            'corte'   => $modoCorte
         ];
 
         $html = ($formato === '80mm')
@@ -205,8 +218,10 @@ class TicketsController extends Controller
         $dataConsumo = $this->normalizarData($_GET['data'] ?? null, $hoje);
         $turnoConsumo = $this->normalizarTurno($_GET['turno'] ?? null);
         $formato = $this->normalizarFormato($_GET['formato'] ?? null, 'a4');
+        $modoCorte = $this->normalizarModoCorte($_GET['corte'] ?? null, 'ficha');
 
-        $this->redirect('/operacional/tickets/lote?formato=' . urlencode($formato) . '&data=' . urlencode($dataConsumo) . '&turno=' . urlencode($turnoConsumo));
+        $corteQuery = ($formato === '80mm' || isset($_GET['corte'])) ? '&corte=' . urlencode($modoCorte) : '';
+        $this->redirect('/operacional/tickets/lote?formato=' . urlencode($formato) . $corteQuery . '&data=' . urlencode($dataConsumo) . '&turno=' . urlencode($turnoConsumo));
     }
 
     /**
@@ -219,6 +234,7 @@ class TicketsController extends Controller
         $dataConsumo = $this->normalizarData($_GET['data'] ?? null, $hoje);
         $turnoConsumo = $this->normalizarTurno($_GET['turno'] ?? null);
         $formato = $this->normalizarFormato($_GET['formato'] ?? null, 'a4');
+        $modoCorte = $this->normalizarModoCorte($_GET['corte'] ?? null, 'ficha');
 
         $tickets = Ticket::listarPorTurnoEData($dataConsumo, $turnoConsumo, $turmaId > 0 ? $turmaId : null);
 
@@ -238,7 +254,8 @@ class TicketsController extends Controller
             'turno'    => $turnoConsumo,
             'turma_id' => $turmaId,
             'baseUrl'  => $baseUrl,
-            'formato'  => $formato
+            'formato'  => $formato,
+            'corte'    => $modoCorte
         ];
 
         $html = ($formato === '80mm')
@@ -263,8 +280,10 @@ class TicketsController extends Controller
         $dataConsumo = $this->normalizarData($_GET['data'] ?? null, $hoje);
         $turnoConsumo = $this->normalizarTurno($_GET['turno'] ?? null);
         $formato = $this->normalizarFormato($_GET['formato'] ?? null, 'a4');
+        $modoCorte = $this->normalizarModoCorte($_GET['corte'] ?? null, 'ficha');
 
-        $this->redirect('/operacional/tickets/turma/' . $turmaId . '?formato=' . urlencode($formato) . '&data=' . urlencode($dataConsumo) . '&turno=' . urlencode($turnoConsumo));
+        $corteQuery = ($formato === '80mm' || isset($_GET['corte'])) ? '&corte=' . urlencode($modoCorte) : '';
+        $this->redirect('/operacional/tickets/turma/' . $turmaId . '?formato=' . urlencode($formato) . $corteQuery . '&data=' . urlencode($dataConsumo) . '&turno=' . urlencode($turnoConsumo));
     }
 
     /**
@@ -324,7 +343,8 @@ class TicketsController extends Controller
 
         $baseUrl = $this->getBaseUrl();
         $html = PdfService::gerarEspelhoTicketIndividualHtml($ticket, [
-            'baseUrl' => $baseUrl
+            'baseUrl' => $baseUrl,
+            'corte'   => 'ficha'
         ]);
 
         if (!headers_sent()) {

@@ -45,30 +45,25 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
             </span>
         </div>
     </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-        <!-- Folha A4 (Grade de Fichas para Impressora Comum e Exportação em PDF) -->
-        <a href="<?php echo $baseUrl; ?>/operacional/tickets/lote?formato=a4&data=<?php echo urlencode($dataConsumo); ?>&turno=<?php echo urlencode($turnoConsumo); ?>" 
-           target="_blank"
-           class="btn btn-enterprise btn-primary btn-sm"
-           title="Visualizar, imprimir ou exportar fichas em Folha A4 (grade de 8 tickets por folha)">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" class="me-1">
+    <div class="d-flex align-items-center gap-2 flex-wrap position-relative" id="wrapperMenuEmissaoTickets">
+        <!-- Botão Único Seletor de Impressão / PDF (Padrão DRE) -->
+        <button type="button"
+                id="btnImprimirTickets"
+                onclick="alternarMenuEmissaoTickets(event, null, '', this)"
+                class="btn btn-enterprise btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2"
+                style="height: 33px;"
+                aria-expanded="false"
+                aria-haspopup="true"
+                title="Escolher formato de impressão dos tickets (Bobina Térmica 80mm ou Folha A4)">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/>
                 <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/>
             </svg>
-            Imprimir / Salvar PDF (A4)
-        </a>
-
-        <!-- Bobina Térmica 80mm -->
-        <a href="<?php echo $baseUrl; ?>/operacional/tickets/lote?formato=80mm&data=<?php echo urlencode($dataConsumo); ?>&turno=<?php echo urlencode($turnoConsumo); ?>" 
-           target="_blank"
-           class="btn btn-enterprise btn-secondary btn-sm"
-           title="Abrir bobina contínua 80mm para impressora térmica de cupom ou PDF">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" class="me-1">
-                <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/>
-                <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/>
+            <span>Imprimir / Salvar PDF</span>
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" class="ms-1" aria-hidden="true">
+                <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
             </svg>
-            Bobina Térmica (80mm)
-        </a>
+        </button>
     </div>
 </div>
 
@@ -217,22 +212,24 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
                                 <?php endif; ?>
                             </td>
                             <td class="text-end pe-3">
-                                <div class="d-inline-flex gap-1">
-                                    <a href="<?php echo $baseUrl; ?>/operacional/tickets/turma/<?php echo (int)$tg['turma_id']; ?>?formato=a4&data=<?php echo urlencode($dataConsumo); ?>&turno=<?php echo urlencode($turnoConsumo); ?>" 
-                                       target="_blank"
-                                       class="btn btn-enterprise btn-primary btn-sm py-0 px-2"
-                                       style="font-size: 11px;"
-                                       title="Imprimir ou salvar em PDF as fichas desta turma em Folha A4">
-                                        Imprimir / PDF A4
-                                    </a>
-                                    <a href="<?php echo $baseUrl; ?>/operacional/tickets/turma/<?php echo (int)$tg['turma_id']; ?>?formato=80mm&data=<?php echo urlencode($dataConsumo); ?>&turno=<?php echo urlencode($turnoConsumo); ?>" 
-                                       target="_blank"
-                                       class="btn btn-enterprise btn-secondary btn-sm py-0 px-2"
-                                       style="font-size: 11px;"
-                                       title="Imprimir ou salvar em PDF a bobina contínua 80mm desta turma">
-                                        80mm
-                                    </a>
-                                </div>
+                                <button type="button"
+                                        class="btn btn-enterprise btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-1 py-0 px-2 btn-imprimir-turma-seletor"
+                                        style="font-size: 11px; height: 26px;"
+                                        data-turma-id="<?php echo (int)$tg['turma_id']; ?>"
+                                        data-turma-nome="<?php echo htmlspecialchars($tg['nome_turma'], ENT_QUOTES, 'UTF-8'); ?>"
+                                        onclick="alternarMenuEmissaoTicketsPorBotao(event, this)"
+                                        aria-expanded="false"
+                                        aria-haspopup="true"
+                                        title="Escolher formato de impressão das fichas desta turma">
+                                    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                        <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/>
+                                        <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/>
+                                    </svg>
+                                    <span>Imprimir</span>
+                                    <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                    </svg>
+                                </button>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -488,7 +485,231 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
     </div>
 </div>
 
+<!-- Menu Popover Unificado de Escolha de Formato de Impressão (Padrão DRE) -->
+<style>
+    .ticket-format-item {
+        display: flex !important;
+        align-items: flex-start !important;
+        gap: 10px !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: 10px 12px !important;
+        margin-bottom: 8px !important;
+        text-align: left !important;
+        white-space: normal !important;
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 6px !important;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+        box-sizing: border-box !important;
+    }
+    .ticket-format-item:last-child {
+        margin-bottom: 0 !important;
+    }
+    .ticket-format-item:hover {
+        background: #f8fafc !important;
+        border-color: #94a3b8 !important;
+    }
+</style>
+<div id="menuOpcoesTickets"
+     role="menu"
+     aria-labelledby="menuOpcoesTicketsTitulo"
+     style="display: none; position: fixed; width: 355px; max-width: calc(100vw - 24px); z-index: 1060; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15); padding: 10px;">
+    <div id="menuOpcoesTicketsTitulo"
+         class="text-microcopy text-uppercase fw-bold text-secondary px-1 pb-2 border-bottom mb-2"
+         style="font-size: 10.5px;">
+        Escolha o formato de impressão dos tickets:
+    </div>
+
+    <!-- Opção 1: Bobina Térmica 80mm — Corte Parcial (Guilhotina) -->
+    <button type="button"
+            role="menuitem"
+            onclick="emitirTickets('80mm', 'ficha', event)"
+            class="ticket-format-item">
+        <span class="d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 30px; height: 30px; border-radius: 6px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; margin-top: 2px;">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M1.92.506a.5.5 0 0 1 .434.14L3 1.293l.646-.647a.5.5 0 0 1 .708 0L5 1.293l.646-.647a.5.5 0 0 1 .708 0L7 1.293l.646-.647a.5.5 0 0 1 .708 0L9 1.293l.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .801.13l.5 1A.5.5 0 0 1 15 2v12a.5.5 0 0 1-.053.224l-.5 1a.5.5 0 0 1-.8.13L13 14.707l-.646.647a.5.5 0 0 1-.708 0L11 14.707l-.646.647a.5.5 0 0 1-.708 0L9 14.707l-.646.647a.5.5 0 0 1-.708 0L7 14.707l-.646.647a.5.5 0 0 1-.708 0L5 14.707l-.646.647a.5.5 0 0 1-.708 0L3 14.707l-.646.647a.5.5 0 0 1-.801-.13l-.5-1A.5.5 0 0 1 1 14V2a.5.5 0 0 1 .053-.224l.5-1a.5.5 0 0 1 .367-.27zm.217 1.338L2 2.118v11.764l.137.274.51-.51a.5.5 0 0 1 .707 0l.646.647.646-.646a.5.5 0 0 1 .708 0l.646.646.646-.646a.5.5 0 0 1 .708 0l.646.646.646-.646a.5.5 0 0 1 .708 0l.646.646.646-.646a.5.5 0 0 1 .708 0l.646.646.646-.646a.5.5 0 0 1 .708 0l.509.509.137-.274V2.118l-.137-.274-.51.51a.5.5 0 0 1-.707 0L12 1.707l-.646.647a.5.5 0 0 1-.708 0L10 1.707l-.646.647a.5.5 0 0 1-.708 0L8 1.707l-.646.647a.5.5 0 0 1-.708 0L6 1.707l-.646.647a.5.5 0 0 1-.708 0L4 1.707l-.646.647a.5.5 0 0 1-.708 0l-.509-.51z"/>
+                <path d="M3 4.5a.5.5 0 0 1 .5-.5h6a.5.5 0 1 1 0 1h-6a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h6a.5.5 0 1 1 0 1h-6a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h6a.5.5 0 1 1 0 1h-6a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5zm8-6a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 0 1h-1a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 0 1h-1a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 0 1h-1a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 0 1h-1a.5.5 0 0 1-.5-.5z"/>
+            </svg>
+        </span>
+        <div style="flex: 1; min-width: 0;">
+            <div class="fw-bold text-dark" style="font-size: 12px; line-height: 1.3; margin-bottom: 3px;">
+                Bobina Térmica 80mm — Corte Parcial (Guilhotina)
+            </div>
+            <div class="text-secondary" style="font-size: 11px; white-space: normal; line-height: 1.35; word-wrap: break-word;">
+                Uma ficha por página para acionar o meio corte (serrilhado) da impressora térmica 80mm automaticamente entre cada ticket.
+            </div>
+        </div>
+    </button>
+
+    <!-- Opção 2: Bobina Térmica 80mm — Fita Contínua -->
+    <button type="button"
+            role="menuitem"
+            onclick="emitirTickets('80mm', 'continuo', event)"
+            class="ticket-format-item">
+        <span class="d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 30px; height: 30px; border-radius: 6px; background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; margin-top: 2px;">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M2 2.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5V3a.5.5 0 0 0-.5-.5H2zM3 3H2v1h1V3z"/>
+                <path d="M5 3.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5zM5.5 7a.5.5 0 0 0 0 1h9a.5.5 0 0 0 0-1h-9zm0 4a.5.5 0 0 0 0 1h9a.5.5 0 0 0 0-1h-9z"/>
+                <path fill-rule="evenodd" d="M1.5 7a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V7zM2 7h1v1H2V7zm0 3.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5H2zm1 .5H2v1h1v-1z"/>
+            </svg>
+        </span>
+        <div style="flex: 1; min-width: 0;">
+            <div class="fw-bold text-dark" style="font-size: 12px; line-height: 1.3; margin-bottom: 3px;">
+                Bobina Térmica 80mm — Fita Contínua
+            </div>
+            <div class="text-secondary" style="font-size: 11px; white-space: normal; line-height: 1.35; word-wrap: break-word;">
+                Imprime todas as fichas em sequência contínua com linha tracejada de recorte, ideal para impressoras sem guilhotina.
+            </div>
+        </div>
+    </button>
+
+    <!-- Opção 3: Folha A4 — Grade de 8 Fichas / Salvar PDF -->
+    <button type="button"
+            role="menuitem"
+            onclick="emitirTickets('a4', '', event)"
+            class="ticket-format-item">
+        <span class="d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 30px; height: 30px; border-radius: 6px; background: #f8fafc; color: #15803d; border: 1px solid #cbd5e1; margin-top: 2px;">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2z"/>
+                <path d="M4.5 10.5A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5zm0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5zm0-2A.5.5 0 0 1 5 6h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5z"/>
+            </svg>
+        </span>
+        <div style="flex: 1; min-width: 0;">
+            <div class="fw-bold text-dark" style="font-size: 12px; line-height: 1.3; margin-bottom: 3px;">
+                Folha A4 — Grade de 8 Fichas / Salvar PDF
+            </div>
+            <div class="text-secondary" style="font-size: 11px; white-space: normal; line-height: 1.35; word-wrap: break-word;">
+                Grade com 8 tickets por folha A4 com guias de recorte para impressora comum ou exportação em PDF.
+            </div>
+        </div>
+    </button>
+</div>
+
 <script>
+let _menuTicketsAbertoBtn = null;
+let _menuTicketsTurmaId = null;
+
+function fecharMenuEmissaoTickets() {
+    const menu = document.getElementById('menuOpcoesTickets');
+    if (menu) {
+        menu.style.display = 'none';
+    }
+    if (_menuTicketsAbertoBtn) {
+        _menuTicketsAbertoBtn.setAttribute('aria-expanded', 'false');
+    }
+    _menuTicketsAbertoBtn = null;
+}
+
+function posicionarMenuEmissaoTickets(btn) {
+    const menu = document.getElementById('menuOpcoesTickets');
+    if (!menu || !btn) return;
+
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = menu.offsetWidth || 355;
+    const menuHeight = menu.offsetHeight || 260;
+
+    let left = Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12);
+    left = Math.max(12, left);
+
+    let top = rect.bottom + 6;
+    if (top + menuHeight > window.innerHeight - 12 && rect.top - menuHeight - 6 >= 12) {
+        top = rect.top - menuHeight - 6;
+    } else if (top + menuHeight > window.innerHeight - 12) {
+        top = Math.max(12, window.innerHeight - menuHeight - 12);
+    }
+
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
+}
+
+function alternarMenuEmissaoTicketsPorBotao(event, btn) {
+    const turmaId = btn && btn.dataset && btn.dataset.turmaId ? parseInt(btn.dataset.turmaId, 10) : null;
+    const turmaNome = btn && btn.dataset && btn.dataset.turmaNome ? btn.dataset.turmaNome : '';
+    alternarMenuEmissaoTickets(event, turmaId, turmaNome, btn);
+}
+
+function alternarMenuEmissaoTickets(event, turmaId, turmaNome, triggerBtn) {
+    if (event && event.preventDefault) event.preventDefault();
+    if (event && event.stopPropagation) event.stopPropagation();
+
+    const menu = document.getElementById('menuOpcoesTickets');
+    const titulo = document.getElementById('menuOpcoesTicketsTitulo');
+    const btn = triggerBtn || (event && event.currentTarget) || document.getElementById('btnImprimirTickets');
+    if (!menu || !btn) return;
+
+    const jaAbertoMesmoBotao = menu.style.display === 'block' && _menuTicketsAbertoBtn === btn;
+    if (jaAbertoMesmoBotao) {
+        fecharMenuEmissaoTickets();
+        return;
+    }
+
+    if (_menuTicketsAbertoBtn && _menuTicketsAbertoBtn !== btn) {
+        _menuTicketsAbertoBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    _menuTicketsTurmaId = (turmaId && turmaId > 0) ? turmaId : null;
+    _menuTicketsAbertoBtn = btn;
+
+    if (titulo) {
+        titulo.textContent = _menuTicketsTurmaId && turmaNome
+            ? 'Formato de impressão — ' + turmaNome + ':'
+            : 'Escolha o formato de impressão dos tickets:';
+    }
+
+    menu.style.display = 'block';
+    posicionarMenuEmissaoTickets(btn);
+    btn.setAttribute('aria-expanded', 'true');
+}
+
+function emitirTickets(formato, modoCorte, event) {
+    if (event && event.preventDefault) event.preventDefault();
+    if (event && event.stopPropagation) event.stopPropagation();
+
+    const inputData = document.getElementById('filtroData');
+    const selectTurno = document.getElementById('filtroTurno');
+    const data = (inputData && inputData.value) ? inputData.value : '<?php echo htmlspecialchars((string)$dataConsumo, ENT_QUOTES, 'UTF-8'); ?>';
+    const turno = (selectTurno && selectTurno.value) ? selectTurno.value : '<?php echo htmlspecialchars((string)$turnoConsumo, ENT_QUOTES, 'UTF-8'); ?>';
+    const baseUrl = '<?php echo htmlspecialchars((string)$baseUrl, ENT_QUOTES, 'UTF-8'); ?>';
+
+    const destino = _menuTicketsTurmaId
+        ? baseUrl + '/operacional/tickets/turma/' + encodeURIComponent(String(_menuTicketsTurmaId))
+        : baseUrl + '/operacional/tickets/lote';
+
+    let query = '?formato=' + encodeURIComponent(formato);
+    if (formato === '80mm' && modoCorte) {
+        query += '&corte=' + encodeURIComponent(modoCorte);
+    }
+    query += '&data=' + encodeURIComponent(data) + '&turno=' + encodeURIComponent(turno);
+
+    fecharMenuEmissaoTickets();
+    window.open(destino + query, '_blank');
+    return false;
+}
+
+document.addEventListener('click', function(e) {
+    const menu = document.getElementById('menuOpcoesTickets');
+    if (menu && menu.style.display === 'block') {
+        const clicouNoMenu = menu.contains(e.target);
+        const clicouNoBotao = _menuTicketsAbertoBtn && _menuTicketsAbertoBtn.contains(e.target);
+        if (!clicouNoMenu && !clicouNoBotao) {
+            fecharMenuEmissaoTickets();
+        }
+    }
+});
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        fecharMenuEmissaoTickets();
+    }
+});
+
+window.addEventListener('resize', fecharMenuEmissaoTickets);
+window.addEventListener('scroll', fecharMenuEmissaoTickets, true);
+
 function abrirModalSegundaVia(ticketId, codigoTicket, alunoNome, viaAtual) {
     document.getElementById('modalTicketId').value = ticketId;
     document.getElementById('modalTicketCodigo').textContent = codigoTicket;

@@ -17,6 +17,9 @@ $logoDataUri = \App\Services\PdfService::getLogoDataUri(true);
 $totalTickets = count($tickets);
 $dataConsumoFmt = !empty($parametros['data']) ? date('d/m/Y', strtotime($parametros['data'])) : date('d/m/Y');
 $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
+$corteParam = strtolower(trim((string)($parametros['corte'] ?? ($_GET['corte'] ?? 'ficha'))));
+$modoCorte = in_array($corteParam, ['ficha', 'continuo'], true) ? $corteParam : 'ficha';
+$modoCorteLabel = ($modoCorte === 'continuo') ? 'Fita Contínua' : 'Corte Parcial por Ficha';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -48,18 +51,109 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
         .no-print-bar {
             background-color: #1e293b;
             color: #ffffff;
-            padding: 8px 16px;
+            padding: 8px 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            width: 200mm;
+            flex-wrap: wrap;
+            gap: 8px;
+            width: 235mm;
             max-width: calc(100% - 32px);
-            margin: 10px auto 16px auto;
+            margin: 10px auto 12px auto;
             border-radius: 6px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
             position: sticky;
             top: 10px;
             z-index: 1000;
+        }
+        .no-print-bar .cut-mode-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            padding: 2px;
+        }
+        .no-print-bar .btn-cut-mode {
+            background: transparent;
+            color: #e2e8f0;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .no-print-bar .btn-cut-mode:hover {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+        .no-print-bar .btn-cut-mode.is-active {
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        /* Painel Recolhível de Orientação da Guilhotina */
+        .guia-guilhotina-panel {
+            display: none;
+            width: 235mm;
+            max-width: calc(100% - 32px);
+            margin: 0 auto 14px auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #1d4ed8;
+            border-radius: 6px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            font-size: 12px;
+            font-weight: 400;
+            color: #1e293b;
+            line-height: 1.45;
+        }
+        .guia-guilhotina-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .guia-guilhotina-title {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .btn-close-guia {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            color: #475569;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-close-guia:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .guia-guilhotina-list {
+            margin: 0;
+            padding-left: 18px;
+        }
+        .guia-guilhotina-list li {
+            margin-bottom: 5px;
+        }
+        .guia-guilhotina-list li:last-child {
+            margin-bottom: 0;
         }
         .no-print-bar .zoom-controls {
             display: inline-flex;
@@ -277,19 +371,46 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
             letter-spacing: 1px;
             user-select: none;
         }
+        .cut-guilhotina-badge {
+            display: none;
+            font-size: 6pt;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            color: #1d4ed8;
+            margin-top: 2px;
+        }
+        body.modo-corte-ficha .cut-separator {
+            background: #f8fafc;
+            border-top: 1px dashed #94a3b8;
+            border-bottom: 1px dashed #94a3b8;
+            padding: 3px 2px;
+            margin: 7px -2mm 5px -2mm;
+            color: #334155;
+        }
+        body.modo-corte-ficha .cut-guilhotina-badge {
+            display: block;
+        }
+        body.modo-corte-continuo .cut-guilhotina-badge {
+            display: none;
+        }
 
         /* Configurações Estritas de Impressão (@media print) */
         @media print {
-            .no-print-bar, .no-print {
+            .no-print-bar, .no-print, .guia-guilhotina-panel {
                 display: none !important;
             }
             .document-zoom-area {
+                display: block !important;
+                overflow: visible !important;
                 zoom: 1 !important;
                 transform: none !important;
             }
-            body {
+            html, body {
                 background-color: #ffffff !important;
                 width: 80mm !important;
+                height: auto !important;
+                min-height: 0 !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 font-weight: 700 !important;
@@ -300,6 +421,8 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
                 color: #000000 !important;
             }
             .receipt-roll {
+                display: block !important;
+                overflow: visible !important;
                 width: 80mm !important;
                 max-width: 80mm !important;
                 margin: 0 !important;
@@ -309,22 +432,49 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
                 background: #ffffff !important;
             }
             .ticket-wrapper {
+                display: block !important;
                 width: 72mm !important;
                 margin: 0 auto !important;
+                padding: 2mm 2mm 3mm 2mm !important;
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
                 font-weight: 700 !important;
                 color: #000000 !important;
             }
+            body.modo-corte-ficha .ticket-wrapper {
+                padding-bottom: 4mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+            body.modo-corte-ficha .ticket-wrapper:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            body.modo-corte-ficha .cut-separator {
+                display: none !important;
+            }
+            body.modo-corte-continuo .ticket-wrapper {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            body.modo-corte-continuo .cut-separator {
+                display: block !important;
+                color: #000000 !important;
+                border: none !important;
+                background: transparent !important;
+            }
+            body.modo-corte-continuo .cut-guilhotina-badge {
+                display: none !important;
+            }
         }
     </style>
 </head>
-<body>
+<body class="<?php echo $modoCorte === 'continuo' ? 'modo-corte-continuo' : 'modo-corte-ficha'; ?>">
 
 <!-- Barra de Controle Superior Padronizada (#1e293b) -->
 <div class="no-print-bar">
     <div style="font-size: 12px; font-weight: 600;">
-        Bobina Térmica (80mm) • <?php echo $totalTickets; ?> ticket(s) • <?php echo htmlspecialchars($dataConsumoFmt); ?> (<?php echo htmlspecialchars($turnoFmt); ?>)
+        Bobina Térmica (80mm) &bull; <span id="labelModoCorteAtual"><?php echo htmlspecialchars($modoCorteLabel, ENT_QUOTES, 'UTF-8'); ?></span> &bull; <?php echo $totalTickets; ?> ticket(s) &bull; <?php echo htmlspecialchars($dataConsumoFmt, ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars($turnoFmt, ENT_QUOTES, 'UTF-8'); ?>)
     </div>
 
     <!-- Controles de Zoom para Conferência -->
@@ -339,13 +489,42 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
         <button type="button" class="btn-zoom" id="btnZoomIn" title="Aumentar Zoom (Ctrl +)" onclick="alterarZoom(0.15)">+</button>
     </div>
 
-    <div style="display: flex; gap: 8px;">
+    <!-- Seletor de Modo de Corte da Bobina 80mm -->
+    <div class="cut-mode-switch" role="group" aria-label="Modo de corte na bobina 80mm">
+        <button type="button"
+                id="btnModoCorteFicha"
+                class="btn-cut-mode <?php echo $modoCorte === 'ficha' ? 'is-active' : ''; ?>"
+                aria-pressed="<?php echo $modoCorte === 'ficha' ? 'true' : 'false'; ?>"
+                onclick="definirModoCorte('ficha')"
+                title="Envia uma ficha por página para acionar o corte parcial (serrilhado) da guilhotina entre cada ticket">
+            Corte por Ficha
+        </button>
+        <button type="button"
+                id="btnModoCorteContinuo"
+                class="btn-cut-mode <?php echo $modoCorte === 'continuo' ? 'is-active' : ''; ?>"
+                aria-pressed="<?php echo $modoCorte === 'continuo' ? 'true' : 'false'; ?>"
+                onclick="definirModoCorte('continuo')"
+                title="Imprime todas as fichas em fita contínua sem quebra de página">
+            Fita Contínua
+        </button>
+    </div>
+
+    <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+        <button type="button"
+                id="btnConfigGuilhotina"
+                class="btn-action"
+                aria-expanded="false"
+                aria-controls="guiaGuilhotinaPanel"
+                onclick="alternarGuiaGuilhotina()"
+                title="Como ativar o meio corte (serrilhado) nas configurações da impressora no Windows">
+            Config. Guilhotina
+        </button>
         <?php
             $queryA4 = $_GET;
             $queryA4['formato'] = 'a4';
             $urlA4 = '?' . http_build_query($queryA4);
         ?>
-        <a href="<?php echo htmlspecialchars($urlA4); ?>" class="btn-action" title="Alternar para visualização em grade de 8 fichas por Folha A4">
+        <a href="<?php echo htmlspecialchars($urlA4, ENT_QUOTES, 'UTF-8'); ?>" class="btn-action" title="Alternar para visualização em grade de 8 fichas por Folha A4">
             Alternar para Folha A4
         </a>
         <button type="button" class="btn-action btn-primary" onclick="window.print()" title="Imprimir na Bobina 80mm (Ctrl + P)">
@@ -355,6 +534,25 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
             ✕ Fechar
         </button>
     </div>
+</div>
+
+<!-- Painel de Orientação Rápida para Corte Parcial / Serrilhado na Impressora Térmica -->
+<div id="guiaGuilhotinaPanel" class="guia-guilhotina-panel no-print" role="region" aria-label="Configuração de Corte Parcial da Guilhotina">
+    <div class="guia-guilhotina-header">
+        <span class="guia-guilhotina-title">Como ativar o meio corte (serrilhado) automático entre cada ficha na impressora 80mm</span>
+        <button type="button" class="btn-close-guia" onclick="alternarGuiaGuilhotina(false)" title="Fechar orientação">&times;</button>
+    </div>
+    <ol class="guia-guilhotina-list">
+        <li>
+            <strong>Configurar uma única vez no Windows:</strong> abra <em>Configurações &rarr; Bluetooth e dispositivos &rarr; Impressoras e scanners</em> (ou Painel de Controle &rarr; Dispositivos e Impressoras), clique na sua impressora térmica 80mm &rarr; <strong>Preferências de Impressão</strong>. Na aba de <strong>Alimentação e Corte / Corte de Papel</strong> (<em>Feed and Cut</em> / <em>Paper Cut</em>), selecione <strong>Corte Parcial por Página</strong> (<em>Page: Feed, Partial Cut</em> — e não "Fim do Documento") e ative <strong>Economizar Papel / Cortar espaço em branco</strong> (<em>Paper Reduction / Trim Bottom Whitespace</em>).
+        </li>
+        <li>
+            <strong>Na janela de impressão do navegador (Firefox / Chrome / Edge):</strong> defina <strong>Margens: Nenhuma</strong>, <strong>Escala: 100%</strong> e desmarque <strong>Cabeçalhos e rodapés</strong> para não imprimir URL/data nem sobrar papel em branco entre as fichas.
+        </li>
+        <li>
+            <strong>Observação de hardware:</strong> o meio corte automático depende de impressora térmica 80mm equipada com guilhotina física (ex.: Epson TM-T20/TM-T20X, Bematech MP-4200 TH, Elgin i7/i8/i9, Daruma DR800, Tanca, POS-80C). Caso a impressora não possua guilhotina ou corte apenas no fim do rolo, utilize o modo <strong>Fita Contínua</strong> acima.
+        </li>
+    </ol>
 </div>
 
 <div id="document-zoom-area" class="document-zoom-area">
@@ -377,13 +575,13 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
                 <img src="<?php echo $logoDataUri; ?>" alt="Logo" class="logo-img">
             <?php endif; ?>
             <div class="school-name">COLÉGIO MONTEIRO LOBATO</div>
-            <div class="ticket-sub">Cantina Escolar &bull; <?php echo $dataConsumo; ?> (<?php echo $turno; ?>)</div>
+            <div class="ticket-sub">Cantina Escolar &bull; <?php echo htmlspecialchars($dataConsumo, ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars($turno, ENT_QUOTES, 'UTF-8'); ?>)</div>
         </div>
 
         <div class="divider"></div>
 
         <div class="ticket-code">
-            <?php echo htmlspecialchars($codigoTicket); ?>
+            <?php echo htmlspecialchars($codigoTicket, ENT_QUOTES, 'UTF-8'); ?>
             <?php if ($via > 1): ?>
                 <span class="via-badge"><?php echo $via; ?>ª VIA</span>
             <?php endif; ?>
@@ -391,18 +589,18 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
 
         <div class="student-box">
             <div class="student-label">Estudante / Turma:</div>
-            <div class="student-name"><?php echo htmlspecialchars($alunoNome); ?></div>
-            <div class="student-turma"><?php echo htmlspecialchars($turma); ?></div>
+            <div class="student-name"><?php echo htmlspecialchars($alunoNome, ENT_QUOTES, 'UTF-8'); ?></div>
+            <div class="student-turma"><?php echo htmlspecialchars($turma, ENT_QUOTES, 'UTF-8'); ?></div>
         </div>
 
         <div class="product-box">
-            <div class="product-name"><?php echo htmlspecialchars($produto); ?></div>
+            <div class="product-name"><?php echo htmlspecialchars($produto, ENT_QUOTES, 'UTF-8'); ?></div>
             <div class="product-qty">QUANTIDADE: <?php echo $qtd; ?> UN</div>
         </div>
 
         <?php if (!empty($alergenos)): ?>
             <div class="alergeno-box">
-                [ATENÇÃO: <?php echo htmlspecialchars($alergenos); ?>]
+                [ATENÇÃO: <?php echo htmlspecialchars($alergenos, ENT_QUOTES, 'UTF-8'); ?>]
             </div>
         <?php endif; ?>
 
@@ -416,6 +614,7 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
         <?php if ($index < $totalTickets - 1): ?>
             <div class="cut-separator">
                 ✂ - - - - - - - - - - - - - - - - - - - - - - - -
+                <div class="cut-guilhotina-badge no-print">Corte parcial automático (guilhotina)</div>
             </div>
         <?php endif; ?>
     </div>
@@ -514,6 +713,46 @@ window.addEventListener('afterprint', function() {
         zoomArea.style.zoom = currentZoom;
     }
 });
+
+function definirModoCorte(modo) {
+    const modoNormalizado = (modo === 'continuo') ? 'continuo' : 'ficha';
+    document.body.classList.remove('modo-corte-ficha', 'modo-corte-continuo');
+    document.body.classList.add(modoNormalizado === 'continuo' ? 'modo-corte-continuo' : 'modo-corte-ficha');
+
+    const btnFicha = document.getElementById('btnModoCorteFicha');
+    const btnContinuo = document.getElementById('btnModoCorteContinuo');
+    const labelModo = document.getElementById('labelModoCorteAtual');
+
+    if (btnFicha) {
+        btnFicha.classList.toggle('is-active', modoNormalizado === 'ficha');
+        btnFicha.setAttribute('aria-pressed', modoNormalizado === 'ficha' ? 'true' : 'false');
+    }
+    if (btnContinuo) {
+        btnContinuo.classList.toggle('is-active', modoNormalizado === 'continuo');
+        btnContinuo.setAttribute('aria-pressed', modoNormalizado === 'continuo' ? 'true' : 'false');
+    }
+    if (labelModo) {
+        labelModo.textContent = (modoNormalizado === 'continuo') ? 'Fita Contínua' : 'Corte Parcial por Ficha';
+    }
+
+    try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('corte', modoNormalizado);
+        window.history.replaceState({}, '', url.toString());
+    } catch(e) {}
+}
+
+function alternarGuiaGuilhotina(forcarEstado) {
+    const panel = document.getElementById('guiaGuilhotinaPanel');
+    const btn = document.getElementById('btnConfigGuilhotina');
+    if (!panel) return;
+    const aberto = panel.style.display === 'block';
+    const proximo = (typeof forcarEstado === 'boolean') ? forcarEstado : !aberto;
+    panel.style.display = proximo ? 'block' : 'none';
+    if (btn) {
+        btn.setAttribute('aria-expanded', proximo ? 'true' : 'false');
+    }
+}
 
 function fecharJanela() {
     window.close();

@@ -386,6 +386,7 @@ $turnoFmt = ucfirst($parametros['turno'] ?? 'matutino');
         <?php
             $query80mm = $_GET;
             $query80mm['formato'] = '80mm';
+            $query80mm['corte'] = $query80mm['corte'] ?? 'ficha';
             $url80mm = '?' . http_build_query($query80mm);
         ?>
         <a href="<?php echo htmlspecialchars($url80mm); ?>" class="btn-action" title="Alternar para visualização em bobina térmica de 80mm">

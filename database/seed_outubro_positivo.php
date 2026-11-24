@@ -584,11 +584,11 @@ try {
     echo "[6/7] Semeando despesas operacionais do mês...\n";
 
     $despesasModel = [
-        ['data' => '2026-10-05', 'cat' => 'administrativa', 'sub' => 'Energia Elétrica', 'desc' => 'Conta de Luz Cantina (CEMIG)', 'valor' => 420.00, 'forma' => 'Pix', 'doc' => 'CEMIG-OUT26'],
-        ['data' => '2026-10-09', 'cat' => 'outras',         'sub' => 'Gás Industrial',   'desc' => 'Recarga de Gás P45 Cozinha', 'valor' => 310.00, 'forma' => 'Dinheiro', 'doc' => 'GAS-091026'],
-        ['data' => '2026-10-15', 'cat' => 'administrativa', 'sub' => 'Internet & Telefonia', 'desc' => 'Link de Fibra Óptica e POS', 'valor' => 149.90, 'forma' => 'Pix', 'doc' => 'FIBRA-151026'],
-        ['data' => '2026-10-20', 'cat' => 'outras',         'sub' => 'Descartáveis & Limpeza', 'desc' => 'Embalagens térmicas e guardanapos', 'valor' => 280.00, 'forma' => 'Pix', 'doc' => 'LIMPEZA-201026'],
-        ['data' => '2026-10-26', 'cat' => 'manutencao',     'sub' => 'Manutenção Preventiva', 'desc' => 'Revisão técnica das estufas de salgados', 'valor' => 250.00, 'forma' => 'Dinheiro', 'doc' => 'MANUT-261026'],
+        ['data' => '2026-10-05', 'cat' => 'pagamento_fornecedores', 'sub' => 'Salgados Diários',     'desc' => 'Pagamento fornecedor de salgados assados', 'valor' => 420.00, 'forma' => 'Pix', 'doc' => 'FORN-OUT26'],
+        ['data' => '2026-10-09', 'cat' => 'repasse_escola',         'sub' => 'Repasse Contratual',   'desc' => 'Repasse mensal à escola (espaço físico)', 'valor' => 310.00, 'forma' => 'Dinheiro', 'doc' => 'REP-091026'],
+        ['data' => '2026-10-15', 'cat' => 'compra_mercado',         'sub' => 'Insumos de Cozinha',   'desc' => 'Compra de insumos frescos e laticínios no mercado', 'valor' => 149.90, 'forma' => 'Pix', 'doc' => 'MERC-151026'],
+        ['data' => '2026-10-20', 'cat' => 'embalagens',             'sub' => 'Descartáveis',         'desc' => 'Embalagens térmicas e guardanapos', 'valor' => 280.00, 'forma' => 'Pix', 'doc' => 'EMB-201026'],
+        ['data' => '2026-10-26', 'cat' => 'bebidas',                'sub' => 'Sucos e Águas',        'desc' => 'Compra de fardos de sucos e água mineral', 'valor' => 250.00, 'forma' => 'Dinheiro', 'doc' => 'BEB-261026'],
     ];
 
     $stmtDesp = $pdo->prepare("

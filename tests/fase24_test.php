@@ -108,9 +108,9 @@ class Fase24Test
 
         // 1. Criar
         $dados = [
-            'categoria'            => \App\Models\DespesaOperacional::CATEGORIA_ADMINISTRATIVA,
+            'categoria'            => \App\Models\DespesaOperacional::CATEGORIA_PAGAMENTO_FORNECEDORES,
             'subcategoria'         => 'Teste Unidade',
-            'descricao'            => 'Conta de Luz Provisória de Teste',
+            'descricao'            => 'Pagamento Fornecedor Provisório de Teste',
             'valor'                => 150.75,
             'competencia_mes_ano'  => '2026-10',
             'data_vencimento'      => '2026-10-25',
@@ -127,7 +127,7 @@ class Fase24Test
         $despesa = $model->buscarPorId($id);
         $this->assert($despesa !== null, "Despesa #{$id} localizada com sucesso.");
         $this->assert((float)$despesa['valor'] === 150.75, "Valor da despesa gravado corretamente (150.75).");
-        $this->assert($despesa['categoria'] === 'administrativa', "Categoria gravada corretamente.");
+        $this->assert($despesa['categoria'] === 'pagamento_fornecedores', "Categoria gravada corretamente.");
 
         // 3. Atualizar
         $dados['descricao'] = 'Conta de Luz Provisória Alterada';
@@ -167,7 +167,7 @@ class Fase24Test
             $model->criar([
                 'descricao' => 'Oi',
                 'valor'     => 10.00,
-                'categoria' => 'administrativa',
+                'categoria' => 'pagamento_fornecedores',
                 'competencia_mes_ano' => '2026-10',
                 'data_vencimento' => '2026-10-15',
             ]);
@@ -181,7 +181,7 @@ class Fase24Test
             $model->criar([
                 'descricao' => 'Despesa Invalida',
                 'valor'     => -50.00,
-                'categoria' => 'administrativa',
+                'categoria' => 'pagamento_fornecedores',
                 'competencia_mes_ano' => '2026-10',
                 'data_vencimento' => '2026-10-15',
             ]);
@@ -209,7 +209,7 @@ class Fase24Test
             $model->criar([
                 'descricao' => 'Despesa Invalida',
                 'valor'     => 50.00,
-                'categoria' => 'administrativa',
+                'categoria' => 'pagamento_fornecedores',
                 'competencia_mes_ano' => '2026/13',
                 'data_vencimento' => '2026-10-15',
             ]);
@@ -226,8 +226,8 @@ class Fase24Test
         $model = new \App\Models\DespesaOperacional();
 
         $id = $model->criar([
-            'categoria'            => \App\Models\DespesaOperacional::CATEGORIA_MANUTENCAO,
-            'descricao'            => 'Troca de Borracha Freezer Teste',
+            'categoria'            => \App\Models\DespesaOperacional::CATEGORIA_EMBALAGENS,
+            'descricao'            => 'Compra de Guardanapos e Sacos Teste',
             'valor'                => 85.00,
             'competencia_mes_ano'  => '2026-10',
             'data_vencimento'      => '2026-10-30',

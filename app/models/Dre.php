@@ -231,16 +231,15 @@ class Dre extends Model
         $stmtDesp->execute([':comp' => $competencia]);
         $despPorCat = $stmtDesp->fetchAll(\PDO::FETCH_KEY_PAIR) ?: [];
 
-        $despesasVendas       = (float)($despPorCat[DespesaOperacional::CATEGORIA_VENDAS] ?? 0.00);
-        $despesasAdmin        = (float)($despPorCat[DespesaOperacional::CATEGORIA_ADMINISTRATIVA] ?? 0.00);
-        $despesasPessoal      = (float)($despPorCat[DespesaOperacional::CATEGORIA_PESSOAL] ?? 0.00);
-        $despesasManutencao   = (float)($despPorCat[DespesaOperacional::CATEGORIA_MANUTENCAO] ?? 0.00);
-        $despesasFinanceiras  = (float)($despPorCat[DespesaOperacional::CATEGORIA_FINANCEIRA] ?? 0.00);
-        $despesasOutras       = (float)($despPorCat[DespesaOperacional::CATEGORIA_OUTRAS] ?? 0.00);
+        $despesasPagFornecedores = (float)($despPorCat[DespesaOperacional::CATEGORIA_PAGAMENTO_FORNECEDORES] ?? 0.00);
+        $despesasRepasseEscola   = (float)($despPorCat[DespesaOperacional::CATEGORIA_REPASSE_ESCOLA] ?? 0.00);
+        $despesasEmbalagens      = (float)($despPorCat[DespesaOperacional::CATEGORIA_EMBALAGENS] ?? 0.00);
+        $despesasCompraMercado   = (float)($despPorCat[DespesaOperacional::CATEGORIA_COMPRA_MERCADO] ?? 0.00);
+        $despesasBebidas         = (float)($despPorCat[DespesaOperacional::CATEGORIA_BEBIDAS] ?? 0.00);
 
         $subtotalDespesasBloco = round(
-            $despesasVendas + $despesasAdmin + $despesasPessoal + 
-            $despesasManutencao + $despesasFinanceiras + $despesasOutras,
+            $despesasPagFornecedores + $despesasRepasseEscola + $despesasEmbalagens +
+            $despesasCompraMercado + $despesasBebidas,
             2
         );
 
@@ -313,15 +312,14 @@ class Dre extends Model
             'margem_bruta_percent'     => $margemBrutaPercent,
             
             // (-) DESPESAS OPERACIONAIS & PAGAMENTO DE FORNECEDORES (RECIBOS)
-            'despesas_fornecedores'    => $despesasFornecedores,
-            'despesas_operacionais_puras' => $subtotalDespesasBloco,
-            'despesas_vendas'          => $despesasVendas,
-            'despesas_administrativas' => $despesasAdmin,
-            'despesas_pessoal'         => $despesasPessoal,
-            'despesas_manutencao'      => $despesasManutencao,
-            'despesas_financeiras'     => $despesasFinanceiras,
-            'despesas_outras'          => $despesasOutras,
-            'total_despesas'           => $totalDespesasOperacionais,
+            'despesas_fornecedores'           => $despesasFornecedores,
+            'despesas_operacionais_puras'     => $subtotalDespesasBloco,
+            'despesas_pagamento_fornecedores' => $despesasPagFornecedores,
+            'despesas_repasse_escola'         => $despesasRepasseEscola,
+            'despesas_embalagens'             => $despesasEmbalagens,
+            'despesas_compra_mercado'         => $despesasCompraMercado,
+            'despesas_bebidas'                => $despesasBebidas,
+            'total_despesas'                  => $totalDespesasOperacionais,
             'despesas_percent'         => $receitaLiquida > 0 ? ($totalDespesasOperacionais / $receitaLiquida) * 100 : 0.0,
             
             // (=) RESULTADO LÍQUIDO OPERACIONAL (VENDAS) & RESULTADO FINANCEIRO EM CONTA (CAIXA REAL)
@@ -511,16 +509,15 @@ class Dre extends Model
         ]);
         $despPorCat = $stmtDesp->fetchAll(\PDO::FETCH_KEY_PAIR) ?: [];
 
-        $despesasVendas       = (float)($despPorCat[DespesaOperacional::CATEGORIA_VENDAS] ?? 0.00);
-        $despesasAdmin        = (float)($despPorCat[DespesaOperacional::CATEGORIA_ADMINISTRATIVA] ?? 0.00);
-        $despesasPessoal      = (float)($despPorCat[DespesaOperacional::CATEGORIA_PESSOAL] ?? 0.00);
-        $despesasManutencao   = (float)($despPorCat[DespesaOperacional::CATEGORIA_MANUTENCAO] ?? 0.00);
-        $despesasFinanceiras  = (float)($despPorCat[DespesaOperacional::CATEGORIA_FINANCEIRA] ?? 0.00);
-        $despesasOutras       = (float)($despPorCat[DespesaOperacional::CATEGORIA_OUTRAS] ?? 0.00);
+        $despesasPagFornecedores = (float)($despPorCat[DespesaOperacional::CATEGORIA_PAGAMENTO_FORNECEDORES] ?? 0.00);
+        $despesasRepasseEscola   = (float)($despPorCat[DespesaOperacional::CATEGORIA_REPASSE_ESCOLA] ?? 0.00);
+        $despesasEmbalagens      = (float)($despPorCat[DespesaOperacional::CATEGORIA_EMBALAGENS] ?? 0.00);
+        $despesasCompraMercado   = (float)($despPorCat[DespesaOperacional::CATEGORIA_COMPRA_MERCADO] ?? 0.00);
+        $despesasBebidas         = (float)($despPorCat[DespesaOperacional::CATEGORIA_BEBIDAS] ?? 0.00);
 
         $subtotalDespesasBloco = round(
-            $despesasVendas + $despesasAdmin + $despesasPessoal + 
-            $despesasManutencao + $despesasFinanceiras + $despesasOutras,
+            $despesasPagFornecedores + $despesasRepasseEscola + $despesasEmbalagens +
+            $despesasCompraMercado + $despesasBebidas,
             2
         );
 
@@ -608,15 +605,14 @@ class Dre extends Model
             'margem_bruta_percent'     => $margemBrutaPercent,
 
             // (-) DESPESAS OPERACIONAIS & PAGAMENTO DE FORNECEDORES (RECIBOS)
-            'despesas_fornecedores'    => $despesasFornecedores,
-            'despesas_operacionais_puras' => $subtotalDespesasBloco,
-            'despesas_vendas'          => $despesasVendas,
-            'despesas_administrativas' => $despesasAdmin,
-            'despesas_pessoal'         => $despesasPessoal,
-            'despesas_manutencao'      => $despesasManutencao,
-            'despesas_financeiras'     => $despesasFinanceiras,
-            'despesas_outras'          => $despesasOutras,
-            'total_despesas'           => $totalDespesasOperacionais,
+            'despesas_fornecedores'           => $despesasFornecedores,
+            'despesas_operacionais_puras'     => $subtotalDespesasBloco,
+            'despesas_pagamento_fornecedores' => $despesasPagFornecedores,
+            'despesas_repasse_escola'         => $despesasRepasseEscola,
+            'despesas_embalagens'             => $despesasEmbalagens,
+            'despesas_compra_mercado'         => $despesasCompraMercado,
+            'despesas_bebidas'                => $despesasBebidas,
+            'total_despesas'                  => $totalDespesasOperacionais,
             'despesas_percent'         => $receitaLiquida > 0 ? ($totalDespesasOperacionais / $receitaLiquida) * 100 : 0.0,
 
             // (=) RESULTADO LÍQUIDO OPERACIONAL (VENDAS) & RESULTADO FINANCEIRO EM CONTA (CAIXA REAL)
@@ -663,15 +659,14 @@ class Dre extends Model
             'receita_liquida'          => 0.00,
             'cmv'                      => 0.00,
             'lucro_bruto'              => 0.00,
-            'despesas_fornecedores'    => 0.00,
-            'despesas_operacionais_puras' => 0.00,
-            'despesas_vendas'          => 0.00,
-            'despesas_administrativas' => 0.00,
-            'despesas_pessoal'         => 0.00,
-            'despesas_manutencao'      => 0.00,
-            'despesas_financeiras'     => 0.00,
-            'despesas_outras'          => 0.00,
-            'total_despesas'           => 0.00,
+            'despesas_fornecedores'           => 0.00,
+            'despesas_operacionais_puras'     => 0.00,
+            'despesas_pagamento_fornecedores' => 0.00,
+            'despesas_repasse_escola'         => 0.00,
+            'despesas_embalagens'             => 0.00,
+            'despesas_compra_mercado'         => 0.00,
+            'despesas_bebidas'                => 0.00,
+            'total_despesas'                  => 0.00,
             'resultado_liquido'        => 0.00,
             'resultado_caixa'          => 0.00,
         ];
@@ -783,13 +778,12 @@ class Dre extends Model
 
         // Totais por categoria de despesas no período selecionado
         $totaisDespesas = [
-            'Pagamento de Fornecedores' => $totais['despesas_fornecedores'] ?? 0.00,
-            'Administrativas' => $totais['despesas_administrativas'] ?? 0.00,
-            'Pessoal & Salários' => $totais['despesas_pessoal'] ?? 0.00,
-            'Vendas & Embalagens' => $totais['despesas_vendas'] ?? 0.00,
-            'Manutenção' => $totais['despesas_manutencao'] ?? 0.00,
-            'Financeiras' => $totais['despesas_financeiras'] ?? 0.00,
-            'Outras Despesas' => $totais['despesas_outras'] ?? 0.00,
+            'Recibos de Fornecedores' => $totais['despesas_fornecedores'] ?? 0.00,
+            'Pagamento Fornecedores'  => $totais['despesas_pagamento_fornecedores'] ?? 0.00,
+            'Repasse Escola'          => $totais['despesas_repasse_escola'] ?? 0.00,
+            'Embalagens'              => $totais['despesas_embalagens'] ?? 0.00,
+            'Compra Mercado'          => $totais['despesas_compra_mercado'] ?? 0.00,
+            'Bebidas'                 => $totais['despesas_bebidas'] ?? 0.00,
         ];
 
         // Ranking dos 8 produtos mais rentáveis / vendidos no período

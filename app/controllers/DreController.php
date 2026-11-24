@@ -286,12 +286,11 @@ class DreController extends Controller
 
         // 6. Despesas Operacionais
         $escreverLinha('[-] DESPESAS OPERACIONAIS', 'total_despesas');
-        $escreverLinha('    Despesas Administrativas', 'despesas_administrativas');
-        $escreverLinha('    Despesas com Pessoal & Salários', 'despesas_pessoal');
-        $escreverLinha('    Despesas com Vendas & Embalagens', 'despesas_vendas');
-        $escreverLinha('    Manutenção & Equipamentos', 'despesas_manutencao');
-        $escreverLinha('    Despesas Financeiras & Tarifas', 'despesas_financeiras');
-        $escreverLinha('    Outras Despesas Operacionais', 'despesas_outras');
+        $escreverLinha('    Pagamento Fornecedores', 'despesas_pagamento_fornecedores');
+        $escreverLinha('    Repasse Escola', 'despesas_repasse_escola');
+        $escreverLinha('    Embalagens', 'despesas_embalagens');
+        $escreverLinha('    Compra Mercado', 'despesas_compra_mercado');
+        $escreverLinha('    Bebidas', 'despesas_bebidas');
 
         // 7. Resultado Líquido Operacional (Vendas)
         $escreverLinha('[=] RESULTADO LÍQUIDO OPERACIONAL (LUCRO DAS VENDAS)', 'resultado_liquido');

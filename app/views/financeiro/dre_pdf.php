@@ -623,39 +623,39 @@ $regime = $regime ?? 'unificado';
                 <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_operacionais_puras'] ?? ($totais['total_despesas'] ?? 0)), 2, ',', '.'); ?></td>
             </tr>
             <tr class="row-subitem">
-                <td class="col-desc">Despesas Administrativas</td>
+                <td class="col-desc">Pagamento Fornecedores</td>
                 <?php for ($m = 1; $m <= 12; $m++): ?>
-                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_administrativas'] ?? 0), 2, ',', '.'); ?></td>
+                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_pagamento_fornecedores'] ?? 0), 2, ',', '.'); ?></td>
                 <?php endfor; ?>
-                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_administrativas'] ?? 0), 2, ',', '.'); ?></td>
+                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_pagamento_fornecedores'] ?? 0), 2, ',', '.'); ?></td>
             </tr>
             <tr class="row-subitem">
-                <td class="col-desc">Pessoal & Salários</td>
+                <td class="col-desc">Repasse Escola</td>
                 <?php for ($m = 1; $m <= 12; $m++): ?>
-                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_pessoal'] ?? 0), 2, ',', '.'); ?></td>
+                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_repasse_escola'] ?? 0), 2, ',', '.'); ?></td>
                 <?php endfor; ?>
-                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_pessoal'] ?? 0), 2, ',', '.'); ?></td>
+                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_repasse_escola'] ?? 0), 2, ',', '.'); ?></td>
             </tr>
             <tr class="row-subitem">
-                <td class="col-desc">Vendas, Marketing & Embalagens</td>
+                <td class="col-desc">Embalagens</td>
                 <?php for ($m = 1; $m <= 12; $m++): ?>
-                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_vendas'] ?? 0), 2, ',', '.'); ?></td>
+                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_embalagens'] ?? 0), 2, ',', '.'); ?></td>
                 <?php endfor; ?>
-                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_vendas'] ?? 0), 2, ',', '.'); ?></td>
+                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_embalagens'] ?? 0), 2, ',', '.'); ?></td>
             </tr>
             <tr class="row-subitem">
-                <td class="col-desc">Manutenção & Equipamentos</td>
+                <td class="col-desc">Compra Mercado</td>
                 <?php for ($m = 1; $m <= 12; $m++): ?>
-                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_manutencao'] ?? 0), 2, ',', '.'); ?></td>
+                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_compra_mercado'] ?? 0), 2, ',', '.'); ?></td>
                 <?php endfor; ?>
-                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_manutencao'] ?? 0), 2, ',', '.'); ?></td>
+                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_compra_mercado'] ?? 0), 2, ',', '.'); ?></td>
             </tr>
             <tr class="row-subitem">
-                <td class="col-desc">Financeiras, Tarifas & Outras Despesas</td>
+                <td class="col-desc">Bebidas</td>
                 <?php for ($m = 1; $m <= 12; $m++): ?>
-                    <td class="col-mes font-tabular"><?php echo number_format((float)(($meses[$m]['despesas_financeiras'] ?? 0) + ($meses[$m]['despesas_outras'] ?? 0)), 2, ',', '.'); ?></td>
+                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['despesas_bebidas'] ?? 0), 2, ',', '.'); ?></td>
                 <?php endfor; ?>
-                <td class="col-total font-tabular"><?php echo number_format((float)(($totais['despesas_financeiras'] ?? 0) + ($totais['despesas_outras'] ?? 0)), 2, ',', '.'); ?></td>
+                <td class="col-total font-tabular"><?php echo number_format((float)($totais['despesas_bebidas'] ?? 0), 2, ',', '.'); ?></td>
             </tr>
 
             <!-- 7. RESULTADO LÍQUIDO OPERACIONAL (VENDAS) -->

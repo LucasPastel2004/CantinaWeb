@@ -45,13 +45,12 @@ $lucroBruto              = (float)($totais['lucro_bruto'] ?? 0.00);
 $margemBrutaPercent      = (float)($totais['margem_bruta_percent'] ?? 0.0);
 $totalDespesas            = (float)($totais['total_despesas'] ?? 0.00);
 $despesasFornecedores     = (float)($totais['despesas_fornecedores'] ?? 0.00);
-$despesasAdmin            = (float)($totais['despesas_administrativas'] ?? 0.00);
-$despesasPessoal          = (float)($totais['despesas_pessoal'] ?? 0.00);
-$despesasVendas           = (float)($totais['despesas_vendas'] ?? 0.00);
-$despesasManutencao       = (float)($totais['despesas_manutencao'] ?? 0.00);
-$despesasFinanceiras      = (float)($totais['despesas_financeiras'] ?? 0.00);
-$despesasOutras           = (float)($totais['despesas_outras'] ?? 0.00);
-$despesasOperacionaisPuras = (float)($totais['despesas_operacionais_puras'] ?? ($despesasAdmin + $despesasPessoal + $despesasVendas + $despesasManutencao + $despesasFinanceiras + $despesasOutras));
+$despesasPagFornecedores  = (float)($totais['despesas_pagamento_fornecedores'] ?? 0.00);
+$despesasRepasseEscola    = (float)($totais['despesas_repasse_escola'] ?? 0.00);
+$despesasEmbalagens       = (float)($totais['despesas_embalagens'] ?? 0.00);
+$despesasCompraMercado    = (float)($totais['despesas_compra_mercado'] ?? 0.00);
+$despesasBebidas          = (float)($totais['despesas_bebidas'] ?? 0.00);
+$despesasOperacionaisPuras = (float)($totais['despesas_operacionais_puras'] ?? ($despesasPagFornecedores + $despesasRepasseEscola + $despesasEmbalagens + $despesasCompraMercado + $despesasBebidas));
 $resultadoLiquido         = (float)($totais['resultado_liquido'] ?? 0.00);
 $margemLiquidaPercent     = (float)($totais['margem_liquida_percent'] ?? 0.0);
 $diferencaRecargaConsumo  = (float)($totais['diferenca_recarga_consumo'] ?? ($totalRecargas - $consumoSaldoTotal));
@@ -76,9 +75,8 @@ $pctBalcaoSaldo  = $receitaBruta > 0 ? ($consumoSaldoBalcao / $receitaBruta) * 1
 $pctBalcaoDireto = $receitaBruta > 0 ? ($vendasDiretasBalcao / $receitaBruta) * 100 : 0.0;
 $pctBalcaoTotal  = $receitaBruta > 0 ? ($receitaBalcao / $receitaBruta) * 100 : 0.0;
 
-// Despesas agrupadas para o Gráfico Circular Unificado do DRE
-$despesasVendasFinOutras = $despesasVendas + $despesasFinanceiras + $despesasOutras;
-$saldoRetidoPositivo     = max(0.0, $diferencaRecargaConsumo);
+// Saldo positivo retido em carteiras para composição do Gráfico Circular Unificado do DRE
+$saldoRetidoPositivo = max(0.0, $diferencaRecargaConsumo);
 
 // Volume financeiro total movimentado nas fatias do Gráfico Circular Completo do DRE (Zero Duplicidade: Fornecedores substitui CMV teórico)
 $somaFatiasDreCircular = $consumoSaldoOnline
@@ -86,10 +84,11 @@ $somaFatiasDreCircular = $consumoSaldoOnline
     + $vendasDiretasBalcao
     + $saldoRetidoPositivo
     + $despesasFornecedores
-    + $despesasPessoal
-    + $despesasAdmin
-    + $despesasManutencao
-    + $despesasVendasFinOutras;
+    + $despesasPagFornecedores
+    + $despesasRepasseEscola
+    + $despesasEmbalagens
+    + $despesasCompraMercado
+    + $despesasBebidas;
 
 $calcPctFatia = function (float $valor) use ($somaFatiasDreCircular): float {
     return $somaFatiasDreCircular > 0 ? (($valor / $somaFatiasDreCircular) * 100.0) : 0.0;
@@ -685,7 +684,7 @@ $pctLucro    = $receitaLiquida > 0 && $resultadoLiquido > 0 ? min(100.0, ($resul
         <div class="kpi-card">
             <div class="kpi-title">5. Despesas Operacionais Totais</div>
             <div class="kpi-val font-tabular">- R$ <?php echo number_format($totalDespesas, 2, ',', '.'); ?></div>
-            <div class="kpi-sub font-tabular">Fixas + Variáveis das 6 categorias</div>
+            <div class="kpi-sub font-tabular">Total das 5 categorias operacionais</div>
         </div>
         <div class="kpi-card kpi-card-highlight">
             <div class="kpi-title">6. Resultado Final em Conta & Vendas</div>
@@ -823,37 +822,46 @@ $pctLucro    = $receitaLiquida > 0 && $resultadoLiquido > 0 ? min(100.0, ($resul
                         <tr>
                             <td>
                                 <span class="legend-dot" style="background: #dc2626;"></span>
-                                (-) Despesa: Pessoal & Salários
+                                (-) Despesa: Pagamento Fornecedores
                             </td>
                             <td style="text-align: center; width: 34%;" class="font-tabular">
-                                - R$ <?php echo number_format($despesasPessoal, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasPessoal), 1, ',', '.'); ?>%)
+                                - R$ <?php echo number_format($despesasPagFornecedores, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasPagFornecedores), 1, ',', '.'); ?>%)
                             </td>
                         </tr>
                         <tr>
                             <td>
                                 <span class="legend-dot" style="background: #475569;"></span>
-                                (-) Despesa: Administrativas
+                                (-) Despesa: Repasse Escola
                             </td>
                             <td style="text-align: center;" class="font-tabular">
-                                - R$ <?php echo number_format($despesasAdmin, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasAdmin), 1, ',', '.'); ?>%)
+                                - R$ <?php echo number_format($despesasRepasseEscola, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasRepasseEscola), 1, ',', '.'); ?>%)
                             </td>
                         </tr>
                         <tr>
                             <td>
                                 <span class="legend-dot" style="background: #ea580c;"></span>
-                                (-) Despesa: Manutenção & Equipamentos
+                                (-) Despesa: Embalagens
                             </td>
                             <td style="text-align: center;" class="font-tabular">
-                                - R$ <?php echo number_format($despesasManutencao, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasManutencao), 1, ',', '.'); ?>%)
+                                - R$ <?php echo number_format($despesasEmbalagens, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasEmbalagens), 1, ',', '.'); ?>%)
                             </td>
                         </tr>
                         <tr>
                             <td>
                                 <span class="legend-dot" style="background: #7c3aed;"></span>
-                                (-) Despesa: Vendas, Embalagens, Financeiras & Outras
+                                (-) Despesa: Compra Mercado
                             </td>
                             <td style="text-align: center;" class="font-tabular">
-                                - R$ <?php echo number_format($despesasVendasFinOutras, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasVendasFinOutras), 1, ',', '.'); ?>%)
+                                - R$ <?php echo number_format($despesasCompraMercado, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasCompraMercado), 1, ',', '.'); ?>%)
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="legend-dot" style="background: #ca8a04;"></span>
+                                (-) Despesa: Bebidas
+                            </td>
+                            <td style="text-align: center;" class="font-tabular">
+                                - R$ <?php echo number_format($despesasBebidas, 2, ',', '.'); ?> (<?php echo number_format($calcPctFatia($despesasBebidas), 1, ',', '.'); ?>%)
                             </td>
                         </tr>
                     </tbody>
@@ -1043,11 +1051,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const valBalcaoSaldo  = <?php echo $consumoSaldoBalcao; ?>;
         const valBalcaoDir    = <?php echo $vendasDiretasBalcao; ?>;
         const valSaldoRetido  = <?php echo $saldoRetidoPositivo; ?>;
-        const valDespFornec   = <?php echo $despesasFornecedores; ?>;
-        const valDespPessoal  = <?php echo $despesasPessoal; ?>;
-        const valDespAdmin    = <?php echo $despesasAdmin; ?>;
-        const valDespManut    = <?php echo $despesasManutencao; ?>;
-        const valDespOutras   = <?php echo $despesasVendasFinOutras; ?>;
+        const valDespFornec      = <?php echo $despesasFornecedores; ?>;
+        const valDespPagFornec   = <?php echo $despesasPagFornecedores; ?>;
+        const valDespRepasse     = <?php echo $despesasRepasseEscola; ?>;
+        const valDespEmbalagens  = <?php echo $despesasEmbalagens; ?>;
+        const valDespMercado     = <?php echo $despesasCompraMercado; ?>;
+        const valDespBebidas     = <?php echo $despesasBebidas; ?>;
 
         const valoresDre = [
             valOnline,
@@ -1055,10 +1064,11 @@ document.addEventListener('DOMContentLoaded', function() {
             valBalcaoDir,
             valSaldoRetido,
             valDespFornec,
-            valDespPessoal,
-            valDespAdmin,
-            valDespManut,
-            valDespOutras
+            valDespPagFornec,
+            valDespRepasse,
+            valDespEmbalagens,
+            valDespMercado,
+            valDespBebidas
         ];
 
         const somaTotal = valoresDre.reduce(function(acc, v) { return acc + v; }, 0);
@@ -1072,13 +1082,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     '(+) Vendas Diretas Balcão (Din/Pix)',
                     '(+) Saldo Retido em Carteiras',
                     '(-) Despesa: Pagamento de Fornecedores (Recibos)',
-                    '(-) Despesa: Pessoal & Salários',
-                    '(-) Despesa: Administrativas',
-                    '(-) Despesa: Manutenção & Equipamentos',
-                    '(-) Despesa: Vendas, Embalagens, Fin. & Outras'
+                    '(-) Despesa: Pagamento Fornecedores',
+                    '(-) Despesa: Repasse Escola',
+                    '(-) Despesa: Embalagens',
+                    '(-) Despesa: Compra Mercado',
+                    '(-) Despesa: Bebidas'
                 ],
                 datasets: [{
-                    data: somaTotal > 0 ? valoresDre : [1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    data: somaTotal > 0 ? valoresDre : [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
                     backgroundColor: [
                         '#1d4ed8',
                         '#0284c7',
@@ -1088,7 +1099,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         '#dc2626',
                         '#475569',
                         '#ea580c',
-                        '#7c3aed'
+                        '#7c3aed',
+                        '#ca8a04'
                     ],
                     borderWidth: 2,
                     borderColor: '#ffffff'

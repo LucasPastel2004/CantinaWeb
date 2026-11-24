@@ -54,68 +54,41 @@ if ($totalDespesas > 0) {
     ];
 
     $templateDespesas = [
-        // Administrativas
+        // Pagamento Fornecedores
         [
-            'categoria'    => 'administrativa',
-            'subcategoria' => 'Energia Elétrica',
-            'descricao'    => 'Conta de Luz / Energia da Cantina (CEMIG)',
-            'valor'        => 380.00,
+            'categoria'    => 'pagamento_fornecedores',
+            'subcategoria' => 'Salgados e Padaria',
+            'descricao'    => 'Fornecimento semanal de salgados assados e pães de queijo',
+            'valor'        => 980.00,
             'dia_venc'     => 15,
-            'forma_pgto'   => 'Débito Automático',
-            'doc'          => 'FAT-ENERGIA-',
-        ],
-        [
-            'categoria'    => 'administrativa',
-            'subcategoria' => 'Água & Saneamento',
-            'descricao'    => 'Conta de Água e Esgoto da Cozinha',
-            'valor'        => 120.00,
-            'dia_venc'     => 10,
-            'forma_pgto'   => 'Boleto',
-            'doc'          => 'BOL-AGUA-',
-        ],
-        [
-            'categoria'    => 'administrativa',
-            'subcategoria' => 'Comunicação & Internet',
-            'descricao'    => 'Link de Internet Fibra e Suporte POS/WhatsApp',
-            'valor'        => 149.90,
-            'dia_venc'     => 20,
             'forma_pgto'   => 'Pix',
-            'doc'          => 'REC-FIBRA-',
+            'doc'          => 'REC-FORN-',
         ],
         [
-            'categoria'    => 'administrativa',
-            'subcategoria' => 'Contabilidade',
-            'descricao'    => 'Honorários Contábeis Mensais da Cantina',
-            'valor'        => 450.00,
-            'dia_venc'     => 25,
-            'forma_pgto'   => 'Transferência',
-            'doc'          => 'NF-CONTAB-',
-        ],
-
-        // Pessoal
-        [
-            'categoria'    => 'pessoal',
-            'subcategoria' => 'Salários & Auxílio',
-            'descricao'    => 'Folha de Pagamento da Equipe de Cozinha / Balcão',
-            'valor'        => 2800.00,
+            'categoria'    => 'pagamento_fornecedores',
+            'subcategoria' => 'Folha / Equipe Fornecimento',
+            'descricao'    => 'Folha de Pagamento e Apoio Operacional de Fornecimento',
+            'valor'        => 1200.00,
             'dia_venc'     => 5,
             'forma_pgto'   => 'Transferência',
             'doc'          => 'FOLHA-PGTO-',
         ],
+
+        // Repasse Escola
         [
-            'categoria'    => 'pessoal',
-            'subcategoria' => 'Encargos & FGTS',
-            'descricao'    => 'Guia FGTS e Previdência dos Funcionários',
-            'valor'        => 420.00,
-            'dia_venc'     => 7,
-            'forma_pgto'   => 'Boleto',
-            'doc'          => 'GUIA-FGTS-',
+            'categoria'    => 'repasse_escola',
+            'subcategoria' => 'Repasse Mensal',
+            'descricao'    => 'Repasse contratual mensal à escola (espaço e utilidades)',
+            'valor'        => 1500.00,
+            'dia_venc'     => 10,
+            'forma_pgto'   => 'Transferência',
+            'doc'          => 'REP-ESCOLA-',
         ],
 
-        // Vendas & Embalagens
+        // Embalagens
         [
-            'categoria'    => 'vendas',
-            'subcategoria' => 'Embalagens & Descartáveis',
+            'categoria'    => 'embalagens',
+            'subcategoria' => 'Embalagens e Descartáveis',
             'descricao'    => 'Guardanapos, copos biodegradáveis e sacos térmicos',
             'valor'        => 210.00,
             'dia_venc'     => 12,
@@ -123,26 +96,26 @@ if ($totalDespesas > 0) {
             'doc'          => 'NF-EMBALAGEM-',
         ],
 
-        // Financeiras
+        // Compra Mercado
         [
-            'categoria'    => 'financeira',
-            'subcategoria' => 'Tarifas Bancárias',
-            'descricao'    => 'Tarifas de Manutenção de Conta PJ e Gateway Pix',
-            'valor'        => 89.90,
-            'dia_venc'     => 28,
-            'forma_pgto'   => 'Débito Automático',
-            'doc'          => 'EXT-BCO-',
+            'categoria'    => 'compra_mercado',
+            'subcategoria' => 'Insumos de Mercado',
+            'descricao'    => 'Compra de insumos frescos, frios e hortifrúti em mercado',
+            'valor'        => 640.00,
+            'dia_venc'     => 20,
+            'forma_pgto'   => 'Pix',
+            'doc'          => 'NF-MERCADO-',
         ],
 
-        // Manutenção (bimestral)
+        // Bebidas
         [
-            'categoria'    => 'manutencao',
-            'subcategoria' => 'Equipamentos & Fornos',
-            'descricao'    => 'Revisão preventiva e limpeza de fornos/freezers',
-            'valor'        => 280.00,
+            'categoria'    => 'bebidas',
+            'subcategoria' => 'Sucos e Águas',
+            'descricao'    => 'Reposição de sucos naturais, achocolatados e águas minerais',
+            'valor'        => 520.00,
             'dia_venc'     => 18,
-            'forma_pgto'   => 'Pix',
-            'doc'          => 'ORD-MANUT-',
+            'forma_pgto'   => 'Boleto',
+            'doc'          => 'NF-BEBIDAS-',
             'apenas_pares' => true,
         ],
     ];

@@ -142,7 +142,7 @@ $baseUrl = $baseUrl ?? '';
                     <tr>
                         <th class="cell-center" style="width: 95px;">Compet.</th>
                         <th class="cell-center" style="width: 105px;">Vencimento</th>
-                        <th class="cell-left" style="width: 160px;">Categoria</th>
+                        <th class="cell-left" style="width: 175px;">Categoria</th>
                         <th class="cell-left">Descrição da Despesa</th>
                         <th class="cell-left" style="width: 130px;">Referência / Doc</th>
                         <th class="cell-right" style="width: 120px;">Valor (R$)</th>
@@ -181,8 +181,9 @@ $baseUrl = $baseUrl ?? '';
                                     <?php echo date('d/m/Y', strtotime($d['data_vencimento'])); ?>
                                 </td>
                                 <td class="cell-left">
-                                    <span class="text-truncate d-inline-block font-weight-medium" style="max-width: 150px; font-size: 12px; color: #334155;">
-                                        <?php echo htmlspecialchars(\App\Models\DespesaOperacional::getNomeCategoria($d['categoria']), ENT_QUOTES, 'UTF-8'); ?>
+                                    <?php $nomeCategoriaExibicao = \App\Models\DespesaOperacional::getNomeCategoria($d['categoria']); ?>
+                                    <span class="text-truncate d-inline-block font-weight-medium" style="max-width: 168px; font-size: 12px; color: #334155;" title="<?php echo htmlspecialchars($nomeCategoriaExibicao, ENT_QUOTES, 'UTF-8'); ?>">
+                                        <?php echo htmlspecialchars($nomeCategoriaExibicao, ENT_QUOTES, 'UTF-8'); ?>
                                     </span>
                                 </td>
                                 <td class="cell-left">

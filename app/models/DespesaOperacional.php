@@ -3,8 +3,8 @@
  * Cantina Web — Colégio Monteiro Lobato
  * Model: DespesaOperacional
  * 
- * Gestão de despesas operacionais da cantina escolar (administrativas, pessoal, vendas, financeiras e manutenção)
- * com rastreabilidade, competência contábil mensal, soft delete e auditoria.
+ * Gestão de despesas operacionais da cantina escolar (pagamento a fornecedores, repasse escola,
+ * embalagens, compra mercado e bebidas) com rastreabilidade, competência contábil mensal, soft delete e auditoria.
  * 
  * Fase 24 — Módulo Financeiro de Despesas, DRE Gerencial Completo e Painel de Gráficos Interativos
  * Conforme docs/FSD.md, docs/DESIGN.md e Planilha_DRE_Modelo_Aethos_Sistemas.pdf
@@ -20,47 +20,38 @@ class DespesaOperacional extends Model
 {
     protected string $table = 'despesas_operacionais';
 
-    public const CATEGORIA_ADMINISTRATIVA = 'administrativa';
-    public const CATEGORIA_PESSOAL        = 'pessoal';
-    public const CATEGORIA_VENDAS         = 'vendas';
-    public const CATEGORIA_FINANCEIRA     = 'financeira';
-    public const CATEGORIA_MANUTENCAO     = 'manutencao';
-    public const CATEGORIA_OUTRAS         = 'outras';
+    public const CATEGORIA_PAGAMENTO_FORNECEDORES = 'pagamento_fornecedores';
+    public const CATEGORIA_REPASSE_ESCOLA         = 'repasse_escola';
+    public const CATEGORIA_EMBALAGENS             = 'embalagens';
+    public const CATEGORIA_COMPRA_MERCADO         = 'compra_mercado';
+    public const CATEGORIA_BEBIDAS                = 'bebidas';
 
     public const STATUS_PENDENTE  = 'pendente';
     public const STATUS_PAGO      = 'pago';
     public const STATUS_CANCELADO = 'cancelado';
 
     /**
-     * Retorna o mapa de categorias operacionais oficiais com rótulos amigáveis.
+     * Retorna o mapa de categorias operacionais reais da cantina.
      */
     public static function getCategorias(): array
     {
         return [
-            self::CATEGORIA_ADMINISTRATIVA => 'Despesas Administrativas (Energia, Água, Aluguel, Limpeza, Contabilidade)',
-            self::CATEGORIA_PESSOAL        => 'Despesas com Pessoal (Salários, Encargos, Pró-Labore, Benefícios)',
-            self::CATEGORIA_VENDAS         => 'Despesas com Vendas (Marketing, Embalagens, Descartáveis)',
-            self::CATEGORIA_FINANCEIRA     => 'Despesas Financeiras (Tarifas Bancárias, Taxas de Gateway, Juros)',
-            self::CATEGORIA_MANUTENCAO     => 'Manutenção & Equipamentos (Consertos de Frezer/Fornos, Reformas)',
-            self::CATEGORIA_OUTRAS         => 'Outras Despesas Operacionais',
+            self::CATEGORIA_PAGAMENTO_FORNECEDORES => 'Pagamento Fornecedores',
+            self::CATEGORIA_REPASSE_ESCOLA         => 'Repasse Escola',
+            self::CATEGORIA_EMBALAGENS             => 'Embalagens',
+            self::CATEGORIA_COMPRA_MERCADO         => 'Compra Mercado',
+            self::CATEGORIA_BEBIDAS                => 'Bebidas',
         ];
     }
 
     /**
-     * Retorna o nome amigável curto de uma categoria.
+     * Retorna o nome oficial de exibição de uma categoria.
      */
     public static function getNomeCategoria(string $categoria): string
     {
-        $map = [
-            self::CATEGORIA_ADMINISTRATIVA => 'Administrativa',
-            self::CATEGORIA_PESSOAL        => 'Pessoal & Salários',
-            self::CATEGORIA_VENDAS         => 'Vendas & Embalagens',
-            self::CATEGORIA_FINANCEIRA     => 'Financeira & Tarifas',
-            self::CATEGORIA_MANUTENCAO     => 'Manutenção',
-            self::CATEGORIA_OUTRAS         => 'Outras Despesas',
-        ];
+        $map = self::getCategorias();
 
-        return $map[$categoria] ?? ucfirst($categoria);
+        return $map[$categoria] ?? ucfirst(str_replace('_', ' ', $categoria));
     }
 
     /**

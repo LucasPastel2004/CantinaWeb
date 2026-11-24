@@ -11,6 +11,40 @@ defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 $baseUrl = $baseUrl ?? '';
 $fornecedores = $fornecedores ?? [];
 $produtosCatalogo = $produtosCatalogo ?? [];
+$todosFornecedores = $todosFornecedoresAtivos ?? \App\Models\Fornecedor::listarTodos('1', '');
+$catalogoPorId = [];
+foreach ($produtosCatalogo as $prodCat) {
+    $cid = (int)($prodCat['id'] ?? 0);
+    if ($cid > 0) {
+        $catalogoPorId[$cid] = [
+            'id'             => $cid,
+            'codigo_interno' => (string)($prodCat['codigo_interno'] ?? ''),
+            'descricao'      => (string)($prodCat['descricao'] ?? ''),
+            'categoria_nome' => (string)($prodCat['categoria_nome'] ?? 'Geral'),
+        ];
+    }
+}
+$mapaProdutosPorFornecedorRecibo = [];
+foreach ($todosFornecedores as $fornItem) {
+    $fid = (int)($fornItem['id'] ?? 0);
+    if ($fid <= 0) {
+        continue;
+    }
+    if (!empty($fornItem['produtos_vinculados']) && is_array($fornItem['produtos_vinculados'])) {
+        $mapaProdutosPorFornecedorRecibo[(string)$fid] = array_values($fornItem['produtos_vinculados']);
+    } elseif (!empty($fornItem['produtos_ids']) && is_array($fornItem['produtos_ids']) && !empty($catalogoPorId)) {
+        $itens = [];
+        foreach ($fornItem['produtos_ids'] as $pid) {
+            $pidInt = (int)$pid;
+            if (isset($catalogoPorId[$pidInt])) {
+                $itens[] = $catalogoPorId[$pidInt];
+            }
+        }
+        $mapaProdutosPorFornecedorRecibo[(string)$fid] = $itens;
+    } else {
+        $mapaProdutosPorFornecedorRecibo[(string)$fid] = [];
+    }
+}
 $busca = $busca ?? '';
 $status = $status ?? '';
 $jaFiltrado = $jaFiltrado ?? false;
@@ -41,6 +75,8 @@ $csrfToken = $csrf_token ?? '';
         </button>
     </div>
 </div>
+
+<div id="feedbackReciboFornecedor"></div>
 
 <!-- Faixa de Métricas Rápidas (Stat-Strip) -->
 <div class="stat-strip mb-4">
@@ -482,18 +518,16 @@ $csrfToken = $csrf_token ?? '';
 
             <form action="<?php echo $baseUrl; ?>/admin/fornecedores/recibo/salvar" method="POST" id="formReciboFornecedor">
                 <?php echo $csrfField; ?>
+                <input type="hidden" name="origem_modal_produtos" value="1">
                 <div class="modal-body p-4">
                     <div class="row g-3">
                         <div class="col-12 col-md-7">
                             <label for="recibo_fornecedor_id" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
                                 Fornecedor Favorecido <span class="text-danger">*</span>
                             </label>
-                            <select class="form-select form-select-sm" id="recibo_fornecedor_id" name="fornecedor_id" required>
+                            <select class="form-select form-select-sm" id="recibo_fornecedor_id" name="fornecedor_id" required onchange="renderizarProdutosReciboFornecedor()">
                                 <option value="">Selecione o Fornecedor...</option>
-                                <?php 
-                                $todosFornecedores = \App\Models\Fornecedor::listarTodos('1', '');
-                                foreach ($todosFornecedores as $forn): 
-                                ?>
+                                <?php foreach ($todosFornecedores as $forn): ?>
                                     <option value="<?php echo (int)$forn['id']; ?>">
                                         <?php echo htmlspecialchars($forn['nome_fantasia'], ENT_QUOTES, 'UTF-8'); ?>
                                         <?php if (!empty($forn['cnpj_cpf'])): ?> (<?php echo htmlspecialchars($forn['cnpj_cpf'], ENT_QUOTES, 'UTF-8'); ?>)<?php endif; ?>
@@ -531,20 +565,44 @@ $csrfToken = $csrf_token ?? '';
                         </div>
 
                         <div class="col-12">
-                            <label for="recibo_descricao" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
-                                Descrição / Referência do Pagamento <span class="text-danger">*</span>
-                            </label>
-                            <input type="text" class="form-control form-control-sm" id="recibo_descricao" name="descricao" 
-                                   maxlength="200" required>
-                            
-                            <!-- Botões de Atalhos Rápidos de Descrição -->
-                            <div class="d-flex flex-wrap gap-1 mt-1.5">
-                                <span class="text-microcopy text-secondary me-1 align-self-center">Atalhos:</span>
-                                <button type="button" class="btn btn-xs btn-enterprise btn-secondary py-0 px-2" style="font-size: 10.5px;" onclick="aplicarAtalhoRecibo('Pagamento Salgado')">Pagamento Salgado</button>
-                                <button type="button" class="btn btn-xs btn-enterprise btn-secondary py-0 px-2" style="font-size: 10.5px;" onclick="aplicarAtalhoRecibo('Pagamento Cupcake')">Pagamento Cupcake</button>
-                                <button type="button" class="btn btn-xs btn-enterprise btn-secondary py-0 px-2" style="font-size: 10.5px;" onclick="aplicarAtalhoRecibo('Fornecimento de Pães')">Fornecimento de Pães</button>
-                                <button type="button" class="btn btn-xs btn-enterprise btn-secondary py-0 px-2" style="font-size: 10.5px;" onclick="aplicarAtalhoRecibo('Bebidas & Sucos')">Bebidas & Sucos</button>
-                                <button type="button" class="btn btn-xs btn-enterprise btn-secondary py-0 px-2" style="font-size: 10.5px;" onclick="aplicarAtalhoRecibo('Doces & Sobremesas')">Doces & Sobremesas</button>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <label class="form-label font-weight-semibold text-secondary mb-0" style="font-size: 11px; text-transform: uppercase;">
+                                        Produtos do Pedido / Referência do Pagamento <span class="text-danger">*</span>
+                                    </label>
+                                    <span id="contadorProdutosRecibo" class="text-secondary font-tabular" style="font-size: 11px;"></span>
+                                </div>
+                                <div id="acoesLoteProdutosRecibo" class="d-none d-flex gap-1">
+                                    <button type="button" class="btn btn-enterprise btn-secondary btn-sm py-0 px-2" style="font-size: 11px; height: 24px;" onclick="selecionarTodosProdutosRecibo()">
+                                        Selecionar todos
+                                    </button>
+                                    <button type="button" class="btn btn-enterprise btn-secondary btn-sm py-0 px-2" style="font-size: 11px; height: 24px;" onclick="limparSelecaoProdutosRecibo()">
+                                        Limpar seleção
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="wrapBuscaProdutosRecibo" class="mb-2 d-none">
+                                <label for="buscaProdutosRecibo" class="visually-hidden">Filtrar produtos vinculados ao fornecedor</label>
+                                <input type="text"
+                                       id="buscaProdutosRecibo"
+                                       class="form-control form-control-sm"
+                                       oninput="filtrarProdutosRecibo()"
+                                       aria-label="Filtrar produtos vinculados ao fornecedor">
+                                <div class="form-text" style="font-size: 11px;">Filtre por código, descrição ou categoria para localizar rapidamente os itens do pedido.</div>
+                            </div>
+
+                            <div id="listaProdutosReciboFornecedor" class="border rounded p-2" style="max-height: 210px; overflow-y: auto; background-color: #f8fafc;">
+                                <div class="text-muted text-center py-3" style="font-size: 12px;">
+                                    Selecione um fornecedor acima para exibir os produtos vinculados.
+                                </div>
+                            </div>
+
+                            <div id="wrapDescricaoFallbackRecibo" class="mt-2 d-none">
+                                <label for="recibo_descricao_fallback" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                                    Referência do Pagamento (Fornecedor sem produtos vinculados)
+                                </label>
+                                <input type="text" class="form-control form-control-sm" id="recibo_descricao_fallback" name="descricao" maxlength="200" disabled>
                             </div>
                         </div>
 
@@ -559,7 +617,7 @@ $csrfToken = $csrf_token ?? '';
                             <div class="form-check form-check-sm">
                                 <input class="form-check-input" type="checkbox" name="imprimir_direto" value="1" id="recibo_imprimir_direto" checked>
                                 <label class="form-check-label text-secondary font-weight-medium" for="recibo_imprimir_direto" style="font-size: 12px;">
-                                    Abrir espelho oficial A4 para impressão / salvar PDF imediatamente após salvar
+                                    Abrir espelho oficial A4 para impressão / salvar PDF em nova aba imediatamente após salvar
                                 </label>
                             </div>
                         </div>
@@ -570,7 +628,7 @@ $csrfToken = $csrf_token ?? '';
                     <span class="text-muted font-microcopy">Este pagamento alimentará automaticamente a coluna de Débito no Livro Caixa Diário.</span>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-enterprise btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-enterprise btn-primary btn-sm px-3">Salvar e Emitir Recibo</button>
+                        <button type="submit" class="btn btn-enterprise btn-primary btn-sm px-3" id="btnSalvarEmitirRecibo">Salvar e Emitir Recibo</button>
                     </div>
                 </div>
             </form>
@@ -728,17 +786,204 @@ function editarFornecedor(f) {
     }, 180);
 }
 
+var mapaProdutosPorFornecedorRecibo = <?php echo json_encode($mapaProdutosPorFornecedorRecibo, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+
+function escapeHtmlFornecedores(valor) {
+    return String(valor || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function parseValorMoedaRecibo(valorStr) {
+    var limpo = String(valorStr || '').replace(/[^\d,.-]/g, '');
+    if (!limpo) return 0;
+    if (limpo.indexOf(',') !== -1) {
+        limpo = limpo.replace(/\./g, '').replace(',', '.');
+    }
+    var num = parseFloat(limpo);
+    return isNaN(num) ? 0 : num;
+}
+
+function atualizarContadorProdutosRecibo() {
+    var el = document.getElementById('contadorProdutosRecibo');
+    if (!el) return;
+    var checks = document.querySelectorAll('#listaProdutosReciboFornecedor .check-produto-recibo');
+    if (checks.length === 0) {
+        el.textContent = '';
+        return;
+    }
+    var totalMarcados = document.querySelectorAll('#listaProdutosReciboFornecedor .check-produto-recibo:checked').length;
+    el.textContent = totalMarcados + (totalMarcados === 1 ? ' selecionado' : ' selecionados');
+}
+
+function filtrarProdutosRecibo() {
+    var input = document.getElementById('buscaProdutosRecibo');
+    var termo = input ? (input.value || '').trim().toLowerCase() : '';
+    document.querySelectorAll('#listaProdutosReciboFornecedor .item-produto-recibo').forEach(function(item) {
+        var texto = item.getAttribute('data-busca') || '';
+        item.style.display = (termo === '' || texto.indexOf(termo) !== -1) ? '' : 'none';
+    });
+}
+
+function selecionarTodosProdutosRecibo() {
+    document.querySelectorAll('#listaProdutosReciboFornecedor .item-produto-recibo').forEach(function(item) {
+        if (item.style.display !== 'none') {
+            var cb = item.querySelector('.check-produto-recibo');
+            if (cb) cb.checked = true;
+        }
+    });
+    atualizarContadorProdutosRecibo();
+}
+
+function limparSelecaoProdutosRecibo() {
+    document.querySelectorAll('#listaProdutosReciboFornecedor .check-produto-recibo').forEach(function(cb) {
+        cb.checked = false;
+    });
+    atualizarContadorProdutosRecibo();
+}
+
+function renderizarProdutosReciboFornecedor() {
+    var select = document.getElementById('recibo_fornecedor_id');
+    var listaEl = document.getElementById('listaProdutosReciboFornecedor');
+    var acoesLoteEl = document.getElementById('acoesLoteProdutosRecibo');
+    var wrapBuscaEl = document.getElementById('wrapBuscaProdutosRecibo');
+    var buscaInput = document.getElementById('buscaProdutosRecibo');
+    var wrapFallbackEl = document.getElementById('wrapDescricaoFallbackRecibo');
+    var fallbackInput = document.getElementById('recibo_descricao_fallback');
+    var contadorEl = document.getElementById('contadorProdutosRecibo');
+
+    if (!select || !listaEl) return;
+
+    var fornId = String(select.value || '').trim();
+    if (buscaInput) buscaInput.value = '';
+
+    if (fornId === '') {
+        if (acoesLoteEl) acoesLoteEl.classList.add('d-none');
+        if (wrapBuscaEl) wrapBuscaEl.classList.add('d-none');
+        if (wrapFallbackEl) wrapFallbackEl.classList.add('d-none');
+        if (fallbackInput) {
+            fallbackInput.disabled = true;
+            fallbackInput.value = '';
+        }
+        if (contadorEl) contadorEl.textContent = '';
+        listaEl.innerHTML = '<div class="text-muted text-center py-3" style="font-size: 12px;">Selecione um fornecedor acima para exibir os produtos vinculados.</div>';
+        return;
+    }
+
+    var produtos = mapaProdutosPorFornecedorRecibo[fornId] || [];
+
+    if (produtos.length === 0) {
+        if (acoesLoteEl) acoesLoteEl.classList.add('d-none');
+        if (wrapBuscaEl) wrapBuscaEl.classList.add('d-none');
+        if (contadorEl) contadorEl.textContent = '';
+        listaEl.innerHTML = '<div class="text-secondary text-center py-3 px-2" style="font-size: 12px;">Este fornecedor ainda não possui produtos vinculados no cadastro. Edite o fornecedor para vincular seus produtos ou informe a referência manualmente abaixo.</div>';
+        if (wrapFallbackEl) wrapFallbackEl.classList.remove('d-none');
+        if (fallbackInput) {
+            fallbackInput.disabled = false;
+            fallbackInput.value = '';
+        }
+        return;
+    }
+
+    if (wrapFallbackEl) wrapFallbackEl.classList.add('d-none');
+    if (fallbackInput) {
+        fallbackInput.disabled = true;
+        fallbackInput.value = '';
+    }
+    if (acoesLoteEl) acoesLoteEl.classList.remove('d-none');
+    if (wrapBuscaEl) {
+        if (produtos.length > 6) {
+            wrapBuscaEl.classList.remove('d-none');
+        } else {
+            wrapBuscaEl.classList.add('d-none');
+        }
+    }
+
+    var autoMarcarUnico = (produtos.length === 1);
+    var html = '<div class="row g-1.5">';
+    produtos.forEach(function(prod) {
+        var pid = parseInt(prod.id, 10) || 0;
+        var cod = String(prod.codigo_interno || '');
+        var desc = String(prod.descricao || '');
+        var cat = String(prod.categoria_nome || 'Geral');
+        var buscaStr = (cod + ' ' + desc + ' ' + cat).trim().toLowerCase();
+
+        html += '<div class="col-12 col-md-6 item-produto-recibo" data-busca="' + escapeHtmlFornecedores(buscaStr) + '">' +
+            '<div class="form-check bg-white border rounded px-2 py-1.5 m-0 d-flex align-items-center gap-2" style="border-color: #e2e8f0 !important;">' +
+                '<input class="form-check-input check-produto-recibo m-0 flex-shrink-0" type="checkbox" name="produtos_ids[]" value="' + pid + '" id="recibo_prod_item_' + pid + '"' + (autoMarcarUnico ? ' checked' : '') + ' onchange="atualizarContadorProdutosRecibo()">' +
+                '<label class="form-check-label w-100 d-flex flex-column" for="recibo_prod_item_' + pid + '" style="cursor: pointer; line-height: 1.25;">' +
+                    '<span class="text-slate-900 fw-semibold" style="font-size: 12px;">' + escapeHtmlFornecedores(desc) + '</span>' +
+                    '<span class="text-muted" style="font-size: 10.5px;">' +
+                        '<code class="code-tag font-tabular" style="font-size: 10px; padding: 0 4px;">' + escapeHtmlFornecedores(cod) + '</code>' +
+                        ' · ' + escapeHtmlFornecedores(cat) +
+                    '</span>' +
+                '</label>' +
+            '</div>' +
+        '</div>';
+    });
+    html += '</div>';
+
+    listaEl.innerHTML = html;
+    atualizarContadorProdutosRecibo();
+}
+
+function exibirFeedbackRecibo(mensagem, imprimirUrlOpcional) {
+    var container = document.getElementById('feedbackReciboFornecedor');
+    if (!container) return;
+
+    var linkExtra = '';
+    if (imprimirUrlOpcional) {
+        linkExtra = ' <a href="' + escapeHtmlFornecedores(imprimirUrlOpcional) + '" target="_blank" rel="noopener noreferrer" class="btn btn-enterprise btn-secondary btn-sm ms-2">Abrir Recibo (Nova Aba)</a>';
+    }
+
+    container.innerHTML =
+        '<div class="alert-enterprise alert-enterprise-success mb-3" role="status" aria-live="polite">' +
+            '<div class="alert-enterprise-icon" aria-hidden="true">' +
+                '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>' +
+            '</div>' +
+            '<div class="alert-enterprise-body">' +
+                '<strong class="alert-enterprise-title">Sucesso:</strong> ' +
+                '<span class="alert-enterprise-message">' + escapeHtmlFornecedores(mensagem) + '</span>' +
+                linkExtra +
+            '</div>' +
+            '<button type="button" class="alert-enterprise-close" onclick="if(typeof fecharAlerta === \'function\'){fecharAlerta(this.closest(\'.alert-enterprise\'));}else{this.closest(\'.alert-enterprise\').remove();}" aria-label="Fechar alerta">' +
+                '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>' +
+            '</button>' +
+        '</div>';
+
+    if (!imprimirUrlOpcional) {
+        var alertaEl = container.querySelector('.alert-enterprise');
+        setTimeout(function() {
+            if (alertaEl && alertaEl.parentNode) {
+                if (typeof fecharAlerta === 'function') {
+                    fecharAlerta(alertaEl);
+                } else {
+                    alertaEl.remove();
+                }
+            }
+        }, 6000);
+    }
+}
+
 function abrirModalRecibo(fornecedorId, fornecedorNome) {
     var select = document.getElementById('recibo_fornecedor_id');
-    if (select && fornecedorId > 0) {
-        select.value = fornecedorId;
+    if (select) {
+        select.value = (fornecedorId > 0) ? String(fornecedorId) : '';
     }
     document.getElementById('recibo_data').value = '<?php echo date('Y-m-d'); ?>';
     document.getElementById('recibo_valor').value = '';
     document.getElementById('recibo_forma').value = 'pix';
-    document.getElementById('recibo_descricao').value = '';
     document.getElementById('recibo_observacoes').value = '';
-    
+    var imprimirChk = document.getElementById('recibo_imprimir_direto');
+    if (imprimirChk) {
+        imprimirChk.checked = true;
+    }
+
+    renderizarProdutosReciboFornecedor();
+
     var titleEl = document.getElementById('modalReciboLabel');
     if (titleEl) {
         titleEl.innerText = fornecedorNome ? 'Emitir Recibo de Pagamento — ' + fornecedorNome : 'Emitir Recibo de Pagamento a Fornecedor';
@@ -753,13 +998,152 @@ function abrirModalRecibo(fornecedorId, fornecedorNome) {
     }, 180);
 }
 
-function aplicarAtalhoRecibo(texto) {
-    var descInput = document.getElementById('recibo_descricao');
-    if (descInput) {
-        descInput.value = texto;
-        descInput.focus();
-    }
-}
+(function inicializarEnvioReciboFornecedor() {
+    var form = document.getElementById('formReciboFornecedor');
+    if (!form || form.dataset.ajaxReciboInit === 'true') return;
+    form.dataset.ajaxReciboInit = 'true';
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        var select = document.getElementById('recibo_fornecedor_id');
+        var valorInput = document.getElementById('recibo_valor');
+        var imprimirChk = document.getElementById('recibo_imprimir_direto');
+        var btnSubmit = document.getElementById('btnSalvarEmitirRecibo');
+
+        var fornId = select ? String(select.value || '').trim() : '';
+        if (fornId === '') {
+            if (typeof window.alertaAcao === 'function') {
+                window.alertaAcao({
+                    titulo: 'Fornecedor obrigatório',
+                    mensagem: 'Selecione o fornecedor favorecido para emitir o recibo.',
+                    tipo: 'warning'
+                });
+            }
+            return;
+        }
+
+        var valorNum = valorInput ? parseValorMoedaRecibo(valorInput.value) : 0;
+        if (valorNum <= 0) {
+            if (typeof window.alertaAcao === 'function') {
+                window.alertaAcao({
+                    titulo: 'Valor inválido',
+                    mensagem: 'Informe um valor de pagamento maior que zero.',
+                    tipo: 'warning'
+                });
+            }
+            return;
+        }
+
+        var produtosVinculados = mapaProdutosPorFornecedorRecibo[fornId] || [];
+        if (produtosVinculados.length > 0) {
+            var marcados = document.querySelectorAll('#listaProdutosReciboFornecedor .check-produto-recibo:checked').length;
+            if (marcados === 0) {
+                if (typeof window.alertaAcao === 'function') {
+                    window.alertaAcao({
+                        titulo: 'Selecione os produtos',
+                        mensagem: 'Selecione ao menos um produto vinculado ao fornecedor para emitir o recibo.',
+                        tipo: 'warning'
+                    });
+                }
+                return;
+            }
+        }
+
+        var deveImprimirDireto = !!(imprimirChk && imprimirChk.checked);
+        var abaImpressao = null;
+        if (deveImprimirDireto) {
+            abaImpressao = window.open('about:blank', '_blank');
+            if (abaImpressao) {
+                abaImpressao.document.open();
+                abaImpressao.document.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Gerando Recibo...</title></head><body style="font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f1f5f9;color:#0f172a;margin:0;"><div style="text-align:center;background:#fff;padding:24px 32px;border-radius:8px;border:1px solid #e2e8f0;"><p style="font-size:15px;font-weight:700;margin:0 0 6px;">Emitindo recibo de pagamento...</p><p style="font-size:13px;color:#475569;margin:0;">Aguarde um instante, o espelho oficial A4 será carregado automaticamente.</p></div></body></html>');
+                abaImpressao.document.close();
+            }
+        }
+
+        var textoOriginalBtn = btnSubmit ? btnSubmit.textContent : 'Salvar e Emitir Recibo';
+        if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = 'Salvando...';
+        }
+
+        fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            body: new FormData(form)
+        })
+        .then(function(res) {
+            return res.json().catch(function() { return null; }).then(function(data) {
+                return { ok: res.ok, data: data };
+            });
+        })
+        .then(function(resp) {
+            if (btnSubmit) {
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = textoOriginalBtn;
+            }
+
+            if (!resp.ok || !resp.data || !resp.data.sucesso) {
+                if (abaImpressao && !abaImpressao.closed) {
+                    abaImpressao.close();
+                }
+                if (typeof window.alertaAcao === 'function') {
+                    window.alertaAcao({
+                        titulo: 'Erro ao Emitir Recibo',
+                        mensagem: (resp.data && resp.data.mensagem) ? resp.data.mensagem : 'Não foi possível salvar o recibo. Tente novamente.',
+                        tipo: 'danger'
+                    });
+                }
+                return;
+            }
+
+            var modalEl = document.getElementById('modalReciboFornecedor');
+            if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            }
+
+            if (resp.data.imprimir_direto && resp.data.imprimir_url) {
+                if (abaImpressao && !abaImpressao.closed) {
+                    abaImpressao.location.href = resp.data.imprimir_url;
+                    abaImpressao.focus();
+                    exibirFeedbackRecibo(resp.data.mensagem, '');
+                } else {
+                    var novaAba = window.open(resp.data.imprimir_url, '_blank');
+                    if (novaAba) {
+                        novaAba.focus();
+                        exibirFeedbackRecibo(resp.data.mensagem, '');
+                    } else {
+                        exibirFeedbackRecibo(resp.data.mensagem + ' Seu navegador bloqueou a nova aba automaticamente.', resp.data.imprimir_url);
+                    }
+                }
+            } else {
+                if (abaImpressao && !abaImpressao.closed) {
+                    abaImpressao.close();
+                }
+                exibirFeedbackRecibo(resp.data.mensagem, '');
+            }
+        })
+        .catch(function() {
+            if (btnSubmit) {
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = textoOriginalBtn;
+            }
+            if (abaImpressao && !abaImpressao.closed) {
+                abaImpressao.close();
+            }
+            if (typeof window.alertaAcao === 'function') {
+                window.alertaAcao({
+                    titulo: 'Falha de Comunicação',
+                    mensagem: 'Não foi possível comunicar com o servidor ao emitir o recibo. Tente novamente.',
+                    tipo: 'danger'
+                });
+            }
+        });
+    });
+})();
 
 function abrirModalHistoricoRecibos(fornecedorId) {
     var tbody = document.getElementById('tabelaHistoricoRecibosBody');
@@ -785,25 +1169,29 @@ function abrirModalHistoricoRecibos(fornecedorId) {
             data.recibos.forEach(function(r) {
                 var valorFmt = parseFloat(r.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 var dataFmt = r.data_pagamento ? r.data_pagamento.split('-').reverse().join('/') : '—';
+                var numReciboEsc = escapeHtmlFornecedores(r.numero_recibo || '—');
+                var numReciboConfirmEsc = escapeHtmlFornecedores(r.numero_recibo || '');
+                var fornecedorNomeEsc = escapeHtmlFornecedores(r.fornecedor_nome || '—');
+                var descricaoEsc = escapeHtmlFornecedores(r.descricao || '—');
                 var formaBadge = (r.forma_pagamento === 'pix') 
                     ? '<span class="status-indicator status-active"><span class="status-bullet"></span>Pix</span>'
                     : '<span class="status-indicator" style="color: #475569;"><span class="status-bullet" style="background-color: #64748b;"></span>Dinheiro</span>';
 
                 html += '<tr>' +
-                    '<td class="cell-center font-tabular" style="font-size: 11px; font-weight: 600; color: #1d4ed8;">' + (r.numero_recibo || '—') + '</td>' +
-                    '<td class="cell-center font-tabular">' + dataFmt + '</td>' +
-                    '<td class="cell-left font-weight-semibold">' + (r.fornecedor_nome || '—') + '</td>' +
-                    '<td class="cell-left text-secondary" style="font-size: 12px;">' + (r.descricao || '—') + '</td>' +
+                    '<td class="cell-center font-tabular" style="font-size: 11px; font-weight: 600; color: #1d4ed8;">' + numReciboEsc + '</td>' +
+                    '<td class="cell-center font-tabular">' + escapeHtmlFornecedores(dataFmt) + '</td>' +
+                    '<td class="cell-left font-weight-semibold">' + fornecedorNomeEsc + '</td>' +
+                    '<td class="cell-left text-secondary" style="font-size: 12px;">' + descricaoEsc + '</td>' +
                     '<td class="cell-center">' + formaBadge + '</td>' +
-                    '<td class="cell-right font-tabular font-weight-bold" style="font-size: 13px;">R$ ' + valorFmt + '</td>' +
+                    '<td class="cell-right font-tabular font-weight-bold" style="font-size: 13px;">R$ ' + escapeHtmlFornecedores(valorFmt) + '</td>' +
                     '<td class="cell-center">' +
                         '<div class="d-inline-flex gap-1">' +
-                            '<a href="<?php echo $baseUrl; ?>/admin/fornecedores/recibo/' + r.id + '/imprimir" target="_blank" class="btn-action text-primary" title="Imprimir / Salvar PDF">' +
+                            '<a href="<?php echo $baseUrl; ?>/admin/fornecedores/recibo/' + (parseInt(r.id, 10) || 0) + '/imprimir" target="_blank" class="btn-action text-primary" title="Imprimir / Salvar PDF">' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/><path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z"/></svg>' +
                             '</a>' +
-                            '<form action="<?php echo $baseUrl; ?>/admin/fornecedores/recibo/excluir" method="POST" class="d-inline m-0" data-confirm="Deseja realmente estornar/cancelar este recibo [' + (r.numero_recibo || '') + '] de R$ ' + valorFmt + '?" data-confirm-title="Estornar Recibo" data-confirm-type="danger" data-confirm-btn="Sim, Estornar">' +
+                            '<form action="<?php echo $baseUrl; ?>/admin/fornecedores/recibo/excluir" method="POST" class="d-inline m-0" data-confirm="Deseja realmente estornar/cancelar este recibo [' + numReciboConfirmEsc + '] de R$ ' + escapeHtmlFornecedores(valorFmt) + '?" data-confirm-title="Estornar Recibo" data-confirm-type="danger" data-confirm-btn="Sim, Estornar">' +
                                 '<?php echo $csrfField; ?>' +
-                                '<input type="hidden" name="id" value="' + r.id + '">' +
+                                '<input type="hidden" name="id" value="' + (parseInt(r.id, 10) || 0) + '">' +
                                 '<button type="submit" class="btn-action text-danger" title="Estornar recibo">' +
                                     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>' +
                                 '</button>' +

@@ -9,6 +9,7 @@
 
 defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 
+$baseUrl = $baseUrl ?? '';
 $recibo = $recibo ?? [];
 $fornecedor = $fornecedor ?? [];
 $valorExtenso = $valorExtenso ?? '';
@@ -316,7 +317,7 @@ $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência I
         <button type="button" class="btn-print-action" onclick="window.print()">
             🖨 Imprimir / Salvar PDF
         </button>
-        <button type="button" class="btn-close-action" onclick="window.close()">
+        <button type="button" class="btn-close-action" onclick="fecharJanela()">
             ✕ Fechar
         </button>
     </div>
@@ -461,5 +462,19 @@ $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência I
 
 </div>
 
+<script>
+function fecharJanela() {
+    window.close();
+    setTimeout(function() {
+        if (!window.closed) {
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                window.location.href = '<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/admin/fornecedores?filtrar=1';
+            }
+        }
+    }, 150);
+}
+</script>
 </body>
 </html>

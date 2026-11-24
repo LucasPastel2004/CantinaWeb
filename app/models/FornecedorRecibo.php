@@ -317,4 +317,34 @@ class FornecedorRecibo extends Model
 
         return $textoFinal;
     }
+
+    /**
+     * Formata a descrição do recibo a partir dos produtos vinculados selecionados
+     *
+     * @param string[] $nomesProdutos
+     */
+    public static function formatarDescricaoProdutos(array $nomesProdutos): string
+    {
+        $nomes = [];
+        foreach ($nomesProdutos as $nome) {
+            $limpo = trim((string)$nome);
+            if ($limpo !== '' && !in_array($limpo, $nomes, true)) {
+                $nomes[] = $limpo;
+            }
+        }
+
+        $total = count($nomes);
+        if ($total === 0) {
+            return '';
+        }
+        if ($total === 1) {
+            return 'Fornecimento de ' . $nomes[0];
+        }
+        if ($total === 2) {
+            return 'Fornecimento de ' . $nomes[0] . ' e ' . $nomes[1];
+        }
+
+        $ultimo = array_pop($nomes);
+        return 'Fornecimento de ' . implode(', ', $nomes) . ' e ' . $ultimo;
+    }
 }

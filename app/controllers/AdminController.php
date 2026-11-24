@@ -672,14 +672,16 @@ class AdminController extends Controller
         $totalAtivos = Fornecedor::contarTodos('1', '');
         $totalGeral = Fornecedor::contarTodos('', '');
         $produtosCatalogo = Produto::listarTodos();
+        $todosFornecedoresAtivos = Fornecedor::listarTodos('1', '');
         $usuario = Auth::user();
 
         $this->render('admin/fornecedores', [
-            'pageTitle'         => 'Fornecedores Parceiros',
-            'pageHeading'       => 'Gestão de Fornecedores',
-            'activeMenu'        => 'fornecedores',
-            'fornecedores'      => $fornecedores,
-            'produtosCatalogo'  => $produtosCatalogo,
+            'pageTitle'               => 'Fornecedores Parceiros',
+            'pageHeading'             => 'Gestão de Fornecedores',
+            'activeMenu'              => 'fornecedores',
+            'fornecedores'            => $fornecedores,
+            'todosFornecedoresAtivos' => $todosFornecedoresAtivos,
+            'produtosCatalogo'        => $produtosCatalogo,
             'busca'             => $busca,
             'status'            => $status,
             'jaFiltrado'        => $jaFiltrado,
@@ -781,9 +783,21 @@ class AdminController extends Controller
      */
     public function fornecedoresReciboSalvar(): void
     {
-        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
-            Session::setFlash('danger', 'Validação de segurança expirou. Tente novamente.');
+        $isAjax = $this->isAjax();
+        $responderErro = function (string $mensagem, int $statusCode = 422) use ($isAjax): void {
+            if ($isAjax) {
+                $this->json([
+                    'sucesso'  => false,
+                    'mensagem' => $mensagem,
+                ], $statusCode);
+                return;
+            }
+            Session::setFlash('danger', $mensagem);
             $this->redirect('/admin/fornecedores?filtrar=1');
+        };
+
+        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
+            $responderErro('Validação de segurança expirou. Recarregue a página e tente novamente.', 403);
             return;
         }
 
@@ -791,34 +805,54 @@ class AdminController extends Controller
         $fornecedor = \App\Models\Fornecedor::buscarPorId($fornecedorId);
 
         if (!$fornecedor) {
-            Session::setFlash('danger', 'Fornecedor parceiro não localizado.');
-            $this->redirect('/admin/fornecedores?filtrar=1');
+            $responderErro('Fornecedor parceiro não localizado.', 404);
             return;
         }
 
-        $valorRaw = (string)$this->input('valor', '0');
-        $valorLimpo = str_replace(['R$', ' ', '.'], '', $valorRaw);
-        $valorLimpo = str_replace(',', '.', $valorLimpo);
-        $valor = (float)$valorLimpo;
-
+        $valor = $this->parseMoney($this->input('valor', '0'));
         if ($valor <= 0) {
-            Session::setFlash('danger', 'O valor do pagamento deve ser maior que zero.');
-            $this->redirect('/admin/fornecedores?filtrar=1');
+            $responderErro('O valor do pagamento deve ser maior que zero.', 422);
             return;
         }
 
-        $dataPagamento = trim((string)$this->input('data_pagamento', date('Y-m-d')));
+        $dataPagamento = $this->sanitizeDate((string)$this->input('data_pagamento', ''), date('Y-m-d'));
         $formaPagamento = strtolower(trim((string)$this->input('forma_pagamento', 'pix')));
         if (!in_array($formaPagamento, ['pix', 'dinheiro'], true)) {
             $formaPagamento = 'pix';
         }
 
-        $descricao = trim((string)$this->input('descricao', ''));
-        if (empty($descricao)) {
-            $descricao = 'Pagamento a Fornecedor — ' . $fornecedor['nome_fantasia'];
+        $produtosVinculados = \App\Models\Fornecedor::listarProdutosVinculados($fornecedorId);
+        $origemModalProdutos = ((int)$this->input('origem_modal_produtos', 0) === 1);
+        $produtosIdsRaw = $_POST['produtos_ids'] ?? [];
+        $produtosIdsSelecionados = is_array($produtosIdsRaw)
+            ? array_values(array_unique(array_filter(array_map('intval', $produtosIdsRaw), static fn(int $id): bool => $id > 0)))
+            : [];
+        $descricaoInformada = trim((string)$this->input('descricao', ''));
+
+        if (!empty($produtosVinculados)) {
+            $selecionadosNomes = [];
+            foreach ($produtosVinculados as $pv) {
+                if (in_array((int)$pv['id'], $produtosIdsSelecionados, true)) {
+                    $selecionadosNomes[] = (string)$pv['descricao'];
+                }
+            }
+
+            if (!empty($selecionadosNomes)) {
+                $descricao = \App\Models\FornecedorRecibo::formatarDescricaoProdutos($selecionadosNomes);
+            } elseif ($origemModalProdutos || !empty($produtosIdsSelecionados) || $descricaoInformada === '') {
+                $responderErro('Selecione ao menos um produto vinculado ao fornecedor para emitir o recibo.', 422);
+                return;
+            } else {
+                $descricao = $descricaoInformada;
+            }
+        } else {
+            $descricao = $descricaoInformada !== ''
+                ? $descricaoInformada
+                : ('Pagamento a Fornecedor — ' . $fornecedor['nome_fantasia']);
         }
 
         $observacoes = trim((string)$this->input('observacoes', ''));
+        $imprimirDireto = (bool)$this->input('imprimir_direto', false);
 
         try {
             $reciboId = \App\Models\FornecedorRecibo::criar([
@@ -832,10 +866,24 @@ class AdminController extends Controller
 
             $recibo = \App\Models\FornecedorRecibo::buscarPorId($reciboId);
             $numRecibo = $recibo['numero_recibo'] ?? "REC-{$reciboId}";
+            $mensagemSucesso = "Recibo {$numRecibo} emitido com sucesso! Valor: R$ " . number_format($valor, 2, ',', '.') . " ({$fornecedor['nome_fantasia']}).";
+            $imprimirUrl = $this->getBaseUrl() . "/admin/fornecedores/recibo/{$reciboId}/imprimir";
 
-            Session::setFlash('success', "Recibo {$numRecibo} emitido com sucesso! Valor: R$ " . number_format($valor, 2, ',', '.') . " ({$fornecedor['nome_fantasia']}).");
+            if ($isAjax) {
+                $this->json([
+                    'sucesso'         => true,
+                    'recibo_id'       => $reciboId,
+                    'numero_recibo'   => $numRecibo,
+                    'descricao'       => $descricao,
+                    'mensagem'        => $mensagemSucesso,
+                    'imprimir_url'    => $imprimirUrl,
+                    'imprimir_direto' => $imprimirDireto,
+                ]);
+                return;
+            }
 
-            $imprimirDireto = (bool)$this->input('imprimir_direto', false);
+            Session::setFlash('success', $mensagemSucesso);
+
             if ($imprimirDireto) {
                 $this->redirect("/admin/fornecedores/recibo/{$reciboId}/imprimir");
                 return;
@@ -843,8 +891,7 @@ class AdminController extends Controller
 
             $this->redirect('/admin/fornecedores?filtrar=1');
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao emitir recibo: ' . $e->getMessage());
-            $this->redirect('/admin/fornecedores?filtrar=1');
+            $responderErro('Erro ao emitir recibo: ' . $e->getMessage(), 500);
         }
     }
 

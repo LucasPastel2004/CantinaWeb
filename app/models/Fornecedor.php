@@ -61,10 +61,11 @@ class Fornecedor extends Model
 
         foreach ($rows as &$row) {
             $fid = (int)$row['id'];
-            $info = $mapaProdutos[$fid] ?? ['ids' => [], 'nomes' => [], 'total' => 0];
+            $info = $mapaProdutos[$fid] ?? ['ids' => [], 'nomes' => [], 'produtos' => [], 'total' => 0];
             $row['produtos_ids'] = $info['ids'];
             $row['produtos_ids_csv'] = implode(',', $info['ids']);
             $row['produtos_nomes'] = implode(', ', $info['nomes']);
+            $row['produtos_vinculados'] = $info['produtos'];
             $row['total_produtos'] = $info['total'];
         }
         unset($row);
@@ -141,6 +142,38 @@ class Fornecedor extends Model
     }
 
     /**
+     * Lista os produtos vinculados a um fornecedor com código, descrição e categoria
+     *
+     * @return array<int, array{id: int, codigo_interno: string, descricao: string, categoria_nome: string}>
+     */
+    public static function listarProdutosVinculados(int $fornecedorId): array
+    {
+        if ($fornecedorId <= 0) {
+            return [];
+        }
+
+        try {
+            $sql = "SELECT p.id, p.codigo_interno, p.descricao, COALESCE(c.nome, 'Geral') AS categoria_nome
+                    FROM fornecedor_produtos fp
+                    INNER JOIN produtos p ON p.id = fp.produto_id AND p.deleted_at IS NULL
+                    LEFT JOIN categorias c ON c.id = p.categoria_id
+                    WHERE fp.fornecedor_id = :fornecedor_id
+                    ORDER BY p.descricao ASC";
+            $rows = self::fetchAll($sql, [':fornecedor_id' => $fornecedorId]);
+            return array_map(static function (array $row): array {
+                return [
+                    'id'             => (int)$row['id'],
+                    'codigo_interno' => (string)($row['codigo_interno'] ?? ''),
+                    'descricao'      => (string)($row['descricao'] ?? ''),
+                    'categoria_nome' => (string)($row['categoria_nome'] ?? 'Geral'),
+                ];
+            }, $rows);
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
      * Carrega em lote os produtos vinculados a uma lista de fornecedores (evita queries N+1)
      */
     private static function carregarProdutosPorFornecedores(array $fornecedorIds): array
@@ -152,9 +185,10 @@ class Fornecedor extends Model
 
         try {
             $placeholders = implode(',', array_fill(0, count($fornecedorIds), '?'));
-            $sql = "SELECT fp.fornecedor_id, p.id, p.codigo_interno, p.descricao
+            $sql = "SELECT fp.fornecedor_id, p.id, p.codigo_interno, p.descricao, COALESCE(c.nome, 'Geral') AS categoria_nome
                     FROM fornecedor_produtos fp
                     INNER JOIN produtos p ON p.id = fp.produto_id AND p.deleted_at IS NULL
+                    LEFT JOIN categorias c ON c.id = p.categoria_id
                     WHERE fp.fornecedor_id IN ({$placeholders})
                     ORDER BY p.descricao ASC";
 
@@ -166,10 +200,16 @@ class Fornecedor extends Model
             foreach ($rows as $row) {
                 $fid = (int)$row['fornecedor_id'];
                 if (!isset($mapa[$fid])) {
-                    $mapa[$fid] = ['ids' => [], 'nomes' => [], 'total' => 0];
+                    $mapa[$fid] = ['ids' => [], 'nomes' => [], 'produtos' => [], 'total' => 0];
                 }
                 $mapa[$fid]['ids'][] = (int)$row['id'];
                 $mapa[$fid]['nomes'][] = (string)$row['descricao'];
+                $mapa[$fid]['produtos'][] = [
+                    'id'             => (int)$row['id'],
+                    'codigo_interno' => (string)($row['codigo_interno'] ?? ''),
+                    'descricao'      => (string)($row['descricao'] ?? ''),
+                    'categoria_nome' => (string)($row['categoria_nome'] ?? 'Geral'),
+                ];
                 $mapa[$fid]['total']++;
             }
 

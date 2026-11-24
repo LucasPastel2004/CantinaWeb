@@ -16,11 +16,16 @@ defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
+use App\Models\CobrancaPix;
 use App\Models\TransacaoCarteira;
 use App\Models\Responsavel;
 use App\Models\Configuracao;
 use App\Services\PixService;
 use App\Services\EmailService;
+
+if (!class_exists(CobrancaPix::class)) {
+    require_once __DIR__ . '/../models/CobrancaPix.php';
+}
 
 class CarteiraController extends Controller
 {
@@ -70,12 +75,18 @@ class CarteiraController extends Controller
             ];
         }
 
-        // Cobrança Pix ativa pendente (restaura no F5 se ainda válida)
+        // Cobrança Pix ativa pendente (restaura no F5 se ainda válida e liquida se já paga)
         $pixAtivo = PixService::obterCobrancaPendenteResponsavel($responsavelId);
         if ($pixAtivo) {
-            $configFile = __DIR__ . '/../../config/config.php';
-            $config = file_exists($configFile) ? require $configFile : [];
-            $pixAtivo['is_dev'] = ($config['app']['env'] ?? 'development') === 'development';
+            $pixAtivo['is_dev'] = PixService::isModoSimulacaoPermitido();
+            $pixAtivo['provedor'] = $pixAtivo['provedor'] ?? PixService::getProvedor();
+        }
+
+        // Caso a verificação ativa tenha acabado de liquidar a cobrança pendente, atualiza saldo exibido
+        $saldoAtualizado = Responsavel::consultarSaldo($responsavelId);
+        if (abs($saldoAtualizado - $saldoReal) > 0.001) {
+            Session::set('_auth_saldo', $saldoAtualizado);
+            $resumo = TransacaoCarteira::obterResumoCarteira($responsavelId);
         }
 
         $this->render('portal/carteira', [
@@ -127,7 +138,8 @@ class CarteiraController extends Controller
         }
 
         try {
-            $nomeTitular = $user['nome'] ?? ($user['name'] ?? 'Titular');
+            $respDados = Responsavel::buscarPorId($responsavelId) ?: [];
+            $nomeTitular = $respDados['nome'] ?? ($user['nome'] ?? ($user['name'] ?? 'Titular'));
             $descricao = sprintf('Recarga Cantina - %s', substr($nomeTitular, 0, 20));
 
             $cobranca = PixService::gerarCobrancaPix(
@@ -136,23 +148,22 @@ class CarteiraController extends Controller
                 $descricao,
                 [
                     'nome'     => $nomeTitular,
-                    'whatsapp' => $user['whatsapp'] ?? '',
+                    'cpf'      => $respDados['cpf'] ?? ($user['cpf'] ?? ''),
+                    'email'    => $respDados['email'] ?? ($user['email'] ?? ''),
+                    'whatsapp' => $respDados['whatsapp'] ?? ($user['whatsapp'] ?? ''),
                 ]
             );
 
             // Vincula o txid ativo à sessão do responsável para recuperação em F5
             Session::set('_pix_ativo_txid_' . $responsavelId, $cobranca['txid']);
 
-            // Verifica se o ambiente está em modo de desenvolvimento local para habilitar atalho de simulação
-            $configFile = __DIR__ . '/../../config/config.php';
-            $config = file_exists($configFile) ? require $configFile : [];
-            $isDev = ($config['app']['env'] ?? 'development') === 'development';
-
-            $cobranca['is_dev'] = $isDev;
+            $isDev = PixService::isModoSimulacaoPermitido();
+            $provedor = $cobranca['provedor'] ?? PixService::getProvedor();
 
             $this->json([
                 'sucesso'            => true,
                 'txid'               => $cobranca['txid'],
+                'provedor'           => $provedor,
                 'valor'              => $cobranca['valor'],
                 'valor_formatado'    => $cobranca['valor_formatado'],
                 'copia_e_cola'       => $cobranca['copia_e_cola'],
@@ -188,8 +199,23 @@ class CarteiraController extends Controller
         // Proteção IDOR: garante que a cobrança consultada pertence à conta familiar logada
         $respModel = new Responsavel();
         $contaFamiliarLogada = $respModel->getContaFamiliarId($responsavelId);
-        $cobrancaOwnerCheck  = PixService::obterCobrancaCache($txid);
-        if ($cobrancaOwnerCheck && !empty($cobrancaOwnerCheck['responsavel_id'])) {
+        $cobrancaDb = CobrancaPix::buscarPorTxid($txid);
+        $cobrancaOwnerCheck = PixService::obterCobrancaCache($txid);
+
+        if ($cobrancaDb) {
+            $donoDb = !empty($cobrancaDb['responsavel_id'])
+                ? $respModel->getContaFamiliarId((int)$cobrancaDb['responsavel_id'])
+                : 0;
+            if (($cobrancaDb['origem'] ?? '') !== CobrancaPix::ORIGEM_PORTAL_RECARGA || $donoDb !== $contaFamiliarLogada) {
+                Auth::logSecurityEvent('acesso_negado_idor', $user['username'] ?? $user['cpf'] ?? null, [
+                    'rota'           => '/portal/recarga/status/' . $txid,
+                    'responsavel_id' => $responsavelId,
+                    'conta_familiar' => $contaFamiliarLogada,
+                ]);
+                $this->json(['status' => 'negado', 'mensagem' => 'Acesso negado a esta cobrança Pix.'], 403);
+                return;
+            }
+        } elseif ($cobrancaOwnerCheck && !empty($cobrancaOwnerCheck['responsavel_id'])) {
             $donoFamilia = $respModel->getContaFamiliarId((int)$cobrancaOwnerCheck['responsavel_id']);
             if ($donoFamilia !== $contaFamiliarLogada) {
                 Auth::logSecurityEvent('acesso_negado_idor', $user['username'] ?? $user['cpf'] ?? null, [
@@ -223,10 +249,16 @@ class CarteiraController extends Controller
             $novoSaldo = Responsavel::consultarSaldo($responsavelId);
             Session::set('_auth_saldo', $novoSaldo);
             Session::remove('_pix_ativo_txid_' . $responsavelId);
+            Session::remove('_pix_ativo_txid_' . $contaFamiliarLogada);
+            $resumoAtualizado = TransacaoCarteira::obterResumoCarteira($responsavelId);
+
             $status['novo_saldo'] = $novoSaldo;
             $status['novo_saldo_fmt'] = 'R$ ' . number_format($novoSaldo, 2, ',', '.');
-        } elseif ($status['status'] === 'expirado' || $status['status'] === 'cancelado') {
+            $status['saldo_disponivel'] = (float)$resumoAtualizado['saldo_disponivel'];
+            $status['saldo_disponivel_fmt'] = 'R$ ' . number_format((float)$resumoAtualizado['saldo_disponivel'], 2, ',', '.');
+        } elseif (in_array($status['status'], ['expirado', 'cancelado', 'rejeitado'], true)) {
             Session::remove('_pix_ativo_txid_' . $responsavelId);
+            Session::remove('_pix_ativo_txid_' . $contaFamiliarLogada);
         }
 
         $this->json($status, 200);
@@ -251,12 +283,22 @@ class CarteiraController extends Controller
         $txid = $params['txid'] ?? $_POST['txid'] ?? '';
 
         if (!empty($txid)) {
+            $cobrancaDb = CobrancaPix::buscarPorTxid($txid);
             $cobranca = PixService::obterCobrancaCache($txid);
-            if ($cobranca && !empty($cobranca['responsavel_id']) && $respModel->getContaFamiliarId((int)$cobranca['responsavel_id']) !== $contaFamiliarLogada) {
+            $donoIdBruto = !empty($cobrancaDb['responsavel_id'])
+                ? (int)$cobrancaDb['responsavel_id']
+                : (!empty($cobranca['responsavel_id']) ? (int)$cobranca['responsavel_id'] : 0);
+
+            if ($cobrancaDb && ($cobrancaDb['origem'] ?? '') !== CobrancaPix::ORIGEM_PORTAL_RECARGA) {
                 $this->json(['sucesso' => false, 'mensagem' => 'Acesso negado: cobrança não pertence à sua família.'], 403);
                 return;
             }
-            $donoId = !empty($cobranca['responsavel_id']) ? (int)$cobranca['responsavel_id'] : $responsavelId;
+
+            if ($donoIdBruto > 0 && $respModel->getContaFamiliarId($donoIdBruto) !== $contaFamiliarLogada) {
+                $this->json(['sucesso' => false, 'mensagem' => 'Acesso negado: cobrança não pertence à sua família.'], 403);
+                return;
+            }
+            $donoId = $donoIdBruto > 0 ? $donoIdBruto : $responsavelId;
             PixService::cancelarCobranca($txid, $donoId);
         } else {
             $pendente = PixService::obterCobrancaPendenteResponsavel($responsavelId);
@@ -265,6 +307,7 @@ class CarteiraController extends Controller
             }
         }
         Session::remove('_pix_ativo_txid_' . $responsavelId);
+        Session::remove('_pix_ativo_txid_' . $contaFamiliarLogada);
 
         $this->json(['sucesso' => true, 'mensagem' => 'Cobrança cancelada com sucesso.'], 200);
     }
@@ -276,12 +319,7 @@ class CarteiraController extends Controller
     public function simularPagamento(array $params = []): void
     {
         // Permitido estritamente em ambiente de desenvolvimento local COM provedor mock
-        $configFile = __DIR__ . '/../../config/config.php';
-        $config = file_exists($configFile) ? require $configFile : [];
-        $appEnv = $config['app']['env'] ?? 'development';
-        $provedor = $config['integracoes']['pix']['provedor'] ?? '';
-
-        if ($appEnv !== 'development' || $provedor !== 'mock') {
+        if (!PixService::isModoSimulacaoPermitido()) {
             $this->json(['sucesso' => false, 'erro' => 'Operação permitida apenas em ambiente de testes e desenvolvimento local com provedor mock.'], 403);
             return;
         }

@@ -51,12 +51,15 @@ return [
     // Integrações Externas (Gateway Pix, E-mail e WhatsApp)
     'integracoes' => [
         'pix' => [
-            'provedor'         => 'mock', // 'efi', 'mercado_pago', 'mock'
+            'provedor'         => 'mock', // 'mercado_pago', 'efi', 'mock'
+            'access_token'     => '', // Token de acesso do Mercado Pago (APP_USR-...)
+            'webhook_secret'   => 'SEU_WEBHOOK_SECRET', // Assinatura secreta de Webhooks do Mercado Pago
+            'notification_url' => '', // Opcional; auto-detectado em HTTPS como APP_URL/webhook/pix
+            'timeout'          => 15,
             'client_id'        => 'SEU_CLIENT_ID_PIX',
             'client_secret'    => 'SEU_CLIENT_SECRET_PIX',
             'chave_pix'        => 'colegioml@hotmail.com',
             'certificado_path' => '',
-            'webhook_secret'   => 'SEU_WEBHOOK_SECRET',
         ],
         'email' => [
             'provedor'         => 'smtp', // 'smtp', 'mail', 'mock'

@@ -11,6 +11,8 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
+use App\Models\Auditoria;
+use App\Models\CobrancaPix;
 use App\Models\VendaBalcao;
 use App\Models\SessaoCaixa;
 use App\Models\Produto;
@@ -20,6 +22,13 @@ use App\Models\Aluno;
 use App\Models\Ticket;
 use App\Services\PixService;
 use App\Services\PdfService;
+
+if (!class_exists(Auditoria::class)) {
+    require_once __DIR__ . '/../models/Auditoria.php';
+}
+if (!class_exists(CobrancaPix::class)) {
+    require_once __DIR__ . '/../models/CobrancaPix.php';
+}
 
 defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 
@@ -193,6 +202,25 @@ class PdvController extends Controller
             $valorRecebido = $this->parseMoney($_POST['valor_dinheiro_recebido'] ?? '0');
         }
 
+        $pixTxid = trim((string)($_POST['pix_txid'] ?? ''));
+        $confirmacaoManual = ($_POST['pix_confirmacao_manual'] ?? '') === '1';
+
+        if ($formaPagamento === VendaBalcao::FORMA_PIX_BALCAO && PixService::getProvedor() === 'mercado_pago') {
+            if ($pixTxid !== '' && !$confirmacaoManual) {
+                $statusPix = PixService::consultarStatus($pixTxid);
+                if (($statusPix['status'] ?? '') !== 'pago') {
+                    $msg = 'Pagamento Pix ainda não foi confirmado pelo banco. Aguarde a confirmação automática ou utilize a confirmação manual em caso de contingência.';
+                    if ($isAjax) {
+                        $this->json(['sucesso' => false, 'mensagem' => $msg], 400);
+                        return;
+                    }
+                    Session::setFlash('danger', $msg);
+                    $this->redirect('/operacional/pdv');
+                    return;
+                }
+            }
+        }
+
         try {
             $venda = VendaBalcao::criarVenda([
                 'tipo_venda'              => $tipoVenda,
@@ -201,6 +229,24 @@ class PdvController extends Controller
                 'colaborador_id'          => $colaboradorId,
                 'valor_dinheiro_recebido' => $valorRecebido
             ], $itens, $operadorId, $sessaoCaixaId);
+
+            if ($formaPagamento === VendaBalcao::FORMA_PIX_BALCAO && $pixTxid !== '') {
+                CobrancaPix::vincularVendaBalcao($pixTxid, (int)$venda['id']);
+                if ($confirmacaoManual) {
+                    try {
+                        Auditoria::registrar(
+                            $operadorId,
+                            'pdv_pix_confirmacao_manual',
+                            'vendas_balcao',
+                            (int)$venda['id'],
+                            "Confirmação manual de pagamento Pix no PDV (Ref: {$pixTxid})",
+                            Auth::getClientIp()
+                        );
+                    } catch (\Throwable $ae) {
+                        error_log('[PDV_PIX_AUDIT_ERROR] ' . $ae->getMessage());
+                    }
+                }
+            }
 
             $msgSucesso = sprintf("Venda #%d concluída com sucesso! Total: R$ %s", $venda['id'], number_format((float)$venda['valor_total'], 2, ',', '.'));
 
@@ -250,16 +296,19 @@ class PdvController extends Controller
         $descricao = 'Cantina Monteiro Lobato - Venda Balcão PDV';
 
         try {
-            $cobranca = PixService::gerarCobranca($valor, $txid, $descricao, 900);
-            $qrCodeUri = PixService::gerarQrCodeDataUri($cobranca['payload_brcode']);
+            $cobranca = PixService::gerarCobranca($valor, $txid, $descricao, 900, Auth::id());
+            $qrCodeUri = $cobranca['qr_code_data_uri'] ?? PixService::gerarQrCodeDataUri($cobranca['payload_brcode']);
 
             $this->json([
-                'sucesso'          => true,
-                'txid'             => $cobranca['txid'],
-                'brcode'           => $cobranca['payload_brcode'],
-                'qr_code_uri'      => $qrCodeUri,
-                'valor'            => $valor,
-                'valor_formatado'  => number_format($valor, 2, ',', '.')
+                'sucesso'            => true,
+                'txid'               => $cobranca['txid'],
+                'provedor'           => $cobranca['provedor'] ?? PixService::getProvedor(),
+                'is_dev'             => PixService::isModoSimulacaoPermitido(),
+                'brcode'             => $cobranca['payload_brcode'],
+                'qr_code_uri'        => $qrCodeUri,
+                'expira_em_segundos' => $cobranca['expira_em_segundos'] ?? 900,
+                'valor'              => $valor,
+                'valor_formatado'    => number_format($valor, 2, ',', '.')
             ]);
         } catch (\Throwable $e) {
             $this->json(['sucesso' => false, 'mensagem' => 'Erro ao gerar cobrança Pix: ' . $e->getMessage()], 500);
@@ -272,12 +321,47 @@ class PdvController extends Controller
     public function pixStatus(mixed $params): void
     {
         $txid = is_array($params) ? ($params['txid'] ?? '') : (string)$params;
-        $status = PixService::consultarStatusCobranca($txid);
+        $info = PixService::consultarStatus($txid);
+        $status = $info['status'] ?? 'pendente';
+
+        $this->json([
+            'sucesso'           => true,
+            'txid'              => $txid,
+            'status'            => $status,
+            'pago'              => ($status === 'pago'),
+            'mensagem'          => $info['mensagem'] ?? '',
+            'restante_segundos' => $info['restante_segundos'] ?? 0,
+        ]);
+    }
+
+    /**
+     * Cancela uma cobrança Pix pendente gerada no PDV Balcão
+     */
+    public function pixCancelar(): void
+    {
+        if (!defined('CANTINA_TEST_MODE') || !CANTINA_TEST_MODE) {
+            if (!$this->validateCsrf()) {
+                return;
+            }
+        }
+
+        $txid = trim((string)($_POST['txid'] ?? ''));
+        if ($txid === '') {
+            $this->json(['sucesso' => false, 'mensagem' => 'Identificador txid não informado.'], 400);
+            return;
+        }
+
+        $cobrancaDb = CobrancaPix::buscarPorTxid($txid);
+        if ($cobrancaDb && ($cobrancaDb['origem'] ?? '') !== CobrancaPix::ORIGEM_PDV_BALCAO) {
+            $this->json(['sucesso' => false, 'mensagem' => 'Cobrança não pertence ao PDV Balcão.'], 403);
+            return;
+        }
+
+        PixService::cancelarCobranca($txid);
 
         $this->json([
             'sucesso' => true,
             'txid'    => $txid,
-            'status'  => $status
         ]);
     }
 
@@ -315,6 +399,7 @@ class PdvController extends Controller
             $saldoNum = (float)($a['saldo_atual'] ?? 0.0);
             $a['saldo_atual'] = $saldoNum;
             $a['saldo_atual_formatado'] = number_format($saldoNum, 2, ',', '.');
+            $a['restricoes_nomes'] = $a['alergenos_resumo'] ?? '';
         }
         unset($a);
 

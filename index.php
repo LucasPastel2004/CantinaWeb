@@ -236,6 +236,9 @@ $router->post('/operacional/pdv/pix/gerar', [\App\Controllers\PdvController::cla
 $router->get('/operacional/pdv/pix/status/{txid}', [\App\Controllers\PdvController::class, 'pixStatus'], [
     \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_OPERADOR, \App\Core\RBAC::ROLE_ADMINISTRADOR])
 ]);
+$router->post('/operacional/pdv/pix/cancelar', [\App\Controllers\PdvController::class, 'pixCancelar'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_OPERADOR, \App\Core\RBAC::ROLE_ADMINISTRADOR])
+]);
 $router->get('/operacional/pdv/colaborador/buscar', [\App\Controllers\PdvController::class, 'buscarColaborador'], [
     \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_OPERADOR, \App\Core\RBAC::ROLE_ADMINISTRADOR])
 ]);

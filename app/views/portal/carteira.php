@@ -624,10 +624,14 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
                     if (pixTimerInterval) clearInterval(pixTimerInterval);
 
                     concluirPagamentoComSucesso(data);
-                } else if (data.status === 'expirado') {
+                } else if (data.status === 'expirado' || data.status === 'cancelado' || data.status === 'rejeitado') {
                     clearInterval(pixPollingInterval);
                     if (pixTimerInterval) clearInterval(pixTimerInterval);
-                    document.getElementById('pix-status-texto').textContent = 'Cobrança expirada.';
+                    document.getElementById('pix-status-texto').textContent = data.mensagem || 'Cobrança encerrada.';
+                    const timerDisplay = document.getElementById('pix-timer-display');
+                    if (timerDisplay && (data.status === 'cancelado' || data.status === 'rejeitado')) {
+                        timerDisplay.textContent = data.status === 'rejeitado' ? 'REJEITADO' : 'CANCELADO';
+                    }
                 }
             } catch (e) {
                 // Erros transitórios de rede não interrompem o polling
@@ -642,12 +646,22 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
 
         if (data.novo_saldo_fmt) {
             document.getElementById('pix-sucesso-novo-saldo').textContent = `Novo Saldo: ${data.novo_saldo_fmt}`;
-            
-            // Atualiza os contadores na tela instantaneamente
+
+            // Atualiza os contadores na tela e na barra superior instantaneamente
             const displayTotal = document.getElementById('display-saldo-total');
             if (displayTotal) displayTotal.textContent = data.novo_saldo_fmt;
 
-            // Recarrega o extrato após 2 segundos
+            const headerSaldo = document.querySelector('.portal-header-value');
+            if (headerSaldo) headerSaldo.textContent = data.novo_saldo_fmt;
+        }
+
+        if (data.saldo_disponivel_fmt) {
+            const displayDisponivel = document.getElementById('display-saldo-disponivel');
+            if (displayDisponivel) displayDisponivel.textContent = data.saldo_disponivel_fmt;
+        }
+
+        if (data.novo_saldo_fmt) {
+            // Recarrega o extrato após 2,5 segundos
             setTimeout(() => {
                 window.location.reload();
             }, 2500);

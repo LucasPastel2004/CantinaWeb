@@ -802,12 +802,12 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                 </div>
 
                 <!-- Painel Aluno -->
-                <div id="boxClienteAluno" class="d-none mt-1">
+                <div id="boxClienteAluno" class="d-none mt-1 position-relative">
                     <div class="input-group input-group-sm" id="wrapBuscaAluno">
-                        <input type="text" id="buscaAlunoPdv" class="form-control py-1 font-12" aria-label="Buscar aluno por nome ou matrícula" oninput="buscarAlunosLive(this.value)">
+                        <input type="text" id="buscaAlunoPdv" class="form-control py-1 font-12" aria-label="Buscar aluno por nome ou matrícula" autocomplete="off" oninput="buscarAlunosLive(this.value)" onkeydown="tratarTeclaBuscaCliente(event, 'aluno')">
                         <button type="button" class="btn btn-enterprise btn-secondary py-1" onclick="limparSelecaoAluno()">✕</button>
                     </div>
-                    <div id="listaSugestoesAluno" class="list-group position-absolute shadow-sm d-none" style="z-index: 1050; max-width: 380px;"></div>
+                    <div id="listaSugestoesAluno" class="list-group position-absolute shadow-sm d-none" style="z-index: 1050; top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto;"></div>
                     
                     <!-- Card Compacto do Aluno Selecionado -->
                     <div id="alunoSelecionadoCard" class="d-none mt-1 px-2 py-1 bg-white border rounded">
@@ -826,12 +826,12 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                 </div>
 
                 <!-- Painel Colaborador -->
-                <div id="boxClienteColaborador" class="d-none mt-1">
+                <div id="boxClienteColaborador" class="d-none mt-1 position-relative">
                     <div class="input-group input-group-sm" id="wrapBuscaColab">
-                        <input type="text" id="buscaColabPdv" class="form-control py-1 font-12" aria-label="Buscar professor ou funcionário" oninput="buscarColaboradoresLive(this.value)">
+                        <input type="text" id="buscaColabPdv" class="form-control py-1 font-12" aria-label="Buscar professor ou funcionário" autocomplete="off" oninput="buscarColaboradoresLive(this.value)" onkeydown="tratarTeclaBuscaCliente(event, 'colaborador')">
                         <button type="button" class="btn btn-enterprise btn-secondary py-1" onclick="limparSelecaoColaborador()">✕</button>
                     </div>
-                    <div id="listaSugestoesColab" class="list-group position-absolute shadow-sm d-none" style="z-index: 1050; max-width: 380px;"></div>
+                    <div id="listaSugestoesColab" class="list-group position-absolute shadow-sm d-none" style="z-index: 1050; top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto;"></div>
                     
                     <!-- Card Compacto do Colaborador Selecionado -->
                     <div id="colabSelecionadoCard" class="d-none mt-1 px-2 py-1 bg-white border rounded">
@@ -1005,23 +1005,29 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
     <div class="modal-card-custom text-center" style="max-width: 400px;">
         <div class="modal-header-custom">
             <h2 class="modal-title-custom text-primary">Pagamento Pix Balcão</h2>
-            <button type="button" class="modal-close-custom" onclick="fecharModal('modalPixBalcao')">✕</button>
+            <button type="button" class="modal-close-custom" onclick="cancelarModalPixBalcao()">✕</button>
         </div>
         <div class="modal-body-custom">
             <div class="font-12 text-secondary mb-2">Apresente o QR Code abaixo ao cliente:</div>
             <div class="p-2 border rounded bg-white d-inline-block mb-2">
                 <img id="pixQrCodeImg" src="" alt="QR Code Pix" width="200" height="200" style="object-fit: contain;">
             </div>
-            <div class="font-18 font-bold text-dark font-tabular mb-2" id="pixValorDisplay">R$ 0,00</div>
+            <div class="d-flex align-items-center justify-content-center gap-3 mb-2">
+                <div class="font-18 font-bold text-dark font-tabular" id="pixValorDisplay">R$ 0,00</div>
+                <span class="code-tag font-tabular" id="pixTimerPdv" style="font-size: 11px;">30:00</span>
+            </div>
             <div class="input-group input-group-sm mb-2">
                 <input type="text" id="pixBrcodeInput" class="form-control font-monospace font-11" readonly>
                 <button type="button" class="btn btn-enterprise btn-secondary" onclick="copiarPixBrcode()">Copiar</button>
             </div>
-            <div class="font-11 text-muted" id="pixStatusMsg">Aguardando liquidação bancária...</div>
+            <div class="d-flex align-items-center justify-content-center gap-2 font-11 text-muted" id="pixStatusContainer">
+                <span class="spinner-grow spinner-grow-sm text-primary" id="pixStatusSpinner" role="status" aria-hidden="true" style="width: 9px; height: 9px;"></span>
+                <span id="pixStatusMsg">Aguardando liquidação bancária...</span>
+            </div>
         </div>
         <div class="modal-footer-custom justify-content-center">
-            <button type="button" class="btn btn-enterprise btn-secondary btn-sm" onclick="fecharModal('modalPixBalcao')">Cancelar</button>
-            <button type="button" class="btn btn-enterprise btn-success btn-sm" onclick="confirmarVendaPixAposPagamento()">Confirmar e Finalizar Venda</button>
+            <button type="button" class="btn btn-enterprise btn-secondary btn-sm" onclick="cancelarModalPixBalcao()">Cancelar</button>
+            <button type="button" class="btn btn-enterprise btn-success btn-sm" id="btnConfirmarPixBalcao" onclick="confirmarVendaPixAposPagamento()">Confirmar e Finalizar Venda</button>
         </div>
     </div>
 </div>
@@ -1089,6 +1095,13 @@ let caixaAberto = <?php echo $caixaAberto ? 'true' : 'false'; ?>;
 let csrfToken = "<?php echo $csrfToken; ?>";
 let baseUrl = "<?php echo $baseUrl; ?>";
 let ultimaVendaIdConcluida = null;
+let pdvPixTxidAtual = null;
+let pdvPixProvedor = 'mock';
+let pdvPixConfirmado = false;
+let pdvPixConfirmacaoManual = false;
+let pdvPixPollingInterval = null;
+let pdvPixTimerInterval = null;
+let pdvPixSegundosRestantes = 900;
 
 /**
  * Dispara a impressão do comprovante térmico sem abrir novas abas ou bloquear o operador
@@ -1185,10 +1198,14 @@ document.addEventListener('keydown', function(e) {
 });
 
 function fecharTodosModais() {
+    pararMonitoramentoPixPdv();
     document.querySelectorAll('.modal-backdrop-custom').forEach(m => m.classList.add('d-none'));
 }
 
 function fecharModal(modalId) {
+    if (modalId === 'modalPixBalcao') {
+        pararMonitoramentoPixPdv();
+    }
     const modal = document.getElementById(modalId);
     if (!modal) return;
     if (modal.classList.contains('modal-backdrop-custom') || !modal.classList.contains('modal')) {
@@ -1333,7 +1350,7 @@ function renderizarCarrinho() {
         html += `
             <div class="pdv-cart-item">
                 <div style="flex: 1; padding-right: 8px; min-width: 0;">
-                    <div class="pdv-cart-item-title" title="${it.descricao}">${it.descricao}</div>
+                    <div class="pdv-cart-item-title" title="${escapeHtmlPdv(it.descricao)}">${escapeHtmlPdv(it.descricao)}</div>
                     <div class="pdv-cart-item-desc font-tabular">R$ ${it.preco_unitario.toFixed(2).replace('.', ',')} un</div>
                 </div>
                 <div class="pdv-cart-controls">
@@ -1503,16 +1520,7 @@ function somarRecebido(valor) {
     calcularTroco();
 }
 
-// Busca Live de Colaboradores
-let timerBuscaColab = null;
-function buscarColaboradoresLive(termo) {
-    clearTimeout(timerBuscaColab);
-    const lista = document.getElementById('listaSugestoesColab');
-    if (!termo || termo.trim().length < 2) {
-        lista.classList.add('d-none');
-        return;
-    }
-
+// Utilitários e Estado da Busca de Clientes no PDV (escopo global)
 function escapeHtmlPdv(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -1524,6 +1532,10 @@ function escapeHtmlPdv(str) {
 
 let _ultimosColabsPdv = [];
 let _ultimosAlunosPdv = [];
+let timerBuscaColab = null;
+let timerBuscaAluno = null;
+let reqSeqColab = 0;
+let reqSeqAluno = 0;
 
 function selecionarColaboradorPorIndice(idx) {
     if (_ultimosColabsPdv[idx]) {
@@ -1537,11 +1549,74 @@ function selecionarAlunoPorIndice(idx) {
     }
 }
 
+function tratarTeclaBuscaCliente(event, tipo) {
+    if (!event) return;
+    const listaId = tipo === 'aluno' ? 'listaSugestoesAluno' : 'listaSugestoesColab';
+    const lista = document.getElementById(listaId);
+
+    if (event.key === 'Escape') {
+        if (lista) lista.classList.add('d-none');
+        return;
+    }
+
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!lista || lista.classList.contains('d-none')) {
+            return;
+        }
+        if (tipo === 'aluno' && _ultimosAlunosPdv.length > 0) {
+            selecionarAlunoPorIndice(0);
+        } else if (tipo === 'colaborador' && _ultimosColabsPdv.length > 0) {
+            selecionarColaboradorPorIndice(0);
+        }
+    }
+}
+
+document.addEventListener('click', function(e) {
+    const boxAluno = document.getElementById('boxClienteAluno');
+    const listaAluno = document.getElementById('listaSugestoesAluno');
+    if (boxAluno && listaAluno && !boxAluno.contains(e.target)) {
+        listaAluno.classList.add('d-none');
+    }
+
+    const boxColab = document.getElementById('boxClienteColaborador');
+    const listaColab = document.getElementById('listaSugestoesColab');
+    if (boxColab && listaColab && !boxColab.contains(e.target)) {
+        listaColab.classList.add('d-none');
+    }
+});
+
+// Busca Live de Colaboradores
+function buscarColaboradoresLive(termo) {
+    clearTimeout(timerBuscaColab);
+    const reqId = ++reqSeqColab;
+    const lista = document.getElementById('listaSugestoesColab');
+    if (!lista) return;
+
+    const termoLimpo = (termo || '').trim();
+    if (termoLimpo.length < 2) {
+        _ultimosColabsPdv = [];
+        lista.classList.add('d-none');
+        return;
+    }
+
     timerBuscaColab = setTimeout(() => {
-        fetch(`${baseUrl}/operacional/pdv/colaborador/buscar?busca=${encodeURIComponent(termo)}`)
-            .then(res => res.json())
+        fetch(`${baseUrl}/operacional/pdv/colaborador/buscar?busca=${encodeURIComponent(termoLimpo)}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                return res.json();
+            })
             .then(data => {
+                if (reqId !== reqSeqColab) return;
                 if (!data.sucesso || !data.dados || data.dados.length === 0) {
+                    _ultimosColabsPdv = [];
                     lista.innerHTML = '<div class="list-group-item font-11 text-muted">Nenhum colaborador localizado.</div>';
                     lista.classList.remove('d-none');
                     return;
@@ -1561,6 +1636,12 @@ function selecionarAlunoPorIndice(idx) {
                     `;
                 });
                 lista.innerHTML = html;
+                lista.classList.remove('d-none');
+            })
+            .catch(() => {
+                if (reqId !== reqSeqColab) return;
+                _ultimosColabsPdv = [];
+                lista.innerHTML = '<div class="list-group-item font-11 text-danger">Erro ao buscar colaborador. Tente novamente.</div>';
                 lista.classList.remove('d-none');
             });
     }, 250);
@@ -1587,6 +1668,9 @@ function selecionarColaborador(colab) {
 }
 
 function limparSelecaoColaborador() {
+    clearTimeout(timerBuscaColab);
+    reqSeqColab++;
+    _ultimosColabsPdv = [];
     colaboradorSelecionado = null;
     const buscaInp = document.getElementById('buscaColabPdv');
     if (buscaInp) buscaInp.value = '';
@@ -1597,20 +1681,36 @@ function limparSelecaoColaborador() {
 }
 
 // Busca Live de Alunos
-let timerBuscaAluno = null;
 function buscarAlunosLive(termo) {
     clearTimeout(timerBuscaAluno);
+    const reqId = ++reqSeqAluno;
     const lista = document.getElementById('listaSugestoesAluno');
-    if (!termo || termo.trim().length < 2) {
+    if (!lista) return;
+
+    const termoLimpo = (termo || '').trim();
+    if (termoLimpo.length < 2) {
+        _ultimosAlunosPdv = [];
         lista.classList.add('d-none');
         return;
     }
 
     timerBuscaAluno = setTimeout(() => {
-        fetch(`${baseUrl}/operacional/pdv/aluno/buscar?busca=${encodeURIComponent(termo)}`)
-            .then(res => res.json())
+        fetch(`${baseUrl}/operacional/pdv/aluno/buscar?busca=${encodeURIComponent(termoLimpo)}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                return res.json();
+            })
             .then(data => {
+                if (reqId !== reqSeqAluno) return;
                 if (!data.sucesso || !data.dados || data.dados.length === 0) {
+                    _ultimosAlunosPdv = [];
                     lista.innerHTML = '<div class="list-group-item font-11 text-muted">Nenhum aluno localizado.</div>';
                     lista.classList.remove('d-none');
                     return;
@@ -1630,6 +1730,12 @@ function buscarAlunosLive(termo) {
                     `;
                 });
                 lista.innerHTML = html;
+                lista.classList.remove('d-none');
+            })
+            .catch(() => {
+                if (reqId !== reqSeqAluno) return;
+                _ultimosAlunosPdv = [];
+                lista.innerHTML = '<div class="list-group-item font-11 text-danger">Erro ao buscar aluno. Tente novamente.</div>';
                 lista.classList.remove('d-none');
             });
     }, 250);
@@ -1651,14 +1757,15 @@ function selecionarAluno(aluno) {
         saldoEl.innerText = `R$ ${(parseFloat(aluno.saldo_atual) || 0).toFixed(2).replace('.', ',')}`;
     }
 
+    const restricoes = (aluno.restricoes_nomes || aluno.alergenos_resumo || '').trim();
     const alergiasDiv = document.getElementById('alunoSelAlergias');
     if (alergiasDiv) {
-        if (aluno.restricoes_nomes) {
-            alergiasDiv.innerText = `⚠️ ${aluno.restricoes_nomes}`;
+        if (restricoes) {
+            alergiasDiv.innerText = `Alergia: ${restricoes}`;
             alergiasDiv.className = 'font-10 text-danger font-semibold text-truncate';
-            alergiasDiv.title = `Alergias: ${aluno.restricoes_nomes}`;
+            alergiasDiv.title = `Alergias: ${restricoes}`;
         } else {
-            alergiasDiv.innerText = '✓ Sem restrições';
+            alergiasDiv.innerText = 'Sem restrições';
             alergiasDiv.className = 'font-10 text-success text-truncate';
             alergiasDiv.title = 'Sem restrições alimentares';
         }
@@ -1671,6 +1778,9 @@ function selecionarAluno(aluno) {
 }
 
 function limparSelecaoAluno() {
+    clearTimeout(timerBuscaAluno);
+    reqSeqAluno++;
+    _ultimosAlunosPdv = [];
     alunoSelecionado = null;
     const buscaInp = document.getElementById('buscaAlunoPdv');
     if (buscaInp) buscaInp.value = '';
@@ -1685,9 +1795,10 @@ function limparSelecaoAluno() {
 }
 
 function verificarAlergenosComAluno() {
-    if (!alunoSelecionado || !alunoSelecionado.restricoes_nomes) return;
+    if (!alunoSelecionado) return;
+    const restricoes = (alunoSelecionado.restricoes_nomes || alunoSelecionado.alergenos_resumo || '').trim();
+    if (!restricoes) return;
 
-    const alergiasAluno = alunoSelecionado.restricoes_nomes.toLowerCase().split(',').map(s => s.trim());
     let conflito = [];
 
     carrinho.forEach(it => {
@@ -1698,7 +1809,7 @@ function verificarAlergenosComAluno() {
     });
 
     if (conflito.length > 0) {
-        window.alertaAcao({ titulo: 'Alerta de Alergia', mensagem: `O aluno ${alunoSelecionado.nome} possui restrições alimentares registradas! Itens no pedido com possíveis alérgenos: ${conflito.join(', ')}`, tipo: 'warning' });
+        window.alertaAcao({ titulo: 'Alerta de Alergia', mensagem: `O aluno ${alunoSelecionado.nome} possui restrições alimentares registradas (${restricoes})! Itens no pedido com possíveis alérgenos: ${conflito.join(', ')}`, tipo: 'warning' });
     }
 }
 
@@ -1760,6 +1871,12 @@ function submeterVendaServidor(valorRecebido) {
     formData.append('colaborador_id', colaboradorSelecionado ? colaboradorSelecionado.id : '');
     formData.append('valor_dinheiro_recebido', valorRecebido);
     formData.append('itens', JSON.stringify(carrinho));
+    if (formaPagamentoAtual === 'pix_balcao' && pdvPixTxidAtual) {
+        formData.append('pix_txid', pdvPixTxidAtual);
+        if (pdvPixConfirmacaoManual) {
+            formData.append('pix_confirmacao_manual', '1');
+        }
+    }
 
     fetch(`${baseUrl}/operacional/pdv/finalizar`, {
         method: 'POST',
@@ -1821,6 +1938,11 @@ function submeterVendaServidor(valorRecebido) {
             }
         });
 
+        pararMonitoramentoPixPdv();
+        pdvPixTxidAtual = null;
+        pdvPixConfirmado = false;
+        pdvPixConfirmacaoManual = false;
+
         limparCarrinho();
         limparSelecaoColaborador();
         limparSelecaoAluno();
@@ -1840,7 +1962,97 @@ function submeterVendaServidor(valorRecebido) {
     });
 }
 
+function pararMonitoramentoPixPdv() {
+    if (pdvPixPollingInterval) {
+        clearInterval(pdvPixPollingInterval);
+        pdvPixPollingInterval = null;
+    }
+    if (pdvPixTimerInterval) {
+        clearInterval(pdvPixTimerInterval);
+        pdvPixTimerInterval = null;
+    }
+}
+
+function iniciarTimerPixPdv() {
+    if (pdvPixTimerInterval) clearInterval(pdvPixTimerInterval);
+    const elTimer = document.getElementById('pixTimerPdv');
+    const atualizar = () => {
+        if (!elTimer) return;
+        if (pdvPixSegundosRestantes <= 0) {
+            elTimer.innerText = 'EXPIRADO';
+            pararMonitoramentoPixPdv();
+            const msgEl = document.getElementById('pixStatusMsg');
+            const spinEl = document.getElementById('pixStatusSpinner');
+            if (spinEl) spinEl.classList.add('d-none');
+            if (msgEl) {
+                msgEl.innerText = 'O tempo para pagamento deste Pix expirou.';
+                msgEl.style.color = '#b91c1c';
+            }
+            return;
+        }
+        const m = Math.floor(pdvPixSegundosRestantes / 60);
+        const s = pdvPixSegundosRestantes % 60;
+        elTimer.innerText = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    };
+
+    atualizar();
+    pdvPixTimerInterval = setInterval(() => {
+        pdvPixSegundosRestantes--;
+        atualizar();
+    }, 1000);
+}
+
+function iniciarPollingPixPdv(txid) {
+    if (pdvPixPollingInterval) clearInterval(pdvPixPollingInterval);
+
+    pdvPixPollingInterval = setInterval(async () => {
+        try {
+            const res = await fetch(`${baseUrl}/operacional/pdv/pix/status/${encodeURIComponent(txid)}`, {
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+
+            if (data.status === 'pago' || data.pago === true) {
+                pararMonitoramentoPixPdv();
+                pdvPixConfirmado = true;
+                pdvPixConfirmacaoManual = false;
+
+                const spinEl = document.getElementById('pixStatusSpinner');
+                const msgEl = document.getElementById('pixStatusMsg');
+                if (spinEl) spinEl.classList.add('d-none');
+                if (msgEl) {
+                    msgEl.innerText = 'Pagamento Pix confirmado pelo banco! Finalizando venda...';
+                    msgEl.style.color = '#15803d';
+                    msgEl.style.fontWeight = '600';
+                }
+
+                setTimeout(() => {
+                    fecharModal('modalPixBalcao');
+                    submeterVendaServidor(0.0);
+                }, 350);
+            } else if (data.status === 'expirado' || data.status === 'cancelado' || data.status === 'rejeitado') {
+                pararMonitoramentoPixPdv();
+                const spinEl = document.getElementById('pixStatusSpinner');
+                const msgEl = document.getElementById('pixStatusMsg');
+                if (spinEl) spinEl.classList.add('d-none');
+                if (msgEl) {
+                    msgEl.innerText = data.mensagem || 'Cobrança Pix encerrada.';
+                    msgEl.style.color = '#b91c1c';
+                }
+            }
+        } catch (err) {
+            // Erros transitórios de rede não interrompem o polling
+        }
+    }, 2500);
+}
+
 function abrirModalPixBalcao(valor) {
+    pararMonitoramentoPixPdv();
+    pdvPixTxidAtual = null;
+    pdvPixConfirmado = false;
+    pdvPixConfirmacaoManual = false;
+
     const formData = new FormData();
     formData.append('csrf_token', csrfToken);
     formData.append('valor', valor);
@@ -1857,10 +2069,35 @@ function abrirModalPixBalcao(valor) {
             return;
         }
 
+        pdvPixTxidAtual = data.txid;
+        pdvPixProvedor = data.provedor || 'mock';
+        pdvPixSegundosRestantes = parseInt(data.expira_em_segundos, 10) || 900;
+
         document.getElementById('pixQrCodeImg').src = data.qr_code_uri;
         document.getElementById('pixValorDisplay').innerText = `R$ ${data.valor_formatado}`;
         document.getElementById('pixBrcodeInput').value = data.brcode;
+
+        const spinEl = document.getElementById('pixStatusSpinner');
+        const msgEl = document.getElementById('pixStatusMsg');
+        if (spinEl) spinEl.classList.remove('d-none');
+        if (msgEl) {
+            msgEl.innerText = 'Aguardando liquidação bancária...';
+            msgEl.style.color = '';
+            msgEl.style.fontWeight = '';
+        }
+
+        const btnConfirmar = document.getElementById('btnConfirmarPixBalcao');
+        if (btnConfirmar) {
+            btnConfirmar.innerText = pdvPixProvedor === 'mercado_pago'
+                ? 'Confirmar Manualmente (Contingência)'
+                : 'Confirmar e Finalizar Venda';
+        }
+
         abrirModal('modalPixBalcao');
+        iniciarTimerPixPdv();
+        if (pdvPixTxidAtual) {
+            iniciarPollingPixPdv(pdvPixTxidAtual);
+        }
     });
 }
 
@@ -1871,8 +2108,48 @@ function copiarPixBrcode() {
     window.alertaAcao({ titulo: 'Código Copiado', mensagem: 'Código Pix Copia e Cola copiado para a área de transferência!', tipo: 'success' });
 }
 
-function confirmarVendaPixAposPagamento() {
+async function confirmarVendaPixAposPagamento() {
+    if (pdvPixConfirmado || pdvPixProvedor !== 'mercado_pago') {
+        fecharModal('modalPixBalcao');
+        submeterVendaServidor(0.0);
+        return;
+    }
+
+    const confirmado = typeof window.confirmarAcao === 'function'
+        ? await window.confirmarAcao({
+            titulo: 'Confirmar Pagamento Manual',
+            mensagem: 'O banco ainda não enviou a confirmação automática deste Pix. Confirme no aplicativo ou extrato da cantina antes de liberar a venda por contingência. Deseja finalizar assim mesmo?',
+            tipo: 'warning',
+            textoConfirmar: 'Sim, Confirmado'
+        })
+        : false;
+
+    if (!confirmado) {
+        return;
+    }
+
+    pdvPixConfirmacaoManual = true;
     fecharModal('modalPixBalcao');
     submeterVendaServidor(0.0);
+}
+
+function cancelarModalPixBalcao() {
+    pararMonitoramentoPixPdv();
+    const txidCancelar = pdvPixTxidAtual;
+    pdvPixTxidAtual = null;
+    pdvPixConfirmado = false;
+    pdvPixConfirmacaoManual = false;
+    fecharModal('modalPixBalcao');
+
+    if (txidCancelar) {
+        const formData = new FormData();
+        formData.append('csrf_token', csrfToken);
+        formData.append('txid', txidCancelar);
+        fetch(`${baseUrl}/operacional/pdv/pix/cancelar`, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData
+        }).catch(() => {});
+    }
 }
 </script>

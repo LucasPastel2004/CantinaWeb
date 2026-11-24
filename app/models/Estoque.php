@@ -464,6 +464,15 @@ class Estoque extends Model
             }
             $justificativaBase = implode(' — ', $partesJustificativa);
 
+            $fornecedorCadastrado = null;
+            if (class_exists(Fornecedor::class) || file_exists(__DIR__ . '/Fornecedor.php')) {
+                if (!class_exists(Fornecedor::class)) {
+                    require_once __DIR__ . '/Fornecedor.php';
+                }
+                $fornecedorCadastrado = Fornecedor::buscarPorNome($fornecedorLimpo);
+            }
+            $fornecedorCadastradoId = !empty($fornecedorCadastrado['id']) ? (int)$fornecedorCadastrado['id'] : 0;
+
             foreach ($itens as $item) {
                 $produtoId  = (int)($item['produto_id'] ?? 0);
                 $quantidade = (int)($item['quantidade'] ?? 0);
@@ -533,6 +542,10 @@ class Estoque extends Model
                     'justificativa' => $justificativaBase,
                     'created_at'    => $now
                 ]);
+
+                if ($fornecedorCadastradoId > 0) {
+                    Fornecedor::vincularProduto($fornecedorCadastradoId, $produtoId);
+                }
 
                 $totalUnidades += $quantidade;
                 if ($precoCusto !== null && $precoCusto > 0) {
@@ -675,6 +688,16 @@ class Estoque extends Model
                 'created_at'    => $now
             ]);
 
+            if (class_exists(Fornecedor::class) || file_exists(__DIR__ . '/Fornecedor.php')) {
+                if (!class_exists(Fornecedor::class)) {
+                    require_once __DIR__ . '/Fornecedor.php';
+                }
+                $fornecedorCadastrado = Fornecedor::buscarPorNome($fornecedorLimpo);
+                if (!empty($fornecedorCadastrado['id'])) {
+                    Fornecedor::vincularProduto((int)$fornecedorCadastrado['id'], $produtoId);
+                }
+            }
+
             // 4. Trilha de auditoria técnica
             Auditoria::registrar(
                 $operadorId,
@@ -720,12 +743,25 @@ class Estoque extends Model
     }
 
     /**
-     * Retorna os vínculos históricos entre fornecedores e produtos (em movimentações e NF-e)
+     * Retorna os vínculos cadastrais e históricos entre fornecedores e produtos
+     * (cadastro oficial fornecedor_produtos, movimentações e NF-e)
      */
     public static function obterMapaProdutosFornecedores(): array
     {
         $sql = "SELECT DISTINCT LOWER(TRIM(forn)) AS fornecedor_norm, TRIM(forn) AS fornecedor_nome, produto_id
                 FROM (
+                    SELECT f.nome_fantasia AS forn, fp.produto_id
+                    FROM fornecedor_produtos fp
+                    INNER JOIN fornecedores f ON f.id = fp.fornecedor_id AND f.deleted_at IS NULL
+                    INNER JOIN produtos p ON p.id = fp.produto_id AND p.deleted_at IS NULL
+                    WHERE f.nome_fantasia IS NOT NULL AND TRIM(f.nome_fantasia) != ''
+                    UNION
+                    SELECT f.razao_social AS forn, fp.produto_id
+                    FROM fornecedor_produtos fp
+                    INNER JOIN fornecedores f ON f.id = fp.fornecedor_id AND f.deleted_at IS NULL
+                    INNER JOIN produtos p ON p.id = fp.produto_id AND p.deleted_at IS NULL
+                    WHERE f.razao_social IS NOT NULL AND TRIM(f.razao_social) != ''
+                    UNION
                     SELECT em.fornecedor AS forn, em.produto_id 
                     FROM estoque_movimentacoes em 
                     WHERE em.fornecedor IS NOT NULL AND TRIM(em.fornecedor) != ''

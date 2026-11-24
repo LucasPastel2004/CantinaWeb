@@ -77,7 +77,21 @@ class Produto extends Model
             }
         }
 
-        return self::fetchAll($sql, $params);
+        $produtos = self::fetchAll($sql, $params);
+        if (empty($produtos)) {
+            return [];
+        }
+
+        $mapaFornecedores = self::carregarFornecedoresPorProdutos(array_column($produtos, 'id'));
+        foreach ($produtos as &$prod) {
+            $pid = (int)$prod['id'];
+            $forns = $mapaFornecedores[$pid] ?? [];
+            $prod['fornecedores_ids'] = implode(',', array_map(fn($f) => (int)$f['id'], $forns));
+            $prod['fornecedores_nomes'] = implode(', ', array_map(fn($f) => (string)$f['nome_fantasia'], $forns));
+        }
+        unset($prod);
+
+        return $produtos;
     }
 
     /**
@@ -140,6 +154,7 @@ class Produto extends Model
         }
 
         $produto['alergenos_ids'] = self::getAlergenosIds($id);
+        $produto['fornecedores_ids'] = self::getFornecedoresIds($id);
 
         return $produto;
     }
@@ -173,9 +188,103 @@ class Produto extends Model
     }
 
     /**
-     * Cria um novo produto e sincroniza seus alérgenos
+     * Retorna array com os IDs dos fornecedores vinculados ao produto
+     *
+     * @return int[]
      */
-    public static function criar(array $dados, array $alergenosIds = [], ?int $usuarioId = null): int
+    public static function getFornecedoresIds(int $produtoId): array
+    {
+        if ($produtoId <= 0) {
+            return [];
+        }
+
+        try {
+            $sql = "SELECT fp.fornecedor_id
+                    FROM fornecedor_produtos fp
+                    INNER JOIN fornecedores f ON f.id = fp.fornecedor_id AND f.deleted_at IS NULL
+                    WHERE fp.produto_id = :produto_id
+                    ORDER BY f.nome_fantasia ASC";
+            $stmt = self::query($sql, ['produto_id' => $produtoId]);
+            return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Carrega em lote os fornecedores vinculados a uma lista de produtos (evita queries N+1)
+     */
+    private static function carregarFornecedoresPorProdutos(array $produtoIds): array
+    {
+        $produtoIds = array_values(array_unique(array_filter(array_map('intval', $produtoIds))));
+        if (empty($produtoIds)) {
+            return [];
+        }
+
+        try {
+            $placeholders = implode(',', array_fill(0, count($produtoIds), '?'));
+            $sql = "SELECT fp.produto_id, f.id, f.nome_fantasia
+                    FROM fornecedor_produtos fp
+                    INNER JOIN fornecedores f ON f.id = fp.fornecedor_id AND f.deleted_at IS NULL
+                    WHERE fp.produto_id IN ({$placeholders})
+                    ORDER BY f.nome_fantasia ASC";
+
+            $stmt = self::getConnection()->prepare($sql);
+            $stmt->execute($produtoIds);
+            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+            $mapa = [];
+            foreach ($rows as $row) {
+                $pid = (int)$row['produto_id'];
+                $mapa[$pid][] = [
+                    'id'            => (int)$row['id'],
+                    'nome_fantasia' => (string)$row['nome_fantasia']
+                ];
+            }
+
+            return $mapa;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Sincroniza os fornecedores vinculados ao produto
+     */
+    public static function sincronizarFornecedores(int $produtoId, array $fornecedoresIds): void
+    {
+        if ($produtoId <= 0) {
+            return;
+        }
+
+        self::execute("DELETE FROM fornecedor_produtos WHERE produto_id = :produto_id", [
+            'produto_id' => $produtoId
+        ]);
+
+        $idsLimpos = array_values(array_unique(array_filter(array_map('intval', $fornecedoresIds), fn(int $id) => $id > 0)));
+        if (empty($idsLimpos)) {
+            return;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($idsLimpos), '?'));
+        $stmtValidos = self::getConnection()->prepare("SELECT id FROM fornecedores WHERE id IN ({$placeholders}) AND deleted_at IS NULL");
+        $stmtValidos->execute($idsLimpos);
+        $idsValidos = array_map('intval', $stmtValidos->fetchAll(\PDO::FETCH_COLUMN));
+
+        if (empty($idsValidos)) {
+            return;
+        }
+
+        $stmtInsert = self::getConnection()->prepare("INSERT IGNORE INTO fornecedor_produtos (fornecedor_id, produto_id) VALUES (?, ?)");
+        foreach ($idsValidos as $fornecedorId) {
+            $stmtInsert->execute([$fornecedorId, $produtoId]);
+        }
+    }
+
+    /**
+     * Cria um novo produto e sincroniza seus alérgenos (e fornecedores, quando informados)
+     */
+    public static function criar(array $dados, array $alergenosIds = [], ?int $usuarioId = null, ?array $fornecedoresIds = null): int
     {
         $usuarioId = self::validarUsuarioId($usuarioId, false);
         $now = date('Y-m-d H:i:s');
@@ -219,13 +328,21 @@ class Produto extends Model
 
         self::syncAlergenos($produtoId, $alergenosIds);
 
+        $listaFornecedores = $fornecedoresIds;
+        if ($listaFornecedores === null && isset($dados['fornecedores_ids']) && is_array($dados['fornecedores_ids'])) {
+            $listaFornecedores = $dados['fornecedores_ids'];
+        }
+        if ($listaFornecedores !== null) {
+            self::sincronizarFornecedores($produtoId, $listaFornecedores);
+        }
+
         return $produtoId;
     }
 
     /**
-     * Atualiza um produto existente e seus alérgenos
+     * Atualiza um produto existente, seus alérgenos (e fornecedores, quando informados)
      */
-    public static function atualizar(int $id, array $dados, array $alergenosIds = [], ?int $usuarioId = null): bool
+    public static function atualizar(int $id, array $dados, array $alergenosIds = [], ?int $usuarioId = null, ?array $fornecedoresIds = null): bool
     {
         $usuarioId = self::validarUsuarioId($usuarioId, false);
         $campos = [
@@ -272,6 +389,14 @@ class Produto extends Model
 
         if ($sucesso) {
             self::syncAlergenos($id, $alergenosIds);
+
+            $listaFornecedores = $fornecedoresIds;
+            if ($listaFornecedores === null && array_key_exists('fornecedores_ids', $dados) && is_array($dados['fornecedores_ids'])) {
+                $listaFornecedores = $dados['fornecedores_ids'];
+            }
+            if ($listaFornecedores !== null) {
+                self::sincronizarFornecedores($id, $listaFornecedores);
+            }
         }
 
         return $sucesso;

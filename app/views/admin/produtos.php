@@ -12,6 +12,7 @@ $baseUrl = $baseUrl ?? '';
 $produtos = $produtos ?? [];
 $categorias = $categorias ?? [];
 $alergenos = $alergenos ?? [];
+$fornecedores = $fornecedores ?? [];
 $filtros = $filtros ?? [];
 $csrfField = $csrf_field ?? '';
 $csrfToken = $csrf_token ?? '';
@@ -162,6 +163,11 @@ $csrfToken = $csrf_token ?? '';
                                             <?php endforeach; ?>
                                         </div>
                                     <?php endif; ?>
+                                    <?php if (!empty($prod['fornecedores_nomes'])): ?>
+                                        <div class="text-secondary mt-1" style="font-size: 11px;">
+                                            Fornecedor: <?php echo htmlspecialchars($prod['fornecedores_nomes'], ENT_QUOTES, 'UTF-8'); ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="cell-left text-secondary" style="font-size: 12px;">
                                     <?php echo htmlspecialchars($prod['categoria_nome'] ?? 'Sem categoria', ENT_QUOTES, 'UTF-8'); ?>
@@ -254,6 +260,7 @@ $csrfToken = $csrf_token ?? '';
             <form action="<?php echo $baseUrl; ?>/admin/produtos/salvar" method="POST" enctype="multipart/form-data" class="m-0">
                 <?php echo $csrfField; ?>
                 <input type="hidden" name="id" id="prod_id" value="0">
+                <input type="hidden" name="sincronizar_fornecedores" value="1">
 
                 <div class="modal-header py-3 px-4" style="border-bottom: 1px solid #e2e8f0; background-color: #f8fafc;">
                     <h5 class="modal-title font-weight-bold text-dark" id="modalProdutoLabel" style="font-size: 15px;">
@@ -371,6 +378,35 @@ $csrfToken = $csrf_token ?? '';
                         <span class="text-muted" style="font-size: 11px;">Formatos JPG, PNG ou WebP (máx. 10 MB).</span>
                     </div>
 
+                    <!-- Fornecedores Vinculados (Entrada de Estoque) -->
+                    <div class="pt-3 border-top mb-3">
+                        <label class="form-label font-weight-semibold text-secondary mb-2 d-block" style="font-size: 11px; text-transform: uppercase;">
+                            Fornecedores Vinculados (Entrada de Estoque)
+                        </label>
+                        <?php if (!empty($fornecedores)): ?>
+                            <div class="border rounded p-2" style="max-height: 160px; overflow-y: auto; background-color: #f8fafc;">
+                                <div class="row g-2">
+                                    <?php foreach ($fornecedores as $forn): ?>
+                                        <div class="col-12 col-sm-6 col-md-4">
+                                            <div class="form-check m-0">
+                                                <input class="form-check-input check-fornecedor-prod" type="checkbox" name="fornecedores[]"
+                                                       value="<?php echo (int)$forn['id']; ?>" id="forn_prod_<?php echo (int)$forn['id']; ?>">
+                                                <label class="form-check-label text-dark" for="forn_prod_<?php echo (int)$forn['id']; ?>" style="font-size: 12px; cursor: pointer;">
+                                                    <?php echo htmlspecialchars($forn['nome_fantasia'], ENT_QUOTES, 'UTF-8'); ?>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <div class="border rounded p-2 text-muted small" style="background-color: #f8fafc;">
+                                Nenhum fornecedor ativo cadastrado.
+                                <a href="<?php echo $baseUrl; ?>/admin/fornecedores" class="text-primary fw-semibold ms-1">Gerenciar fornecedores</a>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
                     <!-- Alérgenos Declarados -->
                     <div class="pt-3 border-top">
                         <label class="form-label font-weight-semibold text-secondary mb-2 d-block" style="font-size: 11px; text-transform: uppercase;">
@@ -416,7 +452,10 @@ function abrirModalProduto() {
     document.getElementById('prod_estoque_minimo').value = '5';
     document.getElementById('prod_foto').value = '';
     
-    // Desmarca todos os checkboxes de alérgenos
+    // Desmarca todos os checkboxes de fornecedores e alérgenos
+    document.querySelectorAll('.check-fornecedor-prod').forEach(function(cb) {
+        cb.checked = false;
+    });
     document.querySelectorAll('.check-alergeno').forEach(function(cb) {
         cb.checked = false;
     });
@@ -443,6 +482,12 @@ function editarProduto(prod) {
     document.getElementById('prod_estoque_atual').value = prod.estoque_atual;
     document.getElementById('prod_estoque_minimo').value = prod.estoque_minimo;
     document.getElementById('prod_foto').value = '';
+
+    // Marca os checkboxes dos fornecedores vinculados
+    var idsFornecedores = (prod.fornecedores_ids || '').split(',').map(function(item) { return parseInt(item, 10); });
+    document.querySelectorAll('.check-fornecedor-prod').forEach(function(cb) {
+        cb.checked = idsFornecedores.indexOf(parseInt(cb.value, 10)) !== -1;
+    });
 
     // Marca os checkboxes dos alérgenos vinculados
     var idsVinculados = (prod.alergenos_ids || '').split(',').map(function(item) { return parseInt(item, 10); });

@@ -52,7 +52,24 @@ class Fornecedor extends Model
             $sql .= " LIMIT {$limiteSeguro} OFFSET {$offsetSeguro}";
         }
 
-        return self::fetchAll($sql, $params);
+        $rows = self::fetchAll($sql, $params);
+        if (empty($rows)) {
+            return [];
+        }
+
+        $mapaProdutos = self::carregarProdutosPorFornecedores(array_column($rows, 'id'));
+
+        foreach ($rows as &$row) {
+            $fid = (int)$row['id'];
+            $info = $mapaProdutos[$fid] ?? ['ids' => [], 'nomes' => [], 'total' => 0];
+            $row['produtos_ids'] = $info['ids'];
+            $row['produtos_ids_csv'] = implode(',', $info['ids']);
+            $row['produtos_nomes'] = implode(', ', $info['nomes']);
+            $row['total_produtos'] = $info['total'];
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -91,7 +108,128 @@ class Fornecedor extends Model
     {
         $sql = "SELECT * FROM fornecedores WHERE id = :id AND deleted_at IS NULL LIMIT 1";
         $res = self::fetchOne($sql, [':id' => $id]);
-        return $res ?: null;
+        if (!$res) {
+            return null;
+        }
+
+        $res['produtos_ids'] = self::getProdutosIds($id);
+        return $res;
+    }
+
+    /**
+     * Retorna os IDs dos produtos vinculados a um fornecedor
+     *
+     * @return int[]
+     */
+    public static function getProdutosIds(int $fornecedorId): array
+    {
+        if ($fornecedorId <= 0) {
+            return [];
+        }
+
+        try {
+            $sql = "SELECT fp.produto_id
+                    FROM fornecedor_produtos fp
+                    INNER JOIN produtos p ON p.id = fp.produto_id AND p.deleted_at IS NULL
+                    WHERE fp.fornecedor_id = :fornecedor_id
+                    ORDER BY p.descricao ASC";
+            $stmt = self::query($sql, [':fornecedor_id' => $fornecedorId]);
+            return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Carrega em lote os produtos vinculados a uma lista de fornecedores (evita queries N+1)
+     */
+    private static function carregarProdutosPorFornecedores(array $fornecedorIds): array
+    {
+        $fornecedorIds = array_values(array_unique(array_filter(array_map('intval', $fornecedorIds))));
+        if (empty($fornecedorIds)) {
+            return [];
+        }
+
+        try {
+            $placeholders = implode(',', array_fill(0, count($fornecedorIds), '?'));
+            $sql = "SELECT fp.fornecedor_id, p.id, p.codigo_interno, p.descricao
+                    FROM fornecedor_produtos fp
+                    INNER JOIN produtos p ON p.id = fp.produto_id AND p.deleted_at IS NULL
+                    WHERE fp.fornecedor_id IN ({$placeholders})
+                    ORDER BY p.descricao ASC";
+
+            $stmt = self::getConnection()->prepare($sql);
+            $stmt->execute($fornecedorIds);
+            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+            $mapa = [];
+            foreach ($rows as $row) {
+                $fid = (int)$row['fornecedor_id'];
+                if (!isset($mapa[$fid])) {
+                    $mapa[$fid] = ['ids' => [], 'nomes' => [], 'total' => 0];
+                }
+                $mapa[$fid]['ids'][] = (int)$row['id'];
+                $mapa[$fid]['nomes'][] = (string)$row['descricao'];
+                $mapa[$fid]['total']++;
+            }
+
+            return $mapa;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Sincroniza os produtos fornecidos por um fornecedor
+     */
+    public static function sincronizarProdutos(int $fornecedorId, array $produtoIds): void
+    {
+        if ($fornecedorId <= 0) {
+            return;
+        }
+
+        self::execute("DELETE FROM fornecedor_produtos WHERE fornecedor_id = :fornecedor_id", [
+            ':fornecedor_id' => $fornecedorId
+        ]);
+
+        $idsLimpos = array_values(array_unique(array_filter(array_map('intval', $produtoIds), fn(int $id) => $id > 0)));
+        if (empty($idsLimpos)) {
+            return;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($idsLimpos), '?'));
+        $stmtValidos = self::getConnection()->prepare("SELECT id FROM produtos WHERE id IN ({$placeholders}) AND deleted_at IS NULL");
+        $stmtValidos->execute($idsLimpos);
+        $idsValidos = array_map('intval', $stmtValidos->fetchAll(\PDO::FETCH_COLUMN));
+
+        if (empty($idsValidos)) {
+            return;
+        }
+
+        $stmtInsert = self::getConnection()->prepare("INSERT IGNORE INTO fornecedor_produtos (fornecedor_id, produto_id) VALUES (?, ?)");
+        foreach ($idsValidos as $produtoId) {
+            $stmtInsert->execute([$fornecedorId, $produtoId]);
+        }
+    }
+
+    /**
+     * Vincula pontualmente um produto a um fornecedor (sem remover vínculos existentes)
+     */
+    public static function vincularProduto(int $fornecedorId, int $produtoId): void
+    {
+        if ($fornecedorId <= 0 || $produtoId <= 0) {
+            return;
+        }
+
+        try {
+            $sql = "INSERT IGNORE INTO fornecedor_produtos (fornecedor_id, produto_id) VALUES (:fornecedor_id, :produto_id)";
+            self::execute($sql, [
+                ':fornecedor_id' => $fornecedorId,
+                ':produto_id'    => $produtoId
+            ]);
+        } catch (\Throwable $e) {
+            // Ignora silenciosamente se a tabela ainda não existir ou houver divergência de FK
+        }
     }
 
     /**
@@ -130,67 +268,87 @@ class Fornecedor extends Model
 
         $now = date('Y-m-d H:i:s');
         $uid = self::validarUsuarioId($usuarioId);
+        $temProdutosIds = array_key_exists('produtos_ids', $dados) && is_array($dados['produtos_ids']);
 
-        if ($id > 0) {
-            $sql = "UPDATE fornecedores 
-                    SET nome_fantasia = :nome_fantasia,
-                        razao_social = :razao_social,
-                        cnpj_cpf = :cnpj_cpf,
-                        telefone = :telefone,
-                        email = :email,
-                        contato_responsavel = :contato,
-                        endereco = :endereco,
-                        observacoes = :observacoes,
-                        ativo = :ativo,
-                        updated_by = :updated_by,
-                        updated_at = :updated_at
-                    WHERE id = :id AND deleted_at IS NULL";
+        $iniciouTransacao = self::beginTransaction();
 
-            self::execute($sql, [
-                ':id'            => $id,
-                ':nome_fantasia' => $nomeFantasia,
-                ':razao_social'  => $razaoSocial,
-                ':cnpj_cpf'      => $cnpjCpf,
-                ':telefone'      => $telefone,
-                ':email'         => $email,
-                ':contato'       => $contato,
-                ':endereco'      => $endereco,
-                ':observacoes'   => $observacoes,
-                ':ativo'         => $ativo,
-                ':updated_by'    => $uid,
-                ':updated_at'    => $now
-            ]);
+        try {
+            if ($id > 0) {
+                $sql = "UPDATE fornecedores 
+                        SET nome_fantasia = :nome_fantasia,
+                            razao_social = :razao_social,
+                            cnpj_cpf = :cnpj_cpf,
+                            telefone = :telefone,
+                            email = :email,
+                            contato_responsavel = :contato,
+                            endereco = :endereco,
+                            observacoes = :observacoes,
+                            ativo = :ativo,
+                            updated_by = :updated_by,
+                            updated_at = :updated_at
+                        WHERE id = :id AND deleted_at IS NULL";
 
-            return $id;
+                self::execute($sql, [
+                    ':id'            => $id,
+                    ':nome_fantasia' => $nomeFantasia,
+                    ':razao_social'  => $razaoSocial,
+                    ':cnpj_cpf'      => $cnpjCpf,
+                    ':telefone'      => $telefone,
+                    ':email'         => $email,
+                    ':contato'       => $contato,
+                    ':endereco'      => $endereco,
+                    ':observacoes'   => $observacoes,
+                    ':ativo'         => $ativo,
+                    ':updated_by'    => $uid,
+                    ':updated_at'    => $now
+                ]);
+
+                $fornecedorId = $id;
+            } else {
+                $sql = "INSERT INTO fornecedores (
+                            nome_fantasia, razao_social, cnpj_cpf, telefone, email, 
+                            contato_responsavel, endereco, observacoes, ativo, 
+                            created_by, updated_by, created_at, updated_at
+                        ) VALUES (
+                            :nome_fantasia, :razao_social, :cnpj_cpf, :telefone, :email, 
+                            :contato, :endereco, :observacoes, :ativo, 
+                            :created_by, :updated_by, :created_at, :updated_at
+                        )";
+
+                self::execute($sql, [
+                    ':nome_fantasia' => $nomeFantasia,
+                    ':razao_social'  => $razaoSocial,
+                    ':cnpj_cpf'      => $cnpjCpf,
+                    ':telefone'      => $telefone,
+                    ':email'         => $email,
+                    ':contato'       => $contato,
+                    ':endereco'      => $endereco,
+                    ':observacoes'   => $observacoes,
+                    ':ativo'         => $ativo,
+                    ':created_by'    => $uid,
+                    ':updated_by'    => $uid,
+                    ':created_at'    => $now,
+                    ':updated_at'    => $now
+                ]);
+
+                $fornecedorId = (int)self::lastInsertId();
+            }
+
+            if ($temProdutosIds && $fornecedorId > 0) {
+                self::sincronizarProdutos($fornecedorId, $dados['produtos_ids']);
+            }
+
+            if ($iniciouTransacao) {
+                self::commit();
+            }
+
+            return $fornecedorId;
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao) {
+                self::rollBack();
+            }
+            throw $e;
         }
-
-        $sql = "INSERT INTO fornecedores (
-                    nome_fantasia, razao_social, cnpj_cpf, telefone, email, 
-                    contato_responsavel, endereco, observacoes, ativo, 
-                    created_by, updated_by, created_at, updated_at
-                ) VALUES (
-                    :nome_fantasia, :razao_social, :cnpj_cpf, :telefone, :email, 
-                    :contato, :endereco, :observacoes, :ativo, 
-                    :created_by, :updated_by, :created_at, :updated_at
-                )";
-
-        self::execute($sql, [
-            ':nome_fantasia' => $nomeFantasia,
-            ':razao_social'  => $razaoSocial,
-            ':cnpj_cpf'      => $cnpjCpf,
-            ':telefone'      => $telefone,
-            ':email'         => $email,
-            ':contato'       => $contato,
-            ':endereco'      => $endereco,
-            ':observacoes'   => $observacoes,
-            ':ativo'         => $ativo,
-            ':created_by'    => $uid,
-            ':updated_by'    => $uid,
-            ':created_at'    => $now,
-            ':updated_at'    => $now
-        ]);
-
-        return (int)self::lastInsertId();
     }
 
     /**

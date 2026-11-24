@@ -10,6 +10,7 @@ defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 
 $baseUrl = $baseUrl ?? '';
 $fornecedores = $fornecedores ?? [];
+$produtosCatalogo = $produtosCatalogo ?? [];
 $busca = $busca ?? '';
 $status = $status ?? '';
 $jaFiltrado = $jaFiltrado ?? false;
@@ -160,6 +161,14 @@ $csrfToken = $csrf_token ?? '';
                                             <span style="font-size: 10px;">✉</span> <?php echo htmlspecialchars($f['email'], ENT_QUOTES, 'UTF-8'); ?>
                                         </div>
                                     <?php endif; ?>
+                                    <?php $totalProdsVinc = (int)($f['total_produtos'] ?? 0); ?>
+                                    <?php if ($totalProdsVinc > 0): ?>
+                                        <div class="text-secondary font-tabular mt-1" style="font-size: 11px;">
+                                            <?php echo $totalProdsVinc; ?> <?php echo $totalProdsVinc === 1 ? 'produto vinculado' : 'produtos vinculados'; ?>
+                                        </div>
+                                    <?php else: ?>
+                                        <div class="text-muted mt-1" style="font-size: 11px;">Nenhum produto vinculado</div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="cell-left">
                                     <?php if (!empty($f['cnpj_cpf'])): ?>
@@ -285,6 +294,7 @@ $csrfToken = $csrf_token ?? '';
             <form action="<?php echo $baseUrl; ?>/admin/fornecedores/salvar" method="POST" id="formFornecedor" class="m-0">
                 <?php echo $csrfField; ?>
                 <input type="hidden" name="id" id="forn_id" value="0">
+                <input type="hidden" name="sincronizar_produtos" value="1">
 
                 <div class="modal-header card-enterprise-header py-3 px-4">
                     <div class="d-flex align-items-center gap-2 text-dark">
@@ -368,6 +378,78 @@ $csrfToken = $csrf_token ?? '';
                                 Observações Internas & Condições Comerciais
                             </label>
                             <textarea class="form-control form-control-sm" id="forn_observacoes" name="observacoes" rows="2"></textarea>
+                        </div>
+
+                        <!-- Produtos Fornecidos pelo Parceiro -->
+                        <div class="col-12 border-top pt-3 mt-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <label for="buscaProdutoFornecedor" class="form-label font-weight-semibold text-secondary mb-0" style="font-size: 11px; text-transform: uppercase;">
+                                        Produtos Fornecidos
+                                    </label>
+                                    <span id="contadorProdutosFornecedor" class="text-secondary font-tabular" style="font-size: 11px;">0 selecionado(s)</span>
+                                </div>
+                                <?php if (!empty($produtosCatalogo)): ?>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-enterprise btn-secondary btn-sm py-0 px-2" style="font-size: 11px; height: 24px;" onclick="selecionarVisiveisModalFornecedor()">
+                                            Selecionar visíveis
+                                        </button>
+                                        <button type="button" class="btn btn-enterprise btn-secondary btn-sm py-0 px-2" style="font-size: 11px; height: 24px;" onclick="limparSelecaoModalFornecedor()">
+                                            Limpar seleção
+                                        </button>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <?php if (!empty($produtosCatalogo)): ?>
+                                <div class="mb-2">
+                                    <label for="buscaProdutoFornecedor" class="visually-hidden">Filtrar produtos por código, nome ou categoria</label>
+                                    <input type="text"
+                                           id="buscaProdutoFornecedor"
+                                           class="form-control form-control-sm"
+                                           oninput="filtrarProdutosModalFornecedor()"
+                                           aria-label="Filtrar produtos por código, nome ou categoria">
+                                    <div class="form-text" style="font-size: 11px;">Filtre por código, descrição ou categoria para marcar os itens fornecidos por este parceiro.</div>
+                                </div>
+
+                                <div id="listaProdutosModalFornecedor" class="border rounded p-2" style="max-height: 210px; overflow-y: auto; background-color: #f8fafc;">
+                                    <div class="row g-1.5">
+                                        <?php foreach ($produtosCatalogo as $prodItem): ?>
+                                            <?php
+                                            $pidItem = (int)$prodItem['id'];
+                                            $codItem = (string)($prodItem['codigo_interno'] ?? '');
+                                            $descItem = (string)($prodItem['descricao'] ?? '');
+                                            $catItem = (string)($prodItem['categoria_nome'] ?? 'Geral');
+                                            $buscaStr = mb_strtolower(trim($codItem . ' ' . $descItem . ' ' . $catItem), 'UTF-8');
+                                            ?>
+                                            <div class="col-12 col-md-6 item-produto-forn" data-busca="<?php echo htmlspecialchars($buscaStr, ENT_QUOTES, 'UTF-8'); ?>">
+                                                <div class="form-check bg-white border rounded px-2 py-1.5 m-0 d-flex align-items-center gap-2" style="border-color: #e2e8f0 !important;">
+                                                    <input class="form-check-input check-produto-forn m-0 flex-shrink-0"
+                                                           type="checkbox"
+                                                           name="produtos[]"
+                                                           value="<?php echo $pidItem; ?>"
+                                                           id="forn_prod_item_<?php echo $pidItem; ?>"
+                                                           onchange="atualizarContadorProdutosFornecedor()">
+                                                    <label class="form-check-label w-100 d-flex flex-column" for="forn_prod_item_<?php echo $pidItem; ?>" style="cursor: pointer; line-height: 1.25;">
+                                                        <span class="text-slate-900 fw-semibold" style="font-size: 12px;">
+                                                            <?php echo htmlspecialchars($descItem, ENT_QUOTES, 'UTF-8'); ?>
+                                                        </span>
+                                                        <span class="text-muted" style="font-size: 10.5px;">
+                                                            <code class="code-tag font-tabular" style="font-size: 10px; padding: 0 4px;"><?php echo htmlspecialchars($codItem, ENT_QUOTES, 'UTF-8'); ?></code>
+                                                            · <?php echo htmlspecialchars($catItem, ENT_QUOTES, 'UTF-8'); ?>
+                                                        </span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            <?php else: ?>
+                                <div class="border rounded p-3 text-center text-muted small" style="background-color: #f8fafc;">
+                                    Nenhum produto cadastrado no cardápio.
+                                    <a href="<?php echo $baseUrl; ?>/admin/produtos" class="text-primary fw-semibold ms-1">Cadastrar produtos</a>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -541,6 +623,40 @@ $csrfToken = $csrf_token ?? '';
 </div>
 
 <script>
+function atualizarContadorProdutosFornecedor() {
+    var totalMarcados = document.querySelectorAll('.check-produto-forn:checked').length;
+    var el = document.getElementById('contadorProdutosFornecedor');
+    if (el) {
+        el.textContent = totalMarcados + (totalMarcados === 1 ? ' selecionado' : ' selecionados');
+    }
+}
+
+function filtrarProdutosModalFornecedor() {
+    var input = document.getElementById('buscaProdutoFornecedor');
+    var termo = input ? (input.value || '').trim().toLowerCase() : '';
+    document.querySelectorAll('.item-produto-forn').forEach(function(item) {
+        var texto = item.getAttribute('data-busca') || '';
+        item.style.display = (termo === '' || texto.indexOf(termo) !== -1) ? '' : 'none';
+    });
+}
+
+function selecionarVisiveisModalFornecedor() {
+    document.querySelectorAll('.item-produto-forn').forEach(function(item) {
+        if (item.style.display !== 'none') {
+            var cb = item.querySelector('.check-produto-forn');
+            if (cb) cb.checked = true;
+        }
+    });
+    atualizarContadorProdutosFornecedor();
+}
+
+function limparSelecaoModalFornecedor() {
+    document.querySelectorAll('.check-produto-forn').forEach(function(cb) {
+        cb.checked = false;
+    });
+    atualizarContadorProdutosFornecedor();
+}
+
 function abrirModalFornecedor() {
     document.getElementById('forn_id').value = '0';
     document.getElementById('forn_nome_fantasia').value = '';
@@ -552,6 +668,15 @@ function abrirModalFornecedor() {
     document.getElementById('forn_endereco').value = '';
     document.getElementById('forn_observacoes').value = '';
     document.getElementById('forn_ativo').value = '1';
+
+    var buscaModal = document.getElementById('buscaProdutoFornecedor');
+    if (buscaModal) buscaModal.value = '';
+    filtrarProdutosModalFornecedor();
+    document.querySelectorAll('.check-produto-forn').forEach(function(cb) {
+        cb.checked = false;
+    });
+    atualizarContadorProdutosFornecedor();
+
     document.getElementById('modalFornecedorLabel').innerText = 'Novo Fornecedor Parceiro';
     document.getElementById('btnSalvarFornecedor').innerText = 'Cadastrar Fornecedor';
 
@@ -575,6 +700,22 @@ function editarFornecedor(f) {
     document.getElementById('forn_endereco').value = f.endereco || '';
     document.getElementById('forn_observacoes').value = f.observacoes || '';
     document.getElementById('forn_ativo').value = (f.ativo == 1) ? '1' : '0';
+
+    var buscaModal = document.getElementById('buscaProdutoFornecedor');
+    if (buscaModal) buscaModal.value = '';
+    filtrarProdutosModalFornecedor();
+
+    var idsProdutos = [];
+    if (Array.isArray(f.produtos_ids)) {
+        idsProdutos = f.produtos_ids.map(function(item) { return parseInt(item, 10); });
+    } else if (typeof f.produtos_ids_csv === 'string' && f.produtos_ids_csv !== '') {
+        idsProdutos = f.produtos_ids_csv.split(',').map(function(item) { return parseInt(item, 10); });
+    }
+    document.querySelectorAll('.check-produto-forn').forEach(function(cb) {
+        cb.checked = idsProdutos.indexOf(parseInt(cb.value, 10)) !== -1;
+    });
+    atualizarContadorProdutosFornecedor();
+
     document.getElementById('modalFornecedorLabel').innerText = 'Editar Fornecedor: ' + (f.nome_fantasia || 'Parceiro');
     document.getElementById('btnSalvarFornecedor').innerText = 'Salvar Alterações';
 

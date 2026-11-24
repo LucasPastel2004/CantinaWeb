@@ -466,27 +466,33 @@ function carregarProdutosFornecedor() {
     var fornNorm = fornDigitado.toLowerCase();
     fornecedorCarregadoAtual = fornDigitado;
 
-    // Localiza os IDs de produtos associados a este fornecedor
-    var idsAssociados = [];
+    // Prioriza correspondência exata pelo nome do fornecedor; usa substring apenas como fallback
+    var idsExatos = [];
+    var idsParciais = [];
     mapaFornecedoresProdutos.forEach(function(m) {
-        if (m.fornecedor_norm === fornNorm || m.fornecedor_norm.indexOf(fornNorm) !== -1 || fornNorm.indexOf(m.fornecedor_norm) !== -1) {
-            if (idsAssociados.indexOf(m.produto_id) === -1) {
-                idsAssociados.push(m.produto_id);
+        if (m.fornecedor_norm === fornNorm) {
+            if (idsExatos.indexOf(m.produto_id) === -1) {
+                idsExatos.push(m.produto_id);
+            }
+        } else if (m.fornecedor_norm.indexOf(fornNorm) !== -1 || fornNorm.indexOf(m.fornecedor_norm) !== -1) {
+            if (idsParciais.indexOf(m.produto_id) === -1) {
+                idsParciais.push(m.produto_id);
             }
         }
     });
+    var idsAssociados = idsExatos.length > 0 ? idsExatos : idsParciais;
 
     var subtitulo = document.getElementById('subtituloCatalogo');
     var barraFiltros = document.getElementById('barraFiltrosSecundarios');
     var acaoTopo = document.getElementById('acoesCatalogoTopo');
 
     if (idsAssociados.length > 0) {
-        // Encontrou produtos vinculados no histórico
+        // Encontrou produtos vinculados ao fornecedor
         produtosExibidos = catalogoProdutosCompleto.filter(function(p) {
             return idsAssociados.indexOf(p.id) !== -1;
         });
 
-        subtitulo.innerHTML = 'Mostrando <strong>' + produtosExibidos.length + ' produto(s)</strong> vinculados ao histórico do fornecedor <strong>' + escapeHtml(fornDigitado) + '</strong>.';
+        subtitulo.innerHTML = 'Mostrando <strong>' + produtosExibidos.length + ' produto(s)</strong> vinculados ao fornecedor <strong>' + escapeHtml(fornDigitado) + '</strong>.';
         barraFiltros.style.display = 'flex';
         acaoTopo.style.setProperty('display', 'flex', 'important');
 
@@ -503,8 +509,8 @@ function carregarProdutosFornecedor() {
         corpo.innerHTML = 
             '<tr><td colspan="6" class="text-center py-4 text-muted">' +
                 '<div class="py-2">' +
-                    '<div class="fw-semibold text-slate-800 small mb-1">Nenhum produto com histórico registrado para "' + escapeHtml(fornDigitado) + '"</div>' +
-                    '<p class="text-secondary small mb-3" style="font-size: 12px;">Este fornecedor é novo ou ainda não possui itens associados a ele no sistema.</p>' +
+                    '<div class="fw-semibold text-slate-800 small mb-1">Nenhum produto vinculado a "' + escapeHtml(fornDigitado) + '"</div>' +
+                    '<p class="text-secondary small mb-3" style="font-size: 12px;">Vincule produtos no cadastro de Fornecedores ou Produtos, ou selecione itens do Catálogo Geral abaixo (eles serão vinculados automaticamente ao gravar esta entrada).</p>' +
                     '<button type="button" class="btn btn-enterprise btn-primary btn-sm px-3" onclick="exibirCatalogoCompleto()">' +
                         'Selecionar Produtos do Catálogo Geral' +
                     '</button>' +
@@ -512,7 +518,7 @@ function carregarProdutosFornecedor() {
             '</td></tr>';
 
         contagem.textContent = '0 produtos para este fornecedor';
-        subtitulo.textContent = 'Fornecedor novo: selecione os produtos do cardápio para vinculá-los a esta entrega.';
+        subtitulo.textContent = 'Sem itens vinculados: selecione os produtos do cardápio para vinculá-los a este fornecedor e entrega.';
     }
 }
 
@@ -874,7 +880,21 @@ function escapeHtml(text) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Inicialmente a tabela de catálogo permanece vazia com a mensagem orientadora
+    // Carrega automaticamente quando o usuário seleciona um fornecedor exato da lista
+    var inputFornEl = document.getElementById('inputFornecedor');
+    if (inputFornEl) {
+        inputFornEl.addEventListener('change', function() {
+            var valNorm = (inputFornEl.value || '').trim().toLowerCase();
+            if (valNorm.length < 2) return;
+            var opcoes = document.querySelectorAll('#listaFornecedores option');
+            for (var i = 0; i < opcoes.length; i++) {
+                if ((opcoes[i].value || '').trim().toLowerCase() === valNorm) {
+                    carregarProdutosFornecedor();
+                    break;
+                }
+            }
+        });
+    }
 
     // Se veio um produto pré-selecionado via URL (?produto_id=X)
     <?php if (!empty($produtoPreSel)): ?>

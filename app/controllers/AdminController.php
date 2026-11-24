@@ -318,10 +318,11 @@ class AdminController extends Controller
         }
         $offset = ($paginaAtual - 1) * $itensPorPagina;
 
-        $produtos   = Produto::listarTodos($filtros, $itensPorPagina, $offset);
-        $categorias = Categoria::listarTodas(true);
-        $alergenos  = RestricaoAlimentar::listarTodas();
-        $usuario    = Auth::user();
+        $produtos     = Produto::listarTodos($filtros, $itensPorPagina, $offset);
+        $categorias   = Categoria::listarTodas(true);
+        $alergenos    = RestricaoAlimentar::listarTodas();
+        $fornecedores = Fornecedor::listarTodos('1', '');
+        $usuario      = Auth::user();
 
         $this->render('admin/produtos', [
             'pageTitle'      => 'Cardápio e Produtos',
@@ -330,6 +331,7 @@ class AdminController extends Controller
             'produtos'       => $produtos,
             'categorias'     => $categorias,
             'alergenos'      => $alergenos,
+            'fornecedores'   => $fornecedores,
             'filtros'        => $filtros,
             'paginaAtual'    => $paginaAtual,
             'totalPaginas'   => $totalPaginas,
@@ -363,6 +365,11 @@ class AdminController extends Controller
         $statusPausa             = (string)$this->input('status_pausa', 'ativo');
         $fracionadoSalgadoGrande = !empty($this->input('fracionado_salgado_grande')) ? 1 : 0;
         $alergenosIds            = $_POST['alergenos'] ?? [];
+        $sincronizarFornecedores = ((int)$this->input('sincronizar_fornecedores', 0) === 1) || isset($_POST['fornecedores']);
+        $fornecedoresIdsRaw      = $_POST['fornecedores'] ?? [];
+        $fornecedoresIds         = $sincronizarFornecedores
+            ? (is_array($fornecedoresIdsRaw) ? array_map('intval', $fornecedoresIdsRaw) : [])
+            : null;
 
         // Converte formato monetário 'R$ 8,50', '1.250,00' ou '8,50' para float
         $precoVenda = $this->parseMoney($precoVendaRaw);
@@ -403,10 +410,10 @@ class AdminController extends Controller
         $usuarioId = Auth::id();
 
         if ($id > 0) {
-            Produto::atualizar($id, $dados, is_array($alergenosIds) ? $alergenosIds : [], $usuarioId);
+            Produto::atualizar($id, $dados, is_array($alergenosIds) ? $alergenosIds : [], $usuarioId, $fornecedoresIds);
             Session::setFlash('success', "Produto [{$descricao}] atualizado com sucesso.");
         } else {
-            Produto::criar($dados, is_array($alergenosIds) ? $alergenosIds : [], $usuarioId);
+            Produto::criar($dados, is_array($alergenosIds) ? $alergenosIds : [], $usuarioId, $fornecedoresIds);
             Session::setFlash('success', "Produto [{$descricao}] cadastrado com sucesso no cardápio.");
         }
 
@@ -664,6 +671,7 @@ class AdminController extends Controller
 
         $totalAtivos = Fornecedor::contarTodos('1', '');
         $totalGeral = Fornecedor::contarTodos('', '');
+        $produtosCatalogo = Produto::listarTodos();
         $usuario = Auth::user();
 
         $this->render('admin/fornecedores', [
@@ -671,6 +679,7 @@ class AdminController extends Controller
             'pageHeading'       => 'Gestão de Fornecedores',
             'activeMenu'        => 'fornecedores',
             'fornecedores'      => $fornecedores,
+            'produtosCatalogo'  => $produtosCatalogo,
             'busca'             => $busca,
             'status'            => $status,
             'jaFiltrado'        => $jaFiltrado,
@@ -706,6 +715,8 @@ class AdminController extends Controller
         $endereco = trim((string)$this->input('endereco', ''));
         $observacoes = trim((string)$this->input('observacoes', ''));
         $ativo = (int)$this->input('ativo', 1);
+        $sincronizarProdutos = ((int)$this->input('sincronizar_produtos', 0) === 1) || isset($_POST['produtos']);
+        $produtosIdsRaw = $_POST['produtos'] ?? [];
 
         if (mb_strlen($nomeFantasia, 'UTF-8') < 2) {
             Session::setFlash('danger', 'O nome do fornecedor deve conter pelo menos 2 caracteres.');
@@ -725,6 +736,10 @@ class AdminController extends Controller
             'observacoes'         => $observacoes,
             'ativo'               => $ativo
         ];
+
+        if ($sincronizarProdutos) {
+            $dados['produtos_ids'] = is_array($produtosIdsRaw) ? array_map('intval', $produtosIdsRaw) : [];
+        }
 
         Fornecedor::salvar($dados, Auth::id());
 

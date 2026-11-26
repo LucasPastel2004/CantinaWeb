@@ -210,7 +210,7 @@ class PortalController extends Controller
 
         // Se a conta estiver bloqueada por MED, impede novos agendamentos
         if (!empty($resumoCarteira['bloqueado_med'])) {
-            Session::setFlash('danger', 'Sua conta familiar está temporariamente suspensa por contestação bancária (MED). Novos agendamentos estão bloqueados.');
+            Session::setFlash('danger', 'Sua conta familiar está temporariamente suspensa devido a uma pendência financeira ou estorno Pix (MED). Novos agendamentos estão bloqueados; procure a administração da cantina para regularização.');
             $this->redirect('/portal/carteira');
             return;
         }
@@ -399,7 +399,7 @@ class PortalController extends Controller
 
         $resumoCarteira = TransacaoCarteira::obterResumoCarteira($respId);
         if (!empty($resumoCarteira['bloqueado_med'])) {
-            Session::setFlash('danger', 'Sua conta familiar está temporariamente suspensa por contestação bancária (MED). Novos agendamentos estão bloqueados.');
+            Session::setFlash('danger', 'Sua conta familiar está temporariamente suspensa devido a uma pendência financeira ou estorno Pix (MED). Novos agendamentos estão bloqueados; procure a administração da cantina para regularização.');
             $this->redirect('/portal/carteira');
             return;
         }

@@ -209,29 +209,41 @@ HTML;
     }
 
     /**
-     * Envia notificação emergencial de contestação bancária (MED) e suspensão de conta
+     * Envia notificação emergencial de estorno / contestação Pix (MED) e suspensão de conta
      */
-    public function sendNotificacaoMed(string $email, float $valorEstornado, float $saldoNegativo, string $nome = ''): bool
+    public function sendNotificacaoMed(string $email, float $valorEstornado, float $saldoNegativo, string $nome = '', string $motivo = ''): bool
     {
         $primeiroNome = htmlspecialchars(!empty($nome) ? explode(' ', trim($nome))[0] : 'Responsável', ENT_QUOTES, 'UTF-8');
         $estornoFmt = number_format($valorEstornado, 2, ',', '.');
         $saldoFmt = number_format(abs($saldoNegativo), 2, ',', '.');
-        $assunto = "Comunicado Importante: Suspensão Preventiva MED — Cantina Web";
+        $assunto = "Comunicado Importante: Suspensão Preventiva da Carteira — Cantina Web";
+
+        $motivoLimpo = trim($motivo);
+        $blocoMotivo = '';
+        if ($motivoLimpo !== '') {
+            $motivoEscapado = htmlspecialchars($motivoLimpo, ENT_QUOTES, 'UTF-8');
+            $blocoMotivo = <<<HTML
+        <p style="font-size: 13px; color: #334155; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px;">
+            Motivo informado: <strong>{$motivoEscapado}</strong>
+        </p>
+HTML;
+        }
 
         $conteudoHtml = <<<HTML
         <p style="font-size: 15px; color: #1e293b; margin-bottom: 16px;">
             Prezado(a) <strong>{$primeiroNome}</strong>,
         </p>
         <p style="font-size: 14px; color: #475569; line-height: 1.6; margin-bottom: 16px;">
-            Identificamos uma contestação bancária (Mecanismo Especial de Devolução — MED) no valor de <strong>R$ {$estornoFmt}</strong> referente a uma recarga Pix vinculada à sua conta.
+            Registramos um estorno ou contestação Pix (MED) no valor de <strong>R$ {$estornoFmt}</strong> vinculado à sua carteira familiar.
         </p>
+        {$blocoMotivo}
         <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
             <p style="font-size: 14px; color: #991b1b; margin: 0; line-height: 1.5;">
-                Em decorrência do estorno, a carteira familiar encontra-se com saldo devedor de <strong>-R$ {$saldoFmt}</strong> e temporariamente suspensa para novos agendamentos de lanches escolares de todos os seus dependentes.
+                Em decorrência desse débito, a carteira familiar encontra-se com saldo devedor de <strong>-R$ {$saldoFmt}</strong> e temporariamente suspensa para novos agendamentos de lanches escolares de todos os seus dependentes.
             </p>
         </div>
         <p style="font-size: 13px; color: #475569; line-height: 1.6; margin-bottom: 0;">
-            Por favor, compareça à administração da cantina para regularização do saldo ou entre em contato com nosso atendimento para reativação imediata da conta.
+            Por favor, entre em contato com a administração da cantina para regularização do saldo e reativação da conta.
         </p>
 HTML;
 

@@ -18,6 +18,7 @@ $contadores = $contadores ?? [
     'pendente'             => 0,
     'aprovadas_hoje_qtd'   => 0,
     'aprovadas_hoje_valor' => 0.0,
+    'devolvido_med'        => 0,
 ];
 $dadosPix = $dadosPix ?? [];
 $userRole = $user['role'] ?? $user['perfil'] ?? (\App\Core\Auth::role() ?? 'operador');
@@ -31,6 +32,7 @@ $filtrosAbas = [
     'pendente'             => 'QR Gerado s/ Aviso (' . (int)$contadores['pendente'] . ')',
     'pago'                 => 'Aprovadas',
     'rejeitado'            => 'Rejeitadas',
+    'devolvido_med'        => 'Estornadas (' . (int)($contadores['devolvido_med'] ?? 0) . ')',
     'todos'                => 'Todas',
 ];
 ?>
@@ -54,6 +56,9 @@ $filtrosAbas = [
             <?php if ($isAdmin): ?>
                 <a href="<?php echo $baseUrl; ?>/admin/configuracoes" class="btn btn-enterprise btn-secondary btn-sm">
                     Configurar Chave Pix
+                </a>
+                <a href="<?php echo $baseUrl; ?>/admin/contestacoes" class="btn btn-enterprise btn-secondary btn-sm">
+                    Contestações & Estornos
                 </a>
             <?php endif; ?>
             <a href="<?php echo $baseUrl; ?>/financeiro/entradas" class="btn btn-enterprise btn-secondary btn-sm">
@@ -217,7 +222,7 @@ $filtrosAbas = [
                                 'rejeitado'            => ['rotulo' => 'Não aprovada', 'cor' => '#b91c1c'],
                                 'expirado'             => ['rotulo' => 'Prazo expirado', 'cor' => '#64748b'],
                                 'cancelado'            => ['rotulo' => 'Cancelada', 'cor' => '#64748b'],
-                                'devolvido_med'        => ['rotulo' => 'Estornada (MED)', 'cor' => '#b91c1c'],
+                                'devolvido_med'        => ['rotulo' => 'Estornada / Contestada', 'cor' => '#b91c1c'],
                             ][$statusItem] ?? ['rotulo' => ucfirst($statusItem), 'cor' => '#475569'];
                             ?>
                             <tr>
@@ -287,6 +292,10 @@ $filtrosAbas = [
                                         <div class="text-danger mt-1" style="font-size: 11px;">
                                             <?php echo htmlspecialchars((string)$item['motivo_rejeicao'], ENT_QUOTES, 'UTF-8'); ?>
                                         </div>
+                                    <?php elseif ($statusItem === 'devolvido_med' && !empty($item['motivo_rejeicao'])): ?>
+                                        <div class="text-danger mt-1" style="font-size: 11px;">
+                                            <?php echo htmlspecialchars((string)$item['motivo_rejeicao'], ENT_QUOTES, 'UTF-8'); ?>
+                                        </div>
                                     <?php endif; ?>
                                 </td>
                                 <td class="cell-center">
@@ -311,6 +320,14 @@ $filtrosAbas = [
                                                 Rejeitar
                                             </button>
                                         </div>
+                                    <?php elseif ($statusItem === 'pago' && $isAdmin): ?>
+                                        <a href="<?php echo $baseUrl; ?>/admin/contestacoes?estornar_cobranca=<?php echo $idItem; ?>"
+                                           class="btn btn-enterprise btn-secondary btn-xs"
+                                           title="Abrir tela de estorno ou contestação (MED) já preenchida para esta recarga">
+                                            Estornar / Contestar
+                                        </a>
+                                    <?php elseif ($statusItem === 'devolvido_med'): ?>
+                                        <span class="text-danger font-weight-semibold" style="font-size: 11px;">Estornada</span>
                                     <?php else: ?>
                                         <span class="text-muted" style="font-size: 11px;">Concluída</span>
                                     <?php endif; ?>

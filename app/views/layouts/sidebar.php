@@ -307,7 +307,7 @@ $isProdutosActive = $isCardapioActive;
             <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/admin/contestacoes" class="nav-link <?php echo ($activeMenu === 'contestacoes') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
-                    <span class="nav-label">Contestações MED</span>
+                    <span class="nav-label">Contestações & Estornos</span>
                 </a>
             </li>
             <?php endif; ?>
@@ -383,7 +383,7 @@ $isProdutosActive = $isCardapioActive;
             <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/relatorios/devedores" class="nav-link <?php echo ($activeMenu === 'devedores') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
-                    <span class="nav-label">Histórico MED & Quitações</span>
+                    <span class="nav-label">Estornos, MED & Quitações</span>
                 </a>
             </li>
             <li class="flyout-item nav-item">

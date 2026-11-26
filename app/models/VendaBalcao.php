@@ -99,7 +99,7 @@ class VendaBalcao extends Model
                 throw new \DomainException('Responsável financeiro da família não localizado.');
             }
             if ((int)($resp['bloqueado_med'] ?? 0) === 1) {
-                throw new \DomainException('Conta suspensa preventivamente por contestação bancária (MED). Operação bloqueada.');
+                throw new \DomainException('Conta suspensa preventivamente devido a pendência financeira ou estorno Pix (MED). Operação bloqueada.');
             }
         }
 

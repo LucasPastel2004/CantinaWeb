@@ -163,12 +163,12 @@ $isSaldoBaixo = ($saldoAtual < 5.00);
 }
 </style>
 
-<!-- Alerta Especial de Bloqueio Bancário MED (Se Houver) -->
+<!-- Alerta Especial de Bloqueio / Pendência Financeira (Se Houver) -->
 <?php if ($bloqueadoMed): ?>
     <div class="alert alert-danger py-3 px-4 mb-4 border-left-danger" style="border-left: 4px solid #b91c1c; background-color: #fef2f2; color: #991b1b;">
-        <h6 class="font-weight-bold mb-1">Atenção: Conta Temporariamente Suspensa (Notificação Bancária)</h6>
+        <h6 class="font-weight-bold mb-1">Atenção: Conta Temporariamente Suspensa (Pendência Financeira)</h6>
         <p class="mb-0 text-microcopy" style="font-size: 13px;">
-            Identificamos uma contestação bancária (MED) vinculada à sua carteira familiar. Novos agendamentos estão temporariamente suspensos. Favor comparecer à administração da cantina para regularização.
+            Identificamos uma pendência financeira ou estorno Pix (MED) vinculado à sua carteira familiar. Novos agendamentos estão temporariamente suspensos. Favor entrar em contato com a administração da cantina para regularização.
         </p>
     </div>
 <?php endif; ?>

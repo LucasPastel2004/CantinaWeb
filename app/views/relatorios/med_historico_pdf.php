@@ -28,7 +28,7 @@ if (!empty($filtros['busca'])) {
     $infoFiltros[] = 'Busca: "' . htmlspecialchars($filtros['busca'], ENT_QUOTES, 'UTF-8') . '"';
 }
 if (!empty($filtros['tipo']) && $filtros['tipo'] !== 'todos') {
-    $infoFiltros[] = ($filtros['tipo'] === 'estornos') ? 'Tipo: Apenas Estornos MED BACEN' : 'Tipo: Apenas Quitações / Ajustes';
+    $infoFiltros[] = ($filtros['tipo'] === 'estornos') ? 'Tipo: Apenas Estornos / Contestações (MED)' : 'Tipo: Apenas Quitações / Ajustes';
 }
 if (!empty($filtros['data_inicio']) || !empty($filtros['data_fim'])) {
     $dIni = !empty($filtros['data_inicio']) ? date('d/m/Y', strtotime($filtros['data_inicio'])) : 'início';
@@ -496,7 +496,7 @@ $logoDataUri = \App\Services\PdfService::getLogoDataUri(false);
 
     <!-- Banner de Seção Escuro -->
     <div class="section-banner">
-        HISTÓRICO CRONOLÓGICO DE OCORRÊNCIAS MED BACEN & AJUSTES DE REGULARIZAÇÃO
+        HISTÓRICO CRONOLÓGICO DE ESTORNOS, MED &amp; AJUSTES DE REGULARIZAÇÃO
     </div>
 
     <!-- Tabela Estilo Excel Corporativo -->
@@ -523,7 +523,7 @@ $logoDataUri = \App\Services\PdfService::getLogoDataUri(false);
                     $isDebito = ($e['tipo'] === 'debito_contestacao_med');
                     $val = (float)$e['valor'];
                     $saldoPos = (float)$e['saldo_resultante'];
-                    $tipoDesc = $isDebito ? 'ESTORNO MED BACEN' : 'QUITAÇÃO / AJUSTE';
+                    $tipoDesc = $isDebito ? 'ESTORNO / MED' : 'QUITAÇÃO / AJUSTE';
                 ?>
                     <tr>
                         <td class="text-center font-tabular">

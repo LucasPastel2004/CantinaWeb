@@ -898,6 +898,55 @@ class CobrancaPix extends Model
     }
 
     /**
+     * Marca uma cobrança Pix anteriormente aprovada/paga como estornada/contestada (devolvido_med),
+     * preservando aprovado_por e registrando o motivo no campo motivo_rejeicao.
+     */
+    public static function marcarDevolvidoMed(int $cobrancaId, string $motivo): bool
+    {
+        if (!self::tabelaExiste() || $cobrancaId <= 0) {
+            return false;
+        }
+
+        $cobranca = self::buscarPorId($cobrancaId);
+        if (!$cobranca || ($cobranca['status'] ?? '') !== self::STATUS_PAGO) {
+            return false;
+        }
+
+        $motivoLimpo = mb_substr(trim($motivo), 0, 255);
+        $pdo = self::getPdo();
+
+        $stmt = $pdo->prepare(
+            "UPDATE cobrancas_pix
+             SET status = :status_novo,
+                 motivo_rejeicao = :motivo,
+                 updated_at = NOW()
+             WHERE id = :id AND status = :status_pago"
+        );
+        $stmt->execute([
+            'status_novo' => self::STATUS_DEVOLVIDO_MED,
+            'motivo'      => $motivoLimpo,
+            'id'          => $cobrancaId,
+            'status_pago' => self::STATUS_PAGO,
+        ]);
+
+        if ($stmt->rowCount() > 0) {
+            $txid = (string)($cobranca['txid'] ?? '');
+            if ($txid !== '') {
+                self::garantirPixService();
+                $cache = PixService::obterCobrancaCache($txid);
+                if ($cache) {
+                    $cache['status'] = self::STATUS_DEVOLVIDO_MED;
+                    $cache['motivo_rejeicao'] = $motivoLimpo;
+                    PixService::salvarCobrancaCache($txid, $cache);
+                }
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Lista solicitações de recarga Pix do Portal para conferência no Painel Financeiro
      * (Respeita estritamente ATTR_EMULATE_PREPARES => false sem repetir placeholders)
      */
@@ -909,6 +958,7 @@ class CobrancaPix extends Model
             'pendente'             => 0,
             'aprovadas_hoje_qtd'   => 0,
             'aprovadas_hoje_valor' => 0.0,
+            'devolvido_med'        => 0,
         ];
 
         if (!self::tabelaExiste()) {
@@ -931,7 +981,8 @@ class CobrancaPix extends Model
                 COALESCE(SUM(CASE WHEN status = 'aguardando_aprovacao' THEN valor ELSE 0 END), 0) AS aguardando_valor,
                 SUM(CASE WHEN status = 'pendente' AND expira_em > NOW() THEN 1 ELSE 0 END) AS pendentes_qtd,
                 SUM(CASE WHEN status = 'pago' AND DATE(pago_em) = CURDATE() THEN 1 ELSE 0 END) AS aprovadas_hoje_qtd,
-                COALESCE(SUM(CASE WHEN status = 'pago' AND DATE(pago_em) = CURDATE() THEN valor ELSE 0 END), 0) AS aprovadas_hoje_valor
+                COALESCE(SUM(CASE WHEN status = 'pago' AND DATE(pago_em) = CURDATE() THEN valor ELSE 0 END), 0) AS aprovadas_hoje_valor,
+                SUM(CASE WHEN status = 'devolvido_med' THEN 1 ELSE 0 END) AS devolvidas_qtd
              FROM cobrancas_pix
              WHERE origem = :origem"
         );
@@ -944,11 +995,12 @@ class CobrancaPix extends Model
             'pendente'             => (int)($statsRow['pendentes_qtd'] ?? 0),
             'aprovadas_hoje_qtd'   => (int)($statsRow['aprovadas_hoje_qtd'] ?? 0),
             'aprovadas_hoje_valor' => (float)($statsRow['aprovadas_hoje_valor'] ?? 0.0),
+            'devolvido_med'        => (int)($statsRow['devolvidas_qtd'] ?? 0),
         ];
 
         // 2. Filtros dinâmicos (sem repetição de placeholders)
         $statusFiltro = trim((string)($filtros['status'] ?? self::STATUS_AGUARDANDO_APROVACAO));
-        $statusValidos = ['aguardando_aprovacao', 'pendente', 'pago', 'rejeitado', 'expirado', 'cancelado', 'todos'];
+        $statusValidos = ['aguardando_aprovacao', 'pendente', 'pago', 'rejeitado', 'devolvido_med', 'expirado', 'cancelado', 'todos'];
         if (!in_array($statusFiltro, $statusValidos, true)) {
             $statusFiltro = self::STATUS_AGUARDANDO_APROVACAO;
         }

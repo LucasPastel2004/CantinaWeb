@@ -24,7 +24,7 @@ $totalQuitacoesValor = (float)($totalQuitacoesValor ?? 0.0);
     <!-- Cabeçalho Institucional da Página -->
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
-            <h1 class="h5 font-weight-bold text-dark mb-1">Histórico de Eventos MED & Quitações</h1>
+            <h1 class="h5 font-weight-bold text-dark mb-1">Histórico de Estornos, MED & Quitações</h1>
         </div>
         <div class="d-flex align-items-center gap-2">
             <a href="<?php echo $baseUrl; ?>/admin/contestacoes" 
@@ -63,7 +63,7 @@ $totalQuitacoesValor = (float)($totalQuitacoesValor ?? 0.0);
                     </label>
                     <select name="tipo" id="filtroTipo" class="form-select form-select-sm font-tabular">
                         <option value="todos" <?php echo ($tipo === 'todos') ? 'selected' : ''; ?>>Todas as Operações</option>
-                        <option value="estornos" <?php echo ($tipo === 'estornos') ? 'selected' : ''; ?>>Apenas Estornos MED BACEN</option>
+                        <option value="estornos" <?php echo ($tipo === 'estornos') ? 'selected' : ''; ?>>Apenas Estornos / Contestações (MED)</option>
                         <option value="quitacoes" <?php echo ($tipo === 'quitacoes') ? 'selected' : ''; ?>>Apenas Quitações / Ajustes</option>
                     </select>
                 </div>
@@ -118,12 +118,12 @@ $totalQuitacoesValor = (float)($totalQuitacoesValor ?? 0.0);
         </div>
 
         <div class="stat-item">
-            <span class="stat-label">Total Débitos Estorno MED</span>
+            <span class="stat-label">Total Débitos Estorno / MED</span>
             <span class="stat-value font-tabular text-dark">
                 R$ <?php echo number_format($totalEstornosValor, 2, ',', '.'); ?>
             </span>
             <span class="text-secondary text-microcopy mt-1 font-tabular">
-                Movimentações contestadas BACEN
+                Estornos manuais e contestações Pix (MED)
             </span>
         </div>
 

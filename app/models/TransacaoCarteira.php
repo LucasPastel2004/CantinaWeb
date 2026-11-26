@@ -216,7 +216,7 @@ class TransacaoCarteira extends Model
 
             // 2. Verifica bloqueio de conta por MED (impede novos débitos de pedidos)
             if ((int)$resp['bloqueado_med'] === 1 && !$permitirNegativo) {
-                throw new \DomainException('Conta suspensa preventivamente por contestação bancária (MED). Operação bloqueada.');
+                throw new \DomainException('Conta suspensa preventivamente devido a pendência financeira ou estorno Pix (MED). Operação bloqueada.');
             }
 
             $saldoAnterior = (float)$resp['saldo_atual'];
@@ -558,7 +558,8 @@ class TransacaoCarteira extends Model
                             $resp['email'],
                             $valor,
                             $saldoResultante,
-                            $resp['nome'] ?? ''
+                            $resp['nome'] ?? '',
+                            $motivo
                         );
                     } catch (\Throwable $e) {
                         error_log('[EMAIL_MED_ERROR] ' . $e->getMessage());

@@ -46,7 +46,7 @@ $pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoMan
                 <path fill-rule="evenodd" d="M1.79 1.1a.5.5 0 0 0-.68.7L2.4 3.1c-.6.9-1.05 1.95-1.32 3.1a.5.5 0 0 0 .1.43C2.33 8.35 4.8 11.2 8 12.78c1.37-.68 2.56-1.63 3.48-2.77l2.73 2.74a.5.5 0 0 0 .7-.7l-13-13zm12.35 12.35L3.43 2.74A17.4 17.4 0 0 1 8 1.22c3.2 1.58 5.67 4.43 6.82 6.15.15.22.18.5.1.75a13.3 13.3 0 0 1-2.78 4.33z"/>
             </svg>
             <div>
-                <strong>Atenção:</strong> Sua conta familiar está temporariamente suspensa devido a uma contestação bancária (Mecanismo MED). Novos agendamentos estão bloqueados preventivamente. Por favor, entre em contato com a secretaria da cantina para regularização.
+                <strong>Atenção:</strong> Sua conta familiar está temporariamente suspensa devido a uma pendência financeira ou estorno Pix (MED). Novos agendamentos estão bloqueados preventivamente. Por favor, entre em contato com a administração da cantina para regularização.
             </div>
         </div>
     <?php endif; ?>
@@ -442,7 +442,7 @@ $pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoMan
                             'pendente'             => ['rotulo' => 'Aguardando envio do Pix', 'cor' => '#475569'],
                             'expirado'             => ['rotulo' => 'Expirada', 'cor' => '#64748b'],
                             'cancelado'            => ['rotulo' => 'Cancelada', 'cor' => '#64748b'],
-                            'devolvido_med'        => ['rotulo' => 'Estorno MED', 'cor' => '#b91c1c'],
+                            'devolvido_med'        => ['rotulo' => 'Estornada / Contestada', 'cor' => '#b91c1c'],
                         ][$solStatus] ?? ['rotulo' => ucfirst($solStatus), 'cor' => '#475569'];
                         ?>
                         <tr>
@@ -478,6 +478,10 @@ $pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoMan
                                 <?php if ($solStatus === 'rejeitado' && !empty($sol['motivo_rejeicao'])): ?>
                                     <div class="text-danger mt-1" style="font-size: 11px;">
                                         Motivo: <?php echo htmlspecialchars((string)$sol['motivo_rejeicao'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </div>
+                                <?php elseif ($solStatus === 'devolvido_med' && !empty($sol['motivo_rejeicao'])): ?>
+                                    <div class="text-danger mt-1" style="font-size: 11px;">
+                                        Observação: <?php echo htmlspecialchars((string)$sol['motivo_rejeicao'], ENT_QUOTES, 'UTF-8'); ?>
                                     </div>
                                 <?php elseif ($solStatus === 'pago' && !empty($sol['pago_em'])): ?>
                                     <div class="text-muted font-tabular mt-1" style="font-size: 11px;">

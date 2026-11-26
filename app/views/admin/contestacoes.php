@@ -19,6 +19,9 @@ $contasRegularizadas = $contasRegularizadas ?? 0;
 $negativados = $negativados ?? [];
 $historicoMed = $historicoMed ?? [];
 $todosResponsaveis = $todosResponsaveis ?? [];
+$dadosPix = $dadosPix ?? [];
+$bancoPix = (string)($dadosPix['banco'] ?? 'Nubank');
+$preenchimentoEstorno = $preenchimentoEstorno ?? null;
 
 $filtroBusca = $filtroBusca ?? '';
 $filtroStatus = $filtroStatus ?? 'todos';
@@ -38,7 +41,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
 
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
-        <h1 class="h5 font-weight-bold text-dark mb-1">Contestações Bancárias & Pix MED</h1>
+        <h1 class="h5 font-weight-bold text-dark mb-1">Contestações, Estornos Pix & Pendências (MED)</h1>
     </div>
     <div class="d-flex gap-2">
         <a href="<?php echo $baseUrl; ?>/admin/contestacoes/imprimir<?php echo $queryStringMed; ?>" 
@@ -55,18 +58,16 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
         <a href="<?php echo $baseUrl; ?>/relatorios/devedores" 
            id="btnHistoricoMedRelatorio"
            class="btn btn-enterprise btn-secondary d-inline-flex align-items-center gap-1.5" 
-           title="Acessar relatório e auditoria completa de histórico de eventos e quitações MED">
+           title="Acessar relatório e auditoria completa de histórico de estornos, MED e quitações">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <path d="M8.515 1.019A7 7 0 0 0 8 1V0a8 8 0 0 1 .589.022l-.074.997zm2.004.45a7.003 7.003 0 0 0-.985-.299l.219-.976c.383.086.76.2 1.126.342l-.36.933zm1.37.714a6.953 6.953 0 0 0-.439-.27l.493-.87a8.058 8.058 0 0 1 .507.311l-.561.829zm-7.69 0a6.953 6.953 0 0 1-.439-.27l.493-.87a8.058 8.058 0 0 0 .507.311l-.561.829zM16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zm-1 0A7 7 0 1 0 1 8a7 7 0 0 0 14 0zm-8-5a.5.5 0 0 1 .5.5v4.25l2.75 1.65a.5.5 0 0 1-.515.857L7 8.5V3.5A.5.5 0 0 1 7.5 3z"/>
             </svg>
-            Histórico de Eventos MED
+            Histórico de Estornos & Quitações
         </a>
         <button type="button" 
                 class="btn btn-enterprise btn-primary" 
-                data-bs-toggle="modal" 
-                data-bs-target="#modalContestacaoManual" 
                 onclick="abrirModalContestacaoManual()">
-            + Lançar Contestação Manual
+            + Lançar Estorno / Contestação
         </button>
     </div>
 </div>
@@ -81,10 +82,10 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                     <?php echo number_format($totalNegativados, 0, ',', '.'); ?>
                 </span>
                 <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px;">
-                    MED Ativo
+                    Suspensão Ativa
                 </span>
             </div>
-            <div class="text-secondary mt-1" style="font-size: 11px;">Impedidos de agendar lanches</div>
+            <div class="text-secondary mt-1" style="font-size: 11px;">Impedidas de agendar lanches</div>
         </div>
     </div>
 
@@ -105,16 +106,16 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
 
     <div class="col-12 col-sm-6 col-lg-3">
         <div class="card-enterprise h-100 p-3">
-            <div class="text-secondary text-microcopy font-weight-semibold text-uppercase mb-1">Estornos MED Recebidos</div>
+            <div class="text-secondary text-microcopy font-weight-semibold text-uppercase mb-1">Estornos & Contestações</div>
             <div class="d-flex align-items-baseline justify-content-between">
                 <span class="h4 font-weight-bold mb-0 font-tabular text-dark">
                     <?php echo number_format($totalEstornos, 0, ',', '.'); ?>
                 </span>
                 <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px;">
-                    Histórico BACEN
+                    Histórico Total
                 </span>
             </div>
-            <div class="text-secondary mt-1" style="font-size: 11px;">Notificações bancárias processadas</div>
+            <div class="text-secondary mt-1" style="font-size: 11px;">MED no banco e ajustes manuais</div>
         </div>
     </div>
 
@@ -164,7 +165,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                 </label>
                 <select class="form-select form-select-sm" id="status" name="status">
                     <option value="todos" <?php echo ($filtroStatus === 'todos' || empty($filtroStatus)) ? 'selected' : ''; ?>>Todos os Registros</option>
-                    <option value="bloqueados" <?php echo ($filtroStatus === 'bloqueados') ? 'selected' : ''; ?>>Apenas Bloqueados MED</option>
+                    <option value="bloqueados" <?php echo ($filtroStatus === 'bloqueados') ? 'selected' : ''; ?>>Apenas Contas Bloqueadas</option>
                     <option value="negativos" <?php echo ($filtroStatus === 'negativos') ? 'selected' : ''; ?>>Saldo Devedor (< R$ 0)</option>
                     <option value="regularizados" <?php echo ($filtroStatus === 'regularizados') ? 'selected' : ''; ?>>Contas Regularizadas (Quitadas)</option>
                 </select>
@@ -212,7 +213,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                         <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zm-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/>
                     </svg>
                 </div>
-                <h3 class="h6 font-weight-semibold text-dark mb-1">Nenhuma inadimplência MED encontrada</h3>
+                <h3 class="h6 font-weight-semibold text-dark mb-1">Nenhuma pendência ou bloqueio encontrado</h3>
             </div>
         <?php else: ?>
             <div class="table-responsive">
@@ -222,8 +223,8 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                             <th class="cell-left" style="width: 250px;">Responsável Titular</th>
                             <th class="cell-left">Dependentes Vinculados</th>
                             <th class="cell-right" style="width: 140px;">Saldo Atual</th>
-                            <th class="cell-center" style="width: 130px;">Status MED</th>
-                            <th class="cell-center" style="width: 140px;">Última Notificação</th>
+                            <th class="cell-center" style="width: 130px;">Situação</th>
+                            <th class="cell-center" style="width: 140px;">Último Registro</th>
                             <th class="cell-right" style="width: 200px;">Ações Administrativas</th>
                         </tr>
                     </thead>
@@ -275,7 +276,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                                 <td class="cell-center">
                                     <?php if ($isBloqueado): ?>
                                         <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px;">
-                                            Bloqueado MED
+                                            Conta Bloqueada
                                         </span>
                                     <?php else: ?>
                                         <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 11px;">
@@ -336,21 +337,38 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
     </div>
 </div>
 
-<!-- Modal: Lançamento Manual de Contestação MED -->
+<!-- Modal: Lançamento Manual de Estorno / Contestação (MED) -->
 <div class="modal fade" id="modalContestacaoManual" tabindex="-1" aria-labelledby="modalContestacaoManualLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header py-2.5 px-3 border-bottom bg-light">
                 <h5 class="modal-title h6 mb-0 font-weight-bold text-dark" id="modalContestacaoManualLabel">
-                    Lançar Contestação Bancária Manual (MED)
+                    Lançar Estorno Pix ou Contestação (MED)
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <form action="<?php echo $baseUrl; ?>/admin/contestacoes/manual" method="POST" id="formContestacaoManual">
                 <?php echo $csrfField; ?>
+                <input type="hidden" id="cobranca_id_med" name="cobranca_id" value="">
                 <div class="modal-body p-3">
+                    <div id="bannerCobrancaVinculada" class="p-2 mb-3 rounded border d-none" style="background-color: #f8fafc; border-color: #cbd5e1 !important; font-size: 12px;">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="text-secondary text-microcopy font-weight-semibold text-uppercase">Recarga Pix Vinculada</div>
+                                <div class="text-dark mt-1">
+                                    Protocolo: <code class="code-tag font-tabular" id="bannerCobrancaTxid">—</code>
+                                    &bull; Valor original: <strong class="font-tabular" id="bannerCobrancaValor">R$ 0,00</strong>
+                                </div>
+                                <div class="text-secondary text-microcopy font-tabular mt-1" id="bannerCobrancaData"></div>
+                            </div>
+                            <button type="button" class="btn btn-enterprise btn-secondary btn-xs" onclick="desvincularCobrancaManual()">
+                                Desvincular recarga
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="alert alert-warning py-2 px-3 text-microcopy mb-3">
-                        <strong>Atenção:</strong> O valor será debitado da carteira familiar mesmo se o saldo for insuficiente, podendo deixar a conta negativa e aplicar bloqueio imediato de novos pedidos.
+                        <strong>Atenção:</strong> O valor será debitado da carteira familiar mesmo se o saldo for insuficiente. Se o saldo ficar negativo, novos agendamentos serão bloqueados automaticamente.
                     </div>
 
                     <div class="mb-3">
@@ -372,6 +390,19 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                         </select>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="tipo_ocorrencia_med" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                            Tipo de Ocorrência <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select form-select-sm" id="tipo_ocorrencia_med" name="tipo_ocorrencia" required>
+                            <option value="">Selecione o tipo de ocorrência...</option>
+                            <option value="med_nubank">Contestação Pix (MED) recebida no <?php echo htmlspecialchars($bancoPix, ENT_QUOTES, 'UTF-8'); ?></option>
+                            <option value="aprovacao_indevida">Estorno de recarga aprovada por engano / valor divergente</option>
+                            <option value="comprovante_invalido">Pix agendado/cancelado ou comprovante não confirmado no extrato</option>
+                            <option value="ajuste_administrativo">Outro ajuste / débito administrativo</option>
+                        </select>
+                    </div>
+
                     <div class="row g-2 mb-3">
                         <div class="col-6">
                             <label for="valor_estorno" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
@@ -382,7 +413,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                         </div>
                         <div class="col-6">
                             <label for="protocolo_med" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
-                                Protocolo / rtrId
+                                Protocolo / ID no <?php echo htmlspecialchars($bancoPix, ENT_QUOTES, 'UTF-8'); ?> ou TXID (opcional)
                             </label>
                             <input type="text" class="form-control form-control-sm font-tabular" 
                                    id="protocolo_med" name="protocolo">
@@ -391,7 +422,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
 
                     <div class="mb-3">
                         <label for="motivo_estorno" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
-                            Motivo / Descrição do Ofício Bancário <span class="text-danger">*</span>
+                            Detalhes / Justificativa <span class="text-danger">*</span>
                         </label>
                         <textarea class="form-control form-control-sm" id="motivo_estorno" name="motivo" rows="2" required></textarea>
                     </div>
@@ -399,7 +430,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                     <div class="form-check form-switch mb-0">
                         <input class="form-check-input" type="checkbox" id="notificar_email_med" name="notificar_email" value="1" checked>
                         <label class="form-check-label text-secondary" for="notificar_email_med" style="font-size: 12px;">
-                            Enviar notificação automática e advertência urgente via E-mail
+                            Enviar comunicado por e-mail ao responsável (se a conta ficar negativa)
                         </label>
                     </div>
                 </div>
@@ -409,7 +440,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                         Cancelar
                     </button>
                     <button type="submit" class="btn btn-enterprise btn-primary btn-sm">
-                        Executar Débito MED
+                        Confirmar Estorno / Débito
                     </button>
                 </div>
             </form>
@@ -440,12 +471,25 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="quitacao_valor" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
-                            Valor Recebido para Quitação (R$) <span class="text-danger">*</span>
-                        </label>
-                        <input type="number" step="0.01" min="0.01" class="form-control form-control-sm font-tabular" 
-                               id="quitacao_valor" name="valor" required>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label for="quitacao_valor" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                                Valor Recebido para Quitação (R$) <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" step="0.01" min="0.01" class="form-control form-control-sm font-tabular" 
+                                   id="quitacao_valor" name="valor" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="quitacao_forma_pagamento" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                                Forma de Recebimento <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-select form-select-sm" id="quitacao_forma_pagamento" name="forma_pagamento" required>
+                                <option value="pix">Pix (<?php echo htmlspecialchars($bancoPix, ENT_QUOTES, 'UTF-8'); ?>)</option>
+                                <option value="dinheiro">Dinheiro (Presencial)</option>
+                                <option value="cartao">Cartão</option>
+                                <option value="presencial">Outro Acerto Presencial</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -489,7 +533,7 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
         <div class="modal-content border-0 shadow">
             <div class="modal-header py-2.5 px-3 border-bottom bg-light">
                 <h5 class="modal-title h6 mb-0 font-weight-bold text-dark" id="modalDesbloqueioMedLabel">
-                    Desbloqueio Manual de Conta Familiar (MED)
+                    Desbloqueio Manual de Conta Familiar
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
@@ -545,13 +589,68 @@ $queryStringMed = !empty($paramsMed) ? '?' . http_build_query($paramsMed) : '';
 
 <script>
 // Funções globais de abertura e controle dos modais corporativos
-window.abrirModalContestacaoManual = function () {
+window.desvincularCobrancaManual = function () {
+    var elCob = document.getElementById('cobranca_id_med');
+    var elBanner = document.getElementById('bannerCobrancaVinculada');
+    if (elCob) elCob.value = '';
+    if (elBanner) elBanner.classList.add('d-none');
+};
+
+window.abrirModalContestacaoManual = function (prefill) {
+    var elCob = document.getElementById('cobranca_id_med');
+    var elBanner = document.getElementById('bannerCobrancaVinculada');
+    var elBannerTxid = document.getElementById('bannerCobrancaTxid');
+    var elBannerValor = document.getElementById('bannerCobrancaValor');
+    var elBannerData = document.getElementById('bannerCobrancaData');
+    var elResp = document.getElementById('responsavel_id');
+    var elTipo = document.getElementById('tipo_ocorrencia_med');
+    var elValor = document.getElementById('valor_estorno');
+    var elProto = document.getElementById('protocolo_med');
+    var elMotivo = document.getElementById('motivo_estorno');
+
+    if (prefill && typeof prefill === 'object' && prefill.cobranca_id) {
+        if (elCob) elCob.value = String(prefill.cobranca_id);
+        if (elBannerTxid) elBannerTxid.textContent = prefill.protocolo || '—';
+        if (elBannerValor) elBannerValor.textContent = 'R$ ' + (prefill.valor_fmt || '0,00');
+        if (elBannerData) {
+            elBannerData.textContent = prefill.data_aprovacao
+                ? ('Aprovada/gerada em ' + prefill.data_aprovacao)
+                : '';
+        }
+        if (elBanner) elBanner.classList.remove('d-none');
+        if (elResp && prefill.responsavel_id) elResp.value = String(prefill.responsavel_id);
+        if (elValor && prefill.valor) elValor.value = String(prefill.valor);
+        if (elProto) elProto.value = prefill.protocolo || '';
+        if (elTipo) elTipo.value = 'aprovacao_indevida';
+        if (elMotivo) {
+            elMotivo.value = 'Referente à recarga Pix TXID ' + (prefill.protocolo || '') +
+                (prefill.data_aprovacao ? ' aprovada em ' + prefill.data_aprovacao : '') + '.';
+        }
+    } else {
+        if (elCob) elCob.value = '';
+        if (elBanner) elBanner.classList.add('d-none');
+        if (elResp) elResp.value = '';
+        if (elTipo) elTipo.value = '';
+        if (elValor) elValor.value = '';
+        if (elProto) elProto.value = '';
+        if (elMotivo) elMotivo.value = '';
+    }
+
     var modalEl = document.getElementById('modalContestacaoManual');
     if (modalEl && window.bootstrap && window.bootstrap.Modal) {
         var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
         modal.show();
     }
 };
+
+<?php if (!empty($preenchimentoEstorno)): ?>
+document.addEventListener('DOMContentLoaded', function () {
+    var preenchimentoInicial = <?php echo json_encode($preenchimentoEstorno, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    if (preenchimentoInicial && typeof window.abrirModalContestacaoManual === 'function') {
+        window.abrirModalContestacaoManual(preenchimentoInicial);
+    }
+});
+<?php endif; ?>
 
 window.abrirModalQuitacao = function (dados) {
     if (!dados || !dados.id) return;

@@ -1704,39 +1704,81 @@ class AdminController extends Controller
 
         // Responsáveis para o dropdown de lançamento manual
         $responsaveisParaSelecao = Responsavel::listarParaSelecao();
+        $dadosPix = Configuracao::obterDadosPix();
+
+        // Pré-preenchimento opcional vindo do atalho "Estornar / Contestar" em /financeiro/recargas-pix
+        $estornarCobrancaId = (int)$this->input('estornar_cobranca', 0);
+        $preenchimentoEstorno = null;
+        if ($estornarCobrancaId > 0) {
+            $cobranca = \App\Models\CobrancaPix::buscarPorId($estornarCobrancaId);
+            if ($cobranca && ($cobranca['status'] ?? '') === \App\Models\CobrancaPix::STATUS_PAGO) {
+                $contaFamiliarId = (new Responsavel())->getContaFamiliarId((int)$cobranca['responsavel_id']);
+                $respAlvo = Responsavel::buscarPorId($contaFamiliarId);
+                if ($respAlvo) {
+                    $jaNaLista = false;
+                    foreach ($responsaveisParaSelecao as $itemResp) {
+                        if ((int)($itemResp['id'] ?? 0) === $contaFamiliarId) {
+                            $jaNaLista = true;
+                            break;
+                        }
+                    }
+                    if (!$jaNaLista) {
+                        array_unshift($responsaveisParaSelecao, $respAlvo);
+                    }
+
+                    $dataAprovRaw = $cobranca['pago_em'] ?? $cobranca['created_at'] ?? '';
+                    $dataAprovFmt = !empty($dataAprovRaw) ? date('d/m/Y H:i', strtotime((string)$dataAprovRaw)) : '';
+
+                    $preenchimentoEstorno = [
+                        'cobranca_id'      => (int)$cobranca['id'],
+                        'responsavel_id'   => $contaFamiliarId,
+                        'responsavel_nome' => (string)($respAlvo['nome'] ?? ''),
+                        'valor'            => number_format((float)$cobranca['valor'], 2, '.', ''),
+                        'valor_fmt'        => number_format((float)$cobranca['valor'], 2, ',', '.'),
+                        'protocolo'        => (string)($cobranca['txid'] ?? ''),
+                        'data_aprovacao'   => $dataAprovFmt,
+                    ];
+                }
+            } elseif ($cobranca && ($cobranca['status'] ?? '') === \App\Models\CobrancaPix::STATUS_DEVOLVIDO_MED) {
+                $txidAviso = (string)($cobranca['txid'] ?? ('#' . $estornarCobrancaId));
+                Session::setFlash('warning', 'A recarga Pix ' . $txidAviso . ' já consta como estornada/contestada.');
+            }
+        }
 
         $this->render('admin/contestacoes', [
-            'pageTitle'           => 'Contestações Pix & Negativados MED',
-            'pageHeading'         => 'Mecanismo Especial de Devolução (MED)',
-            'activeMenu'          => 'contestacoes',
-            'jaFiltrado'          => $jaFiltrado,
-            'negativados'         => $resultado['itens'],
-            'familias'            => $resultado['itens'],
-            'totalNegativados'    => $totalNegativados,
-            'saldoDevedorTotal'   => $totalSaldoDevedor,
-            'totalSaldoDevedor'   => $totalSaldoDevedor,
-            'totalEstornos'       => $totalContestacoes,
-            'totalContestacoes'   => $totalContestacoes,
-            'contasRegularizadas' => $totalRegularizados,
-            'totalRegularizados'  => $totalRegularizados,
-            'historicoMed'        => $historicoEventos,
-            'historicoEventos'    => $historicoEventos,
-            'todosResponsaveis'   => $responsaveisParaSelecao,
-            'responsaveisSelect'  => $responsaveisParaSelecao,
-            'filtroBusca'         => $busca,
-            'busca'               => $busca,
-            'filtroStatus'        => $status,
-            'statusFiltro'        => $status,
-            'pagina'              => $resultado['pagina'],
-            'totalPaginas'        => $resultado['total_paginas'],
-            'paginacao'           => $paginacao,
-            'usuario'             => $usuario,
-            'user'                => $usuario
+            'pageTitle'            => 'Contestações, Estornos Pix & Pendências (MED)',
+            'pageHeading'          => 'Contestações, Estornos Pix & Pendências (MED)',
+            'activeMenu'           => 'contestacoes',
+            'jaFiltrado'           => $jaFiltrado,
+            'negativados'          => $resultado['itens'],
+            'familias'             => $resultado['itens'],
+            'totalNegativados'     => $totalNegativados,
+            'saldoDevedorTotal'    => $totalSaldoDevedor,
+            'totalSaldoDevedor'    => $totalSaldoDevedor,
+            'totalEstornos'        => $totalContestacoes,
+            'totalContestacoes'    => $totalContestacoes,
+            'contasRegularizadas'  => $totalRegularizados,
+            'totalRegularizados'   => $totalRegularizados,
+            'historicoMed'         => $historicoEventos,
+            'historicoEventos'     => $historicoEventos,
+            'todosResponsaveis'    => $responsaveisParaSelecao,
+            'responsaveisSelect'   => $responsaveisParaSelecao,
+            'dadosPix'             => $dadosPix,
+            'preenchimentoEstorno' => $preenchimentoEstorno,
+            'filtroBusca'          => $busca,
+            'busca'                => $busca,
+            'filtroStatus'         => $status,
+            'statusFiltro'         => $status,
+            'pagina'               => $resultado['pagina'],
+            'totalPaginas'         => $resultado['total_paginas'],
+            'paginacao'            => $paginacao,
+            'usuario'              => $usuario,
+            'user'                 => $usuario
         ], 'admin');
     }
 
     /**
-     * Processa o lançamento manual de contestação MED pelo Administrador (FSD Tela 7.3)
+     * Processa o lançamento manual de contestação/estorno Pix pelo Administrador (FSD Tela 7.3)
      */
     public function contestacaoManualSalvar(): void
     {
@@ -1746,12 +1788,17 @@ class AdminController extends Controller
             return;
         }
 
-        $responsavelId = (int)$this->input('responsavel_id', 0);
-        $valorRaw      = trim((string)$this->input('valor', ''));
-        $rtrId         = trim((string)$this->input('rtr_id', ''));
-        $motivo        = trim((string)$this->input('motivo', ''));
-        $justificativa = trim((string)$this->input('justificativa', ''));
-        $notificar     = (bool)$this->input('notificar_email', (bool)$this->input('notificar_whatsapp', true));
+        $responsavelId  = (int)$this->input('responsavel_id', 0);
+        $valorRaw       = trim((string)$this->input('valor', ''));
+        $rtrId          = trim((string)$this->input('rtr_id', ''));
+        if ($rtrId === '') {
+            $rtrId = trim((string)$this->input('protocolo', ''));
+        }
+        $tipoOcorrencia = trim((string)$this->input('tipo_ocorrencia', ''));
+        $cobrancaId     = (int)$this->input('cobranca_id', 0);
+        $motivo         = trim((string)$this->input('motivo', ''));
+        $justificativa  = trim((string)$this->input('justificativa', ''));
+        $notificar      = (bool)$this->input('notificar_email', (bool)$this->input('notificar_whatsapp', true));
 
         // Normalização de moeda
         $valor = $this->parseMoney($valorRaw);
@@ -1773,7 +1820,33 @@ class AdminController extends Controller
             $rtrId = 'MAN-MED-' . date('YmdHis') . '-' . bin2hex(random_bytes(3));
         }
 
-        $motivoCompleto = !empty($justificativa) ? ($motivo . ' - ' . $justificativa) : ($motivo ?: 'Contestação MED Lançada Manualmente pela Administração');
+        $dadosPix = Configuracao::obterDadosPix();
+        $bancoPix = (string)($dadosPix['banco'] ?? 'Nubank');
+        $rotulosOcorrencia = [
+            'med_nubank'            => "Contestação Pix (MED) recebida no {$bancoPix}",
+            'aprovacao_indevida'    => 'Estorno de recarga aprovada por engano / valor divergente',
+            'comprovante_invalido'  => 'Pix agendado/cancelado ou comprovante não confirmado no extrato',
+            'ajuste_administrativo' => 'Ajuste / débito administrativo',
+        ];
+        $prefixoTipo = $rotulosOcorrencia[$tipoOcorrencia] ?? '';
+
+        $detalheMotivo = $motivo;
+        if ($justificativa !== '') {
+            $detalheMotivo = ($detalheMotivo !== '') ? ($detalheMotivo . ' - ' . $justificativa) : $justificativa;
+        }
+
+        if ($prefixoTipo !== '' && $detalheMotivo !== '') {
+            $motivoCompleto = str_starts_with(mb_strtolower($detalheMotivo), mb_strtolower($prefixoTipo))
+                ? $detalheMotivo
+                : ($prefixoTipo . ': ' . $detalheMotivo);
+        } elseif ($prefixoTipo !== '') {
+            $motivoCompleto = $prefixoTipo;
+        } elseif ($detalheMotivo !== '') {
+            $motivoCompleto = $detalheMotivo;
+        } else {
+            $motivoCompleto = 'Estorno / Contestação Pix lançado manualmente pela Administração';
+        }
+
         $operadorId = Auth::id() ?: 1;
 
         try {
@@ -1787,16 +1860,30 @@ class AdminController extends Controller
             );
 
             if (!empty($res['ja_processado'])) {
-                Session::setFlash('warning', "Esta contestação já havia sido lançada anteriormente (Ref: {$rtrId}).");
+                Session::setFlash('warning', "Este estorno/contestação já havia sido registrado anteriormente (Ref: {$rtrId}).");
             } else {
-                $statusMsg = $res['bloqueado_med'] 
-                    ? "Contestação de R$ " . number_format($valor, 2, ',', '.') . " registrada com sucesso. A conta familiar ficou com saldo devedor e foi suspensa preventivamente."
-                    : "Contestação de R$ " . number_format($valor, 2, ',', '.') . " debitada com sucesso da carteira familiar.";
+                if ($cobrancaId > 0) {
+                    $cobrancaRef = \App\Models\CobrancaPix::buscarPorId($cobrancaId);
+                    $respModel = new Responsavel();
+                    $contaForm = $respModel->getContaFamiliarId($responsavelId);
+                    if (
+                        $cobrancaRef
+                        && ($cobrancaRef['status'] ?? '') === \App\Models\CobrancaPix::STATUS_PAGO
+                        && $respModel->getContaFamiliarId((int)$cobrancaRef['responsavel_id']) === $contaForm
+                        && $valor >= ((float)$cobrancaRef['valor'] - 0.009)
+                    ) {
+                        \App\Models\CobrancaPix::marcarDevolvidoMed($cobrancaId, $motivoCompleto);
+                    }
+                }
+
+                $statusMsg = $res['bloqueado_med']
+                    ? "Estorno/contestação de R$ " . number_format($valor, 2, ',', '.') . " registrado com sucesso. A conta familiar ficou com saldo devedor e foi suspensa preventivamente."
+                    : "Estorno/contestação de R$ " . number_format($valor, 2, ',', '.') . " debitado com sucesso da carteira familiar.";
 
                 Session::setFlash('success', $statusMsg);
             }
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao processar contestação: ' . $e->getMessage());
+            Session::setFlash('danger', 'Erro ao processar estorno/contestação: ' . $e->getMessage());
         }
 
         $this->redirect('/admin/contestacoes');
@@ -1815,8 +1902,14 @@ class AdminController extends Controller
 
         $responsavelId  = (int)$this->input('responsavel_id', 0);
         $valorRaw       = trim((string)$this->input('valor', ''));
-        $formaPagamento = trim((string)$this->input('forma_pagamento', 'dinheiro'));
+        $formaPagamento = strtolower(trim((string)$this->input('forma_pagamento', 'dinheiro')));
+        if (!in_array($formaPagamento, ['pix', 'dinheiro', 'cartao', 'presencial'], true)) {
+            $formaPagamento = 'presencial';
+        }
         $justificativa  = trim((string)$this->input('justificativa', ''));
+        if ($justificativa === '') {
+            $justificativa = trim((string)$this->input('motivo', ''));
+        }
         $desbloquear    = (bool)$this->input('desbloquear_se_positivo', true);
 
         // Normalização de moeda

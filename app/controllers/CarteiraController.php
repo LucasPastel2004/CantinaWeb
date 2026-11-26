@@ -197,7 +197,7 @@ class CarteiraController extends Controller
                 'is_dev'             => $isDev,
             ], 200);
         } catch (\Throwable $e) {
-            $this->responderErro('Falha ao gerar cobrança Pix: ' . $e->getMessage(), 500);
+            $this->responderErro($this->mensagemErroSeguro($e, 'Falha ao gerar cobrança Pix no momento. Tente novamente.', 'CARTEIRA_GERAR_PIX'), 500);
         }
     }
 
@@ -411,7 +411,7 @@ class CarteiraController extends Controller
                 'mensagem'        => $resultado['mensagem'],
             ], 200);
         } catch (\Throwable $e) {
-            $this->json(['sucesso' => false, 'erro' => $e->getMessage()], 422);
+            $this->json(['sucesso' => false, 'erro' => $this->mensagemErroSeguro($e, 'Não foi possível registrar a solicitação de recarga.', 'CARTEIRA_CONFIRMAR_MANUAL')], 422);
         }
     }
 
@@ -640,7 +640,7 @@ class CarteiraController extends Controller
                 'saldo_fmt'        => 'R$ ' . number_format($transacao['saldo_resultante'], 2, ',', '.')
             ], 200);
         } catch (\Throwable $e) {
-            $this->json(['sucesso' => false, 'erro' => $e->getMessage()], 500);
+            $this->json(['sucesso' => false, 'erro' => $this->mensagemErroSeguro($e, 'Não foi possível simular o pagamento Pix.', 'CARTEIRA_SIMULAR_PIX')], 500);
         }
     }
 

@@ -118,7 +118,7 @@ class RecargasPixController extends Controller
             $msg = "Recarga Pix aprovada! R$ {$valorFmt} creditados imediatamente na carteira familiar.";
             $this->responderFluxoAprovacao(true, $msg, $statusRetorno, 200, 'success', $resultado);
         } catch (\Throwable $e) {
-            $this->responderFluxoAprovacao(false, $e->getMessage(), $statusRetorno, 422);
+            $this->responderFluxoAprovacao(false, $this->mensagemErroSeguro($e, 'Não foi possível rejeitar a solicitação Pix.', 'RECARGA_PIX_REJEITAR'), $statusRetorno, 422);
         }
     }
 
@@ -148,7 +148,7 @@ class RecargasPixController extends Controller
             $msg = 'Solicitação de recarga Pix marcada como não aprovada e registrada na auditoria.';
             $this->responderFluxoAprovacao(true, $msg, $statusRetorno, 200, 'success', $resultado);
         } catch (\Throwable $e) {
-            $this->responderFluxoAprovacao(false, $e->getMessage(), $statusRetorno, 422);
+            $this->responderFluxoAprovacao(false, $this->mensagemErroSeguro($e, 'Não foi possível rejeitar a solicitação Pix.', 'RECARGA_PIX_REJEITAR'), $statusRetorno, 422);
         }
     }
 

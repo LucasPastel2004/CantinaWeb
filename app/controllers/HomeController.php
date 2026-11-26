@@ -50,13 +50,25 @@ class HomeController extends Controller
     }
 
     /**
-     * Endpoint da API de status do sistema em JSON
+     * Endpoint da API de status do sistema em JSON (reset de OPcache restrito por X-Deploy-Token)
      */
     public function status(): void
     {
         $configFile = __DIR__ . '/../../config/config.php';
         $config = file_exists($configFile) ? require $configFile : [];
-        $isProduction = ($config['app']['env'] ?? 'development') === 'production';
+        $isProduction = strtolower((string)($config['app']['env'] ?? 'production')) === 'production';
+
+        $expectedToken = (string)($config['security']['deploy_token'] ?? $config['security']['migration_token'] ?? '');
+        $providedToken = trim((string)($_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? ''));
+        $tokenValido = ($expectedToken !== '' && $providedToken !== '' && hash_equals($expectedToken, $providedToken));
+
+        if (!$tokenValido) {
+            $this->json([
+                'status'    => 'online',
+                'timestamp' => date('Y-m-d H:i:s')
+            ]);
+            return;
+        }
 
         $opcacheReset = false;
         if (function_exists('opcache_reset')) {
@@ -86,16 +98,15 @@ class HomeController extends Controller
             'opcache_reset' => $opcacheReset,
             'app'           => $config['app']['name'] ?? 'Cantina Web',
             'environment'   => $config['app']['env'] ?? 'development',
-            'php_version'   => PHP_VERSION,
-            'fase_atual'  => 'Sistema Completo e Homologado (24 Fases)',
-            'mvc_core'    => [
+            'fase_atual'    => 'Fase 26 — Blindagem de Segurança AppSec',
+            'mvc_core'      => [
                 'router'       => 'App\Core\Router',
                 'controller'   => 'App\Core\Controller',
                 'model'        => 'App\Core\Model',
                 'session'      => 'App\Core\Session',
                 'errorHandler' => 'App\Core\ErrorHandler'
             ],
-            'timestamp'   => date('Y-m-d H:i:s')
+            'timestamp'     => date('Y-m-d H:i:s')
         ]);
     }
 }

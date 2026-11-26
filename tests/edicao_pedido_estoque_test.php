@@ -68,7 +68,7 @@ $turma = Turma::localizarOuCriar('8º Ano', '8º Ano B', 'matutino');
 $alunoId = Aluno::criar([
     'responsavel_id' => $resp['id'],
     'turma_id' => $turma['id'],
-    'matricula' => 'MAT-ESTQ-' . random_int(1000, 9999),
+    'matricula' => 'MAT-ESTQ-' . strtoupper(bin2hex(random_bytes(4))),
     'nome' => 'Aluno Teste Estoque',
     'turno' => 'matutino',
     'ativo' => 1
@@ -80,7 +80,7 @@ $catId = $cat ? (int)$cat['id'] : 1;
 // 2. Cria Produto A (Água Mineral) com exatamente 2 unidades em estoque
 $prodAguaId = Produto::criar([
     'categoria_id' => $catId,
-    'codigo_interno' => 'AGU-TEST-' . random_int(100, 999),
+    'codigo_interno' => 'AGU-TEST-' . strtoupper(bin2hex(random_bytes(4))),
     'descricao' => 'Água Mineral Teste 500ml',
     'preco_venda' => 3.50,
     'tipo' => 'industrializado_continuo',
@@ -93,7 +93,7 @@ $prodAguaId = Produto::criar([
 // Cria Produto B (Suco) com exatamente 0 unidades em estoque (Esgotado)
 $prodSucoId = Produto::criar([
     'categoria_id' => $catId,
-    'codigo_interno' => 'SUC-TEST-' . random_int(100, 999),
+    'codigo_interno' => 'SUC-TEST-' . strtoupper(bin2hex(random_bytes(4))),
     'descricao' => 'Suco Teste Zero Estoque',
     'preco_venda' => 6.00,
     'tipo' => 'industrializado_continuo',

@@ -103,21 +103,25 @@ class Auth
         $respModel = new Responsavel();
         $responsavel = $respModel->findByCpf($cleanCpf);
 
-        // 2. Verifica se o CPF existe na base escolar
+        $mensagemNeutra = 'CPF ou senha incorretos. Caso seja seu primeiro acesso, utilize a opção "Primeiro Acesso".';
+
+        // 2. Verifica se o CPF existe na base escolar (sem enumeração e com tempo constante simulado)
         if (!$responsavel) {
-            self::recordFailedLogin($cleanCpf, 'cpf_nao_cadastrado', 'responsavel');
+            password_verify($senha, '$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234');
+            self::recordFailedLogin($cleanCpf, 'credenciais_invalidas', 'responsavel');
             return [
                 'success' => false,
-                'message' => 'CPF não localizado na base de alunos do colégio.'
+                'message' => $mensagemNeutra
             ];
         }
 
-        // 3. Verifica se é pendente de Primeiro Acesso
+        // 3. Verifica se é pendente de Primeiro Acesso (sem vazar status de ativação)
         if (Responsavel::isPendentePrimeiroAcesso($responsavel)) {
+            password_verify($senha, '$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234');
+            self::recordFailedLogin($cleanCpf, 'conta_pendente_primeiro_acesso', 'responsavel');
             return [
-                'success'        => false,
-                'primeiro_acesso'=> true,
-                'message'        => 'Seu cadastro foi localizado, mas você ainda não ativou sua conta. Clique em "Primeiro Acesso".'
+                'success' => false,
+                'message' => $mensagemNeutra
             ];
         }
 
@@ -126,7 +130,7 @@ class Auth
             self::recordFailedLogin($cleanCpf, 'senha_incorreta', 'responsavel');
             return [
                 'success' => false,
-                'message' => 'CPF ou senha incorretos.'
+                'message' => $mensagemNeutra
             ];
         }
 

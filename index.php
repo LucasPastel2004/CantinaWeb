@@ -9,8 +9,11 @@
 // 1. Define a constante mestra de segurança do sistema
 define('CANTINA_SISTEMA', true);
 
-// 2. Registra o timestamp inicial para métricas de tempo de resposta
+// 2. Registra o timestamp inicial para métricas de tempo de resposta e suprime assinatura PHP
 define('CANTINA_START', microtime(true));
+if (!headers_sent()) {
+    header_remove('X-Powered-By');
+}
 
 // 3. Registra o Autoloader PSR-4 nativo para o namespace App\ (compatível com Linux case-sensitive e Windows)
 spl_autoload_register(function (string $class): void {
@@ -73,7 +76,6 @@ $router->get('/api/status', [\App\Controllers\HomeController::class, 'status']);
 // Rotas de Autenticação e Primeiro Acesso (Fase 6 — FSD Área 1 & RBAC)
 $router->get('/login', [\App\Controllers\AuthController::class, 'login']);
 $router->post('/login', [\App\Controllers\AuthController::class, 'loginPost']);
-$router->get('/logout', [\App\Controllers\AuthController::class, 'logout']);
 $router->post('/logout', [\App\Controllers\AuthController::class, 'logout']);
 
 $router->get('/primeiro-acesso', [\App\Controllers\AuthController::class, 'primeiroAcesso']);
@@ -583,50 +585,50 @@ $router->get('/relatorios/estoque-movimentacoes/csv', [\App\Controllers\Relatori
     \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
 ]);
 
-// 4.5. Relatório e Módulo de Entradas (Cash-In Real)
+// 4.5. Relatório e Módulo de Entradas (Cash-In Real — Acesso exclusivo 'administrador')
 $router->get('/relatorios/arrecadacao', [\App\Controllers\RelatoriosController::class, 'arrecadacao'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/relatorios/arrecadacao/pdf', [\App\Controllers\RelatoriosController::class, 'arrecadacaoPdf'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/relatorios/arrecadacao/imprimir', [\App\Controllers\RelatoriosController::class, 'arrecadacaoImprimir'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/relatorios/arrecadacao/csv', [\App\Controllers\RelatoriosController::class, 'arrecadacaoCsv'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/financeiro/entradas', [\App\Controllers\RelatoriosController::class, 'entradas'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/financeiro/entradas/pdf', [\App\Controllers\RelatoriosController::class, 'entradasPdf'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/financeiro/entradas/imprimir', [\App\Controllers\RelatoriosController::class, 'entradasImprimir'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/financeiro/entradas/csv', [\App\Controllers\RelatoriosController::class, 'entradasCsv'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 
-// 4.6. Livro Caixa Diário
+// 4.6. Livro Caixa Diário (Acesso exclusivo 'administrador')
 $router->get('/financeiro/livro-caixa', [\App\Controllers\RelatoriosController::class, 'livroCaixa'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/financeiro/livro-caixa/imprimir', [\App\Controllers\RelatoriosController::class, 'livroCaixaImprimir'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/financeiro/livro-caixa/csv', [\App\Controllers\RelatoriosController::class, 'livroCaixaCsv'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/relatorios/livro-caixa', [\App\Controllers\RelatoriosController::class, 'livroCaixa'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/relatorios/livro-caixa/imprimir', [\App\Controllers\RelatoriosController::class, 'livroCaixaImprimir'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->get('/relatorios/livro-caixa/csv', [\App\Controllers\RelatoriosController::class, 'livroCaixaCsv'], [
-    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 
 // 4.7. Conferência e Aprovação Manual de Recargas Pix (Nubank Direto - Taxa 0%)

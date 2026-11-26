@@ -86,6 +86,19 @@ $db = \Database::getInstance();
 
 // Reseta o responsável para pendente com e-mail sintético (simulando a base real da escola)
 $db->query("UPDATE responsaveis SET email = '{$cpfTeste}@colegiomonteirolobato.com.br', senha_hash = '', termos_aceitos_em = NULL WHERE cpf = '{$cpfTeste}'");
+$respPendenteRow = Responsavel::buscarPorCpf($cpfTeste);
+$respPendenteId = (int)($respPendenteRow['id'] ?? 0);
+$db->prepare("DELETE FROM otp_verificacoes WHERE cpf = ?")->execute([$cpfTeste]);
+
+$alunoVinculado = Responsavel::fetchOne("SELECT id, matricula, nome FROM alunos WHERE responsavel_id = :rid AND deleted_at IS NULL LIMIT 1", ['rid' => $respPendenteId]);
+if (!$alunoVinculado) {
+    $turmaTmp = (int)$db->query("SELECT id FROM turmas WHERE deleted_at IS NULL LIMIT 1")->fetchColumn();
+    $db->prepare("INSERT INTO alunos (responsavel_id, turma_id, matricula, nome, turno, ativo) VALUES (?, ?, ?, ?, 'matutino', 1)")
+        ->execute([$respPendenteId, $turmaTmp, 'MAT-PA-TESTE', 'LUCAS TESTE']);
+    $alunoVinculado = Responsavel::fetchOne("SELECT id, matricula, nome FROM alunos WHERE responsavel_id = :rid AND deleted_at IS NULL LIMIT 1", ['rid' => $respPendenteId]);
+}
+$matriculaAlunoTeste = (string)$alunoVinculado['matricula'];
+$primeiroNomeAlunoTeste = explode(' ', trim((string)$alunoVinculado['nome']))[0];
 
 // Etapa 1: Inserção do CPF
 $_POST = [
@@ -95,6 +108,7 @@ $_POST = [
 Session::remove('_pa_responsavel_id');
 Session::remove('_pa_email');
 Session::remove('_pa_codigo');
+Session::remove('_pa_otp_id');
 
 ob_start();
 $authController->primeiroAcessoSolicitar();
@@ -112,23 +126,25 @@ assercao(!str_contains($htmlEmail, '@colegiomonteirolobato.com.br'), "Etapa 2 BL
 assercao(str_contains($htmlEmail, 'value=""'), "Etapa 2 inicia com o campo de e-mail completamente vazio para o pai digitar", $passed, $failed);
 assercao(str_contains($htmlEmail, 'Enviar Código por E-mail'), "Etapa 2 exibe botão 'Enviar Código por E-mail'", $passed, $failed);
 
-// Submissão do novo E-mail
+// Submissão da confirmação do aluno + novo E-mail
 $_POST = [
-    'csrf_token' => $csrfToken,
-    'email'      => $emailTeste
+    'csrf_token'          => $csrfToken,
+    'matricula_aluno'     => $matriculaAlunoTeste,
+    'primeiro_nome_aluno' => $primeiroNomeAlunoTeste,
+    'email'               => $emailTeste
 ];
 
 ob_start();
 $authController->primeiroAcessoEnviarCodigo();
 ob_end_clean();
 
-$codigoGerado = Session::get('_pa_codigo');
+$codigoGerado = EmailService::getLastCode($emailTeste);
 assercao(!empty($codigoGerado) && strlen($codigoGerado) === 6, "Etapa 2 gerou código de 6 dígitos: {$codigoGerado}", $passed, $failed);
 assercao(Session::get('_pa_email') === $emailTeste, "Etapa 2 registrou o e-mail na sessão: {$emailTeste}", $passed, $failed);
 
-// Verifica se o e-mail foi atualizado no banco
-$respDb = Responsavel::fetchOne("SELECT email FROM responsaveis WHERE cpf = '{$cpfTeste}' LIMIT 1");
-assercao(($respDb['email'] ?? '') === $emailTeste, "Banco de dados atualizado com o novo e-mail informado pelo pai", $passed, $failed);
+// Verifica se o e-mail ainda NÃO foi sobrescrito antes de validar o código OTP
+$respAntesOtp = Responsavel::fetchOne("SELECT email FROM responsaveis WHERE cpf = '{$cpfTeste}' LIMIT 1");
+assercao(($respAntesOtp['email'] ?? '') !== $emailTeste, "Banco preserva e-mail original até validação do código OTP", $passed, $failed);
 
 // Etapa 3: Validação do Código recebido no e-mail
 $_POST = [
@@ -154,11 +170,13 @@ ob_start();
 $authController->primeiroAcessoConcluir();
 ob_end_clean();
 
-$respAtivado = Responsavel::fetchOne("SELECT senha_hash, termos_aceitos_em FROM responsaveis WHERE cpf = '{$cpfTeste}' LIMIT 1");
+$respAtivado = Responsavel::fetchOne("SELECT email, senha_hash, termos_aceitos_em FROM responsaveis WHERE cpf = '{$cpfTeste}' LIMIT 1");
+assercao(($respAtivado['email'] ?? '') === $emailTeste, "Banco de dados atualizado com o novo e-mail após validação do OTP", $passed, $failed);
 assercao(!empty($respAtivado['senha_hash']), "Etapa 4: Senha criptografada gravada no banco", $passed, $failed);
 assercao(!empty($respAtivado['termos_aceitos_em']), "Etapa 4: Termos aceitos gravados no banco", $passed, $failed);
 
 // Teardown: Restaura o responsável de teste para pendente
+$db->prepare("DELETE FROM otp_verificacoes WHERE cpf = ?")->execute([$cpfTeste]);
 $db->query("UPDATE responsaveis SET senha_hash = '', termos_aceitos_em = NULL WHERE cpf = '{$cpfTeste}'");
 Session::destroy();
 

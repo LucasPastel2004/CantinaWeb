@@ -176,8 +176,14 @@ jobs:
           EOF
 
       - name: Limpar OPcache da Hostnet via Web
+        env:
+          DEPLOY_TOKEN: ${{ secrets.HOSTNET_DEPLOY_TOKEN }}
         run: |
-          curl -s https://www.cantinawebmonteirolobato.com.br/api/status || true
+          if [ -n "$DEPLOY_TOKEN" ]; then
+            curl -s -H "X-Deploy-Token: $DEPLOY_TOKEN" https://www.cantinawebmonteirolobato.com.br/api/status || true
+          else
+            echo "Aviso: secret HOSTNET_DEPLOY_TOKEN não configurada; pulando reset remoto de OPcache."
+          fi
 
       - name: Inspecionar logs recentes de erro na Hostnet
         run: |

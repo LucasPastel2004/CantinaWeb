@@ -88,7 +88,7 @@ $csrfField = $csrf_field ?? '';
                                              width="32" height="32" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px #cbd5e1;">
                                     <?php else: ?>
                                         <div style="width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; border: 1px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #64748b;">
-                                            <?php echo mb_strtoupper(mb_substr($c['nome'], 0, 1)); ?>
+                                            <?php echo htmlspecialchars(mb_strtoupper(mb_substr((string)($c['nome'] ?? ''), 0, 1, 'UTF-8'), 'UTF-8'), ENT_QUOTES, 'UTF-8'); ?>
                                         </div>
                                     <?php endif; ?>
                                 </td>

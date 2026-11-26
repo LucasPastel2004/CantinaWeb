@@ -90,7 +90,7 @@ $csrfField = $csrf_field ?? '';
                             Logotipo Oficial da Instituição
                         </label>
                         <div class="d-flex align-items-center gap-3">
-                            <img src="<?php echo $baseUrl . '/' . ($configuracoes['logo_path'] ?? 'assets/img/logo-colegio.jpg'); ?>" 
+                            <img src="<?php echo $baseUrl . '/' . htmlspecialchars((string)($configuracoes['logo_path'] ?? 'assets/img/logo-colegio.jpg'), ENT_QUOTES, 'UTF-8'); ?>" 
                                  alt="Logotipo Atual" width="48" height="48" 
                                  style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);">
                             <div class="flex-grow-1">

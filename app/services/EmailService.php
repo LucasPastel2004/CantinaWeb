@@ -280,6 +280,28 @@ HTML;
     }
 
     /**
+     * Constrói as opções SSL/TLS do socket SMTP conforme ambiente (estrito fora de development)
+     */
+    public static function construirOpcoesSslSmtp(string $host, string $environment): array
+    {
+        $env = strtolower(trim($environment));
+        if ($env !== 'development') {
+            return [
+                'verify_peer'       => true,
+                'verify_peer_name'  => true,
+                'allow_self_signed' => false,
+                'peer_name'         => $host,
+            ];
+        }
+
+        return [
+            'verify_peer'       => false,
+            'verify_peer_name'  => false,
+            'allow_self_signed' => true,
+        ];
+    }
+
+    /**
      * Dispara o e-mail via SMTP Socket Nativo, mail() ou armazena no provedor mock/log
      */
     public function sendEmail(string $destinatario, string $assunto, string $mensagemHtml, ?string $code = null, string $tipo = 'geral'): bool
@@ -291,8 +313,16 @@ HTML;
             return false;
         }
 
-        // Armazena no mock para testes automatizados
-        if ($code !== null) {
+        // Carrega configurações da aplicação
+        $configFile = __DIR__ . '/../../config/config.php';
+        $config = file_exists($configFile) ? require $configFile : [];
+        $emailConfig = $config['integracoes']['email'] ?? $config['email'] ?? [];
+        $environment = strtolower((string)($config['app']['env'] ?? 'production'));
+        $isDev = ($environment === 'development');
+        $defaultProvedor = $isDev ? 'mock' : 'mail';
+
+        // Armazena em memória apenas em desenvolvimento ou testes automatizados
+        if ($code !== null && ($isDev || (defined('CANTINA_TEST_MODE') && CANTINA_TEST_MODE))) {
             self::$mockSentCodes[$cleanEmail] = [
                 'code'       => $code,
                 'type'       => $tipo,
@@ -300,19 +330,14 @@ HTML;
             ];
         }
 
-        // Carrega configurações da aplicação
-        $configFile = __DIR__ . '/../../config/config.php';
-        $config = file_exists($configFile) ? require $configFile : [];
-        $emailConfig = $config['integracoes']['email'] ?? $config['email'] ?? [];
-        $isDev = ($config['app']['env'] ?? '') === 'development' || ($config['app']['debug'] ?? false);
-        $defaultProvedor = $isDev ? 'mock' : 'mail';
-
         $provedor = strtolower((string)($emailConfig['provedor'] ?? $defaultProvedor));
         $fromEmail = $emailConfig['from_email'] ?? 'contato@cantinawebmonteirolobato.com.br';
         $fromName = $emailConfig['from_name'] ?? 'Cantina Web — Colégio Monteiro Lobato';
 
-        // Log sempre gravado para contingência e auditoria de desenvolvimento/suporte
-        $this->logEmailContingencia($cleanEmail, $assunto, $tipo, $code);
+        // Log de contingência restrito estritamente ao ambiente de desenvolvimento (com código mascarado)
+        if ($isDev) {
+            $this->logEmailContingencia($cleanEmail, $assunto, $tipo, $code);
+        }
 
         // Se estiver em modo mock ou sem credenciais
         if ($provedor === 'mock') {
@@ -337,7 +362,7 @@ HTML;
                 return $this->enviarViaMailNativo($cleanEmail, $assunto, $mensagemHtml, $fromEmail, $fromName);
             }
 
-            return $this->enviarViaSmtpSocket($cleanEmail, $assunto, $mensagemHtml, $smtpHost, $smtpPort, $smtpUser, $smtpPass, $smtpSecure, $fromEmail, $fromName);
+            return $this->enviarViaSmtpSocket($cleanEmail, $assunto, $mensagemHtml, $smtpHost, $smtpPort, $smtpUser, $smtpPass, $smtpSecure, $fromEmail, $fromName, $environment);
         }
 
         return true;
@@ -386,7 +411,8 @@ HTML;
         string $pass,
         string $secure,
         string $fromEmail,
-        string $fromName
+        string $fromName,
+        string $environment = 'production'
     ): bool {
         // Normalização automática de Host: na Hostnet, o host de envio é 'smtp.dominio' (mail.dominio não existe no DNS)
         if (str_contains($host, 'cantinawebmonteirolobato.com.br')) {
@@ -397,11 +423,7 @@ HTML;
 
         $timeout = 10;
         $context = stream_context_create([
-            'ssl' => [
-                'verify_peer'       => false,
-                'verify_peer_name'  => false,
-                'allow_self_signed' => true,
-            ]
+            'ssl' => self::construirOpcoesSslSmtp($host, $environment)
         ]);
 
         // Estratégia de conexão: tenta a porta configurada; se falhar, tenta a porta alternativa (587 <-> 465)
@@ -608,18 +630,19 @@ HTML;
     }
 
     /**
-     * Registra o e-mail no arquivo de contingência storage/logs/email.log
+     * Registra o e-mail no arquivo de contingência storage/logs/email.log (apenas em desenvolvimento, sem OTP em claro)
      */
     private function logEmailContingencia(string $destinatario, string $assunto, string $tipo, ?string $code): void
     {
         $logPath = __DIR__ . '/../../storage/logs/email.log';
         if (is_dir(dirname($logPath))) {
+            $codigoMascarado = $code !== null ? '****** (oculto)' : 'N/A';
             $logEntry = sprintf(
                 "[%s] [EMAIL] [Destino: %s] [Tipo: %s] [Código: %s] [Assunto: %s]\n",
                 date('Y-m-d H:i:s'),
                 $destinatario,
                 $tipo,
-                $code ?? 'N/A',
+                $codigoMascarado,
                 $assunto
             );
             @file_put_contents($logPath, $logEntry, FILE_APPEND | LOCK_EX);
@@ -627,27 +650,13 @@ HTML;
     }
 
     /**
-     * Retorna o último código gerado para um determinado e-mail (para testes automatizados e emulação)
+     * Retorna o último código gerado em memória para um determinado e-mail (uso exclusivo de testes automatizados)
      */
     public static function getLastCode(string $email): ?string
     {
         $cleanEmail = trim($email);
         if (isset(self::$mockSentCodes[$cleanEmail]['code'])) {
             return self::$mockSentCodes[$cleanEmail]['code'];
-        }
-
-        // Em requisições HTTP segregadas, recupera do log de contingência
-        $logPath = __DIR__ . '/../../storage/logs/email.log';
-        if (file_exists($logPath)) {
-            $lines = @file($logPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-            if ($lines !== false) {
-                for ($i = count($lines) - 1; $i >= 0; $i--) {
-                    $line = $lines[$i];
-                    if (str_contains($line, "[Destino: {$cleanEmail}]") && preg_match('/\[Código: (\d{6})\]/', $line, $matches)) {
-                        return $matches[1];
-                    }
-                }
-            }
         }
 
         return null;

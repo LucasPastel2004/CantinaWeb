@@ -12,6 +12,7 @@ $baseUrl = $baseUrl ?? '';
 $maskedEmail = $maskedEmail ?? '';
 $mockCode = $mockCode ?? null;
 $codigoBloqueado = $codigoBloqueado ?? false;
+$podeAlterarEmail = $podeAlterarEmail ?? true;
 ?>
 
 <div class="auth-header-block text-center mb-3">
@@ -78,9 +79,15 @@ $codigoBloqueado = $codigoBloqueado ?? false;
         <span class="text-microcopy text-muted">Aguardando novo envio</span>
     <?php endif; ?>
 
-    <a href="<?php echo $baseUrl; ?>/primeiro-acesso/email" class="text-microcopy text-secondary text-decoration-none">
-        Alterar e-mail
-    </a>
+    <?php if ($podeAlterarEmail): ?>
+        <a href="<?php echo $baseUrl; ?>/primeiro-acesso/email" class="text-microcopy text-secondary text-decoration-none">
+            Alterar e-mail
+        </a>
+    <?php else: ?>
+        <a href="<?php echo $baseUrl; ?>/primeiro-acesso" class="text-microcopy text-secondary text-decoration-none">
+            Informar outro CPF
+        </a>
+    <?php endif; ?>
 </div>
 
 <script>

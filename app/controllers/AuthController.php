@@ -2,7 +2,7 @@
 /**
  * Cantina Web — Colégio Monteiro Lobato
  * Controlador de Autenticação, Primeiro Acesso e Recuperação de Credenciais
- * 
+ *
  * Conforme docs/FSD.md e docs/DESIGN.md
  */
 
@@ -13,17 +13,69 @@ defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 use App\Core\Controller;
 use App\Core\Session;
 use App\Core\Auth;
+use App\Models\OtpVerificacao;
 use App\Models\Responsavel;
 use App\Services\EmailService;
 
+if (!class_exists(OtpVerificacao::class)) {
+    require_once __DIR__ . '/../models/OtpVerificacao.php';
+}
+
 class AuthController extends Controller
 {
+    /**
+     * Indica se a aplicação está rodando em modo de desenvolvimento local explícito
+     */
+    private function isAmbienteDev(): bool
+    {
+        $configFile = __DIR__ . '/../../config/config.php';
+        $config = file_exists($configFile) ? require $configFile : [];
+        return strtolower((string)($config['app']['env'] ?? 'production')) === 'development';
+    }
+
+    /**
+     * Limpa todas as chaves temporárias do fluxo de Primeiro Acesso na sessão
+     */
+    private function limparSessaoPrimeiroAcesso(): void
+    {
+        Session::remove('_pa_responsavel_id');
+        Session::remove('_pa_cpf');
+        Session::remove('_pa_nome');
+        Session::remove('_pa_email');
+        Session::remove('_pa_email_digitado');
+        Session::remove('_pa_email_pendente');
+        Session::remove('_pa_tem_email_precadastrado');
+        Session::remove('_pa_otp_id');
+        Session::remove('_pa_codigo');
+        Session::remove('_pa_mock_code');
+        Session::remove('_pa_expira_em');
+        Session::remove('_pa_tentativas');
+        Session::remove('_pa_ultimo_envio');
+        Session::remove('_pa_verificado');
+        Session::remove('_pa_codigo_bloqueado');
+    }
+
+    /**
+     * Limpa todas as chaves temporárias do fluxo de Recuperação de Senha na sessão
+     */
+    private function limparSessaoRecuperacaoSenha(): void
+    {
+        Session::remove('_rec_responsavel_id');
+        Session::remove('_rec_cpf');
+        Session::remove('_rec_email');
+        Session::remove('_rec_otp_id');
+        Session::remove('_rec_codigo');
+        Session::remove('_rec_mock_code');
+        Session::remove('_rec_expira_em');
+        Session::remove('_rec_tentativas');
+        Session::remove('_rec_ultimo_envio');
+    }
+
     /**
      * Exibe a tela de login unificada (Família e Equipe)
      */
     public function login(): void
     {
-        // Se o usuário já estiver logado, redireciona ao painel respectivo
         if (Auth::check()) {
             $destino = Auth::isResponsavel() ? '/portal' : '/admin';
             $this->redirect($destino);
@@ -48,7 +100,6 @@ class AuthController extends Controller
     {
         $dados = $this->all();
 
-        // 1. Validação do token CSRF
         if (!Session::validateCsrfToken($dados['csrf_token'] ?? '')) {
             Session::setFlash('danger', 'A validação de segurança CSRF falhou. Recarregue a página.');
             $this->redirect('/login');
@@ -57,7 +108,7 @@ class AuthController extends Controller
 
         $tipo = $dados['tipo_acesso'] ?? 'familia';
 
-        // 2. Fluxo de login do Responsável Familiar (por CPF)
+        // 1. Fluxo de login do Responsável Familiar (por CPF)
         if ($tipo === 'familia') {
             $cpf = $dados['cpf'] ?? '';
             $senha = $dados['senha'] ?? '';
@@ -70,20 +121,12 @@ class AuthController extends Controller
 
             $resultado = Auth::attemptResponsavel($cpf, $senha);
 
-            if (!empty($resultado['primeiro_acesso'])) {
-                Session::setFlash('info', $resultado['message']);
-                $cleanCpf = Responsavel::cleanCpf($cpf);
-                $this->redirect('/primeiro-acesso?cpf=' . urlencode($cleanCpf));
-                return;
-            }
-
             if (!$resultado['success']) {
                 Session::setFlash('danger', $resultado['message']);
                 $this->redirect('/login?tab=familia');
                 return;
             }
 
-            // Sucesso no login de Responsável
             Session::setFlash('success', 'Bem-vindo(a) ao Portal da Família!');
             $intendedUrl = Session::get('_intended_url');
             Session::remove('_intended_url');
@@ -92,7 +135,7 @@ class AuthController extends Controller
             return;
         }
 
-        // 3. Fluxo de login da Equipe Interna da Cantina (por Usuário)
+        // 2. Fluxo de login da Equipe Interna da Cantina (por Usuário)
         if ($tipo === 'equipe') {
             $usuario = $dados['usuario'] ?? '';
             $senha = $dados['senha'] ?? '';
@@ -111,7 +154,6 @@ class AuthController extends Controller
                 return;
             }
 
-            // Sucesso no login de Operador/Administrador
             Session::setFlash('success', 'Sessão iniciada com sucesso. Bom trabalho!');
             $intendedUrl = Session::get('_intended_url');
             Session::remove('_intended_url');
@@ -124,19 +166,21 @@ class AuthController extends Controller
     }
 
     /**
-     * Encerra a sessão autenticada com segurança (Logout)
+     * Encerra a sessão autenticada com segurança (Logout estrito via POST + CSRF)
      */
     public function logout(): void
     {
-        $dados = $this->all();
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect('/');
+            return;
+        }
 
-        // Validação CSRF quando submetido com token
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($dados['csrf_token'])) {
-            if (!Session::validateCsrfToken($dados['csrf_token'])) {
-                Session::setFlash('danger', 'Falha na validação de segurança. Tente novamente.');
-                $this->redirect('/');
-                return;
-            }
+        $token = (string)($this->input('csrf_token') ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+        if (!Session::validateCsrfToken($token)) {
+            Session::setFlash('danger', 'Falha na validação de segurança CSRF. Tente novamente.');
+            $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+            $this->redirect($this->sanitizarDestinoInterno($referer, '/login'));
+            return;
         }
 
         Auth::logout();
@@ -163,7 +207,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Primeiro Acesso - Processa a verificação do CPF e direciona para confirmação de e-mail
+     * Primeiro Acesso - Processa o CPF sem enumeração e sem vazar dados pessoais
      */
     public function primeiroAcessoSolicitar(): void
     {
@@ -180,45 +224,45 @@ class AuthController extends Controller
 
         if (strlen($cleanCpf) !== 11) {
             Session::setFlash('warning', 'Por favor, informe um CPF válido com 11 dígitos.');
-            $this->redirect('/primeiro-acesso?cpf=' . urlencode($cpf));
+            $this->redirect('/primeiro-acesso');
             return;
         }
 
         $respModel = new Responsavel();
         $resp = $respModel->findByCpf($cleanCpf);
 
+        $mensagemNeutra = 'Não foi possível iniciar o primeiro acesso com o CPF informado. Se sua conta já foi ativada, faça login ou utilize "Esqueci minha senha". Em caso de dúvida, procure a secretaria.';
+
         if (!$resp) {
-            Session::setFlash('danger', 'CPF não localizado no cadastro escolar. Verifique os números ou procure a secretaria.');
-            $this->redirect('/primeiro-acesso?cpf=' . urlencode($cpf));
+            Auth::logSecurityEvent('primeiro_acesso_cpf_nao_localizado', $cleanCpf, [
+                'ip' => Auth::getClientIp()
+            ]);
+            Session::setFlash('info', $mensagemNeutra);
+            $this->redirect('/primeiro-acesso');
             return;
         }
 
-        // Se o responsável já tiver ativado a conta com senha e termos
         if (!Responsavel::isPendentePrimeiroAcesso($resp)) {
-            Session::setFlash('info', 'Sua conta já está ativada. Informe sua senha cadastrada para entrar.');
-            $this->redirect('/login?tab=familia');
+            Auth::logSecurityEvent('primeiro_acesso_conta_ja_ativada', $cleanCpf, [
+                'ip' => Auth::getClientIp()
+            ]);
+            Session::setFlash('info', $mensagemNeutra);
+            $this->redirect('/primeiro-acesso');
             return;
         }
 
-        // Guarda estado básico na sessão e direciona para a tela de preenchimento de e-mail
+        $this->limparSessaoPrimeiroAcesso();
+
+        $temEmailPreCadastrado = Responsavel::isEmailPreCadastradoValido($resp['email'] ?? '');
         Session::set('_pa_responsavel_id', (int)$resp['id']);
         Session::set('_pa_cpf', $cleanCpf);
-        Session::set('_pa_nome', $resp['nome']);
-        // Limpa e-mails anteriores para que o campo venha sempre limpo para o responsável digitar
-        Session::remove('_pa_email_digitado');
-
-        // Se já tiver um código válido não expirado em sessão, permite ir direto ao código ou e-mail
-        $expiraEm = (int)Session::get('_pa_expira_em', 0);
-        if (Session::has('_pa_codigo') && $expiraEm > time()) {
-            $this->redirect('/primeiro-acesso/codigo');
-            return;
-        }
+        Session::set('_pa_tem_email_precadastrado', $temEmailPreCadastrado);
 
         $this->redirect('/primeiro-acesso/email');
     }
 
     /**
-     * Primeiro Acesso - Etapa 2: Confirmação ou preenchimento do E-mail
+     * Primeiro Acesso - Etapa 2: Confirmação de identidade / e-mail sem vazar nome do titular
      */
     public function primeiroAcessoEmail(): void
     {
@@ -228,22 +272,46 @@ class AuthController extends Controller
             return;
         }
 
+        $respId = (int)Session::get('_pa_responsavel_id');
+        $respModel = new Responsavel();
+        $resp = $respModel->find($respId);
+
+        if (!$resp || !Responsavel::isPendentePrimeiroAcesso($resp)) {
+            $this->limparSessaoPrimeiroAcesso();
+            Session::setFlash('warning', 'Sessão de ativação inválida ou expirada. Informe seu CPF novamente.');
+            $this->redirect('/primeiro-acesso');
+            return;
+        }
+
+        $temEmailPreCadastrado = Responsavel::isEmailPreCadastradoValido($resp['email'] ?? '');
+        Session::set('_pa_tem_email_precadastrado', $temEmailPreCadastrado);
+
+        if ($temEmailPreCadastrado) {
+            $this->render('auth/primeiro_acesso_email', [
+                'pageTitle'             => 'Confirmação de E-mail — Primeiro Acesso',
+                'temEmailPreCadastrado' => true,
+                'emailMascarado'        => EmailService::maskEmail((string)$resp['email']),
+            ], 'auth');
+            return;
+        }
+
         $emailSugerido = (string)Session::get('_pa_email_digitado', '');
-        // Garantia de blindagem: nunca exibir e-mails sintéticos da escola no campo
-        if (str_ends_with(strtolower($emailSugerido), '@colegiomonteirolobato.com.br') || preg_match('/^\d{11}@/', $emailSugerido)) {
+        if (!Responsavel::isEmailPreCadastradoValido($emailSugerido)) {
             $emailSugerido = '';
         }
-        $nomeResponsavel = Session::get('_pa_nome', '');
+
+        $dependentes = $respModel->getDependentes($respId);
 
         $this->render('auth/primeiro_acesso_email', [
-            'pageTitle'       => 'Informe seu E-mail — Primeiro Acesso',
-            'emailSugerido'   => $emailSugerido,
-            'nomeResponsavel' => $nomeResponsavel
+            'pageTitle'             => 'Informe seu E-mail — Primeiro Acesso',
+            'temEmailPreCadastrado' => false,
+            'emailSugerido'         => $emailSugerido,
+            'possuiDependentes'     => !empty($dependentes),
         ], 'auth');
     }
 
     /**
-     * Primeiro Acesso - Valida o e-mail, atualiza o cadastro e dispara o código de 6 dígitos
+     * Primeiro Acesso - Valida identidade/e-mail e dispara código OTP persistente
      */
     public function primeiroAcessoEnviarCodigo(): void
     {
@@ -261,20 +329,24 @@ class AuthController extends Controller
             return;
         }
 
-        $email = trim($dados['email'] ?? '');
-        Session::set('_pa_email_digitado', $email);
+        $respId = (int)Session::get('_pa_responsavel_id');
+        $respModel = new Responsavel();
+        $resp = $respModel->find($respId);
 
-        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Session::setFlash('warning', 'Por favor, informe um endereço de e-mail válido.');
-            $this->redirect('/primeiro-acesso/email');
+        if (!$resp || !Responsavel::isPendentePrimeiroAcesso($resp)) {
+            $this->limparSessaoPrimeiroAcesso();
+            Session::setFlash('warning', 'Sessão de ativação inválida. Informe seu CPF novamente.');
+            $this->redirect('/primeiro-acesso');
             return;
         }
 
-        // Cooldown de segurança contra disparos em massa (mínimo 60s entre envios)
-        $ultimoEnvio = (int)Session::get('_pa_ultimo_envio', 0);
-        if ($ultimoEnvio > 0 && (time() - $ultimoEnvio) < 60) {
-            $espera = 60 - (time() - $ultimoEnvio);
-            if (Session::has('_pa_codigo')) {
+        $cpf = (string)$resp['cpf'];
+        $ip = Auth::getClientIp();
+
+        // Cooldown e limite de envios persistidos no banco de dados (SEC-02)
+        $espera = OtpVerificacao::verificarCooldownEnvio(OtpVerificacao::FLUXO_PRIMEIRO_ACESSO, $cpf, $ip);
+        if ($espera > 0) {
+            if (Session::has('_pa_otp_id')) {
                 Session::setFlash('warning', "Já enviamos um código para seu e-mail. Você pode digitá-lo abaixo ou aguardar {$espera} segundo(s) para solicitar outro.");
                 $this->redirect('/primeiro-acesso/codigo');
             } else {
@@ -284,33 +356,93 @@ class AuthController extends Controller
             return;
         }
 
-        $respId = (int)Session::get('_pa_responsavel_id');
-        $nome = Session::get('_pa_nome', '');
+        if (OtpVerificacao::excedeuLimiteEnvios(OtpVerificacao::FLUXO_PRIMEIRO_ACESSO, $cpf, $ip)) {
+            Auth::logSecurityEvent('rate_limit_otp_primeiro_acesso', $cpf, ['ip' => $ip]);
+            Session::setFlash('danger', 'Limite temporário de solicitações de código atingido. Por segurança, aguarde 15 minutos.');
+            $this->redirect('/primeiro-acesso/email');
+            return;
+        }
 
-        // Atualiza o e-mail no cadastro do responsável
-        $respModel = new Responsavel();
-        $respModel->updateEmail($respId, $email);
+        $temEmailPreCadastrado = Responsavel::isEmailPreCadastradoValido($resp['email'] ?? '');
 
-        // Gera código de 6 dígitos e despacha via EmailService
+        if ($temEmailPreCadastrado) {
+            // Nunca sobrescreve o e-mail pré-cadastrado pela escola nem aceita e-mail do POST
+            $emailDestino = trim((string)$resp['email']);
+            Session::remove('_pa_email_pendente');
+            Session::remove('_pa_email_digitado');
+        } else {
+            if (OtpVerificacao::estaBloqueadoValidacaoIdentidade($cpf, $ip)) {
+                Auth::logSecurityEvent('bloqueio_validacao_identidade_pa', $cpf, ['ip' => $ip]);
+                Session::setFlash('danger', 'Muitas tentativas incorretas de confirmação. Aguarde 15 minutos ou procure a secretaria.');
+                $this->redirect('/primeiro-acesso/email');
+                return;
+            }
+
+            $matriculaAluno = trim((string)($dados['matricula_aluno'] ?? ''));
+            $primeiroNomeAluno = trim((string)($dados['primeiro_nome_aluno'] ?? ''));
+            $email = trim((string)($dados['email'] ?? ''));
+
+            Session::set('_pa_email_digitado', $email);
+
+            if ($matriculaAluno === '' || $primeiroNomeAluno === '') {
+                Session::setFlash('warning', 'Informe a matrícula escolar e o primeiro nome do aluno vinculado.');
+                $this->redirect('/primeiro-acesso/email');
+                return;
+            }
+
+            if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL) || !Responsavel::isEmailPreCadastradoValido($email)) {
+                Session::setFlash('warning', 'Por favor, informe um endereço de e-mail pessoal válido.');
+                $this->redirect('/primeiro-acesso/email');
+                return;
+            }
+
+            if (!$respModel->validarDadosDependentePrimeiroAcesso($respId, $matriculaAluno, $primeiroNomeAluno)) {
+                Auth::logSecurityEvent('primeiro_acesso_validacao_falha', $cpf, [
+                    'responsavel_id' => $respId,
+                    'ip'             => $ip
+                ]);
+                Session::setFlash('danger', 'Não foi possível validar os dados informados. Confira a matrícula e o primeiro nome do aluno vinculado ou procure a secretaria.');
+                $this->redirect('/primeiro-acesso/email');
+                return;
+            }
+
+            // Só grava o e-mail no banco após o responsável provar acesso via OTP em primeiroAcessoConcluir()
+            $emailDestino = $email;
+            Session::set('_pa_email_pendente', $emailDestino);
+        }
+
         $codigo = EmailService::generateCode();
+        $otpId = OtpVerificacao::emitir(
+            OtpVerificacao::FLUXO_PRIMEIRO_ACESSO,
+            $respId,
+            $cpf,
+            $emailDestino,
+            $codigo,
+            $ip
+        );
+
         $emailService = new EmailService();
-        $enviado = $emailService->sendFirstAccessCode($email, $codigo, $nome);
+        $enviado = $emailService->sendFirstAccessCode($emailDestino, $codigo, (string)($resp['nome'] ?? ''));
 
         if (!$enviado) {
+            OtpVerificacao::invalidarPorId($otpId);
             Session::setFlash('danger', 'Não foi possível enviar o código por e-mail no momento. Por favor, verifique se o endereço está correto ou tente novamente em alguns instantes.');
             $this->redirect('/primeiro-acesso/email');
             return;
         }
 
-        // Guarda estado seguro na sessão
-        Session::set('_pa_email', $email);
-        Session::set('_pa_codigo', $codigo);
-        Session::set('_pa_expira_em', time() + 900); // 15 minutos
-        Session::set('_pa_tentativas', 0);
-        Session::set('_pa_ultimo_envio', time());
+        Session::set('_pa_otp_id', $otpId);
+        Session::set('_pa_email', $emailDestino);
+        Session::set('_pa_tem_email_precadastrado', $temEmailPreCadastrado);
         Session::set('_pa_codigo_bloqueado', false);
+        Session::remove('_pa_codigo');
+        if ($this->isAmbienteDev()) {
+            Session::set('_pa_mock_code', $codigo);
+        } else {
+            Session::remove('_pa_mock_code');
+        }
 
-        $maskedEmail = EmailService::maskEmail($email);
+        $maskedEmail = EmailService::maskEmail($emailDestino);
         Session::setFlash('success', "Código de verificação enviado para o seu e-mail ({$maskedEmail})!");
         $this->redirect('/primeiro-acesso/codigo');
     }
@@ -326,31 +458,34 @@ class AuthController extends Controller
             return;
         }
 
-        // Se ainda não gerou código e não está bloqueado (ex: usuário tentou acessar direto a rota do código sem informar email)
-        if (!Session::has('_pa_codigo') && !Session::get('_pa_codigo_bloqueado', false)) {
+        $codigoBloqueado = (bool)Session::get('_pa_codigo_bloqueado', false);
+        $temOtpAtivo = Session::has('_pa_otp_id') || Session::has('_pa_codigo');
+        if (!$temOtpAtivo && !$codigoBloqueado) {
             $this->redirect('/primeiro-acesso/email');
             return;
         }
 
-        $codigoBloqueado = (bool)Session::get('_pa_codigo_bloqueado', false);
-        $email = Session::get('_pa_email', '');
+        $email = (string)Session::get('_pa_email', '');
         $maskedEmail = EmailService::maskEmail($email);
 
-        $configFile = __DIR__ . '/../../config/config.php';
-        $config = file_exists($configFile) ? require $configFile : [];
-        $isDev = ($config['app']['env'] ?? '') === 'development' || ($config['app']['debug'] ?? false);
-        $mockCode = ($isDev && !$codigoBloqueado) ? Session::get('_pa_codigo') : null;
+        $mockCode = null;
+        if ($this->isAmbienteDev() && !$codigoBloqueado) {
+            $mockCode = Session::get('_pa_mock_code') ?? Session::get('_pa_codigo');
+        }
+
+        $podeAlterarEmail = !Session::get('_pa_tem_email_precadastrado', false);
 
         $this->render('auth/primeiro_acesso_codigo', [
-            'pageTitle'       => 'Confirmação de Código — Cantina Web',
-            'maskedEmail'     => $maskedEmail,
-            'mockCode'        => $mockCode,
-            'codigoBloqueado' => $codigoBloqueado
+            'pageTitle'        => 'Confirmação de Código — Cantina Web',
+            'maskedEmail'      => $maskedEmail,
+            'mockCode'         => $mockCode,
+            'codigoBloqueado'  => $codigoBloqueado,
+            'podeAlterarEmail' => $podeAlterarEmail
         ], 'auth');
     }
 
     /**
-     * Primeiro Acesso - Valida o código digitado
+     * Primeiro Acesso - Valida o código digitado via hash_equals + banco
      */
     public function primeiroAcessoValidarCodigo(): void
     {
@@ -368,71 +503,53 @@ class AuthController extends Controller
             return;
         }
 
-        if (Session::get('_pa_codigo_bloqueado', false) || !Session::has('_pa_codigo')) {
-            Session::setFlash('danger', 'Este código foi cancelado por excesso de tentativas. Clique no botão abaixo para receber um novo código.');
+        $respId = (int)Session::get('_pa_responsavel_id');
+        $cpf = (string)Session::get('_pa_cpf', '');
+        $otpId = Session::has('_pa_otp_id') ? (int)Session::get('_pa_otp_id') : null;
+        $codigoDigitado = trim((string)($dados['codigo'] ?? ''));
+        $ip = Auth::getClientIp();
+
+        if (Session::get('_pa_codigo_bloqueado', false) || !Session::has('_pa_otp_id')) {
+            Session::setFlash('danger', 'Este código foi cancelado ou não está ativo. Clique no botão abaixo para receber um novo código.');
             $this->redirect('/primeiro-acesso/codigo');
             return;
         }
 
-        // Rate limiting: máximo de 5 tentativas por código
-        $tentativas = (int)Session::get('_pa_tentativas', 0);
-        if ($tentativas >= 5) {
-            Session::remove('_pa_codigo');
-            Session::remove('_pa_expira_em');
-            Session::remove('_pa_tentativas');
-            Session::set('_pa_codigo_bloqueado', true);
-            Auth::logSecurityEvent('brute_force_primeiro_acesso', Session::get('_pa_cpf', 'desconhecido'), [
-                'motivo' => 'Excesso de tentativas incorretas no primeiro acesso',
-                'ip'     => Auth::getClientIp()
-            ]);
-            Session::setFlash('danger', 'Limite de 5 tentativas excedido para este código. Por motivos de segurança, clique em "Solicitar Novo Código" abaixo.');
-            $this->redirect('/primeiro-acesso/codigo');
-            return;
-        }
+        $res = OtpVerificacao::validar(
+            OtpVerificacao::FLUXO_PRIMEIRO_ACESSO,
+            $respId,
+            $cpf,
+            $codigoDigitado,
+            $ip,
+            $otpId
+        );
 
-        $codigoDigitado = trim($dados['codigo'] ?? '');
-        $codigoEsperado = Session::get('_pa_codigo');
-        $expiraEm = (int)Session::get('_pa_expira_em', 0);
-
-        if ($expiraEm <= 0 || time() > $expiraEm) {
-            Session::setFlash('danger', 'O código de verificação expirou (validade: 15 minutos). Solicite um novo reenvio.');
-            $this->redirect('/primeiro-acesso/codigo');
-            return;
-        }
-
-        if ($codigoDigitado !== $codigoEsperado) {
-            $tentativas++;
-            Session::set('_pa_tentativas', $tentativas);
-
-            if ($tentativas >= 5) {
+        if (!$res['ok']) {
+            if ($res['status'] === 'bloqueado') {
+                Session::remove('_pa_otp_id');
+                Session::remove('_pa_mock_code');
                 Session::remove('_pa_codigo');
-                Session::remove('_pa_expira_em');
-                Session::remove('_pa_tentativas');
                 Session::set('_pa_codigo_bloqueado', true);
-                Auth::logSecurityEvent('brute_force_primeiro_acesso', Session::get('_pa_cpf', 'desconhecido'), [
-                    'motivo' => '5 tentativas incorretas atingidas',
-                    'ip'     => Auth::getClientIp()
-                ]);
                 Session::setFlash('danger', 'Limite de 5 tentativas excedido para este código. Por motivos de segurança, clique em "Solicitar Novo Código" abaixo.');
-                $this->redirect('/primeiro-acesso/codigo');
-                return;
+            } elseif ($res['status'] === 'expirado') {
+                Session::setFlash('danger', 'O código de verificação expirou (validade: 15 minutos). Solicite um novo reenvio.');
+            } else {
+                $restantes = (int)$res['restantes'];
+                Session::setFlash('danger', "Código incorreto. Você ainda tem {$restantes} tentativa(s) restante(s).");
             }
-
-            $restantes = 5 - $tentativas;
-            Session::setFlash('danger', "Código incorreto. Você ainda tem {$restantes} tentativa(s) restante(s).");
             $this->redirect('/primeiro-acesso/codigo');
             return;
         }
 
-        // Código aprovado com sucesso
-        Session::remove('_pa_tentativas');
         Session::remove('_pa_codigo_bloqueado');
+        Session::remove('_pa_mock_code');
+        Session::remove('_pa_codigo');
         Session::set('_pa_verificado', true);
         $this->redirect('/primeiro-acesso/senha');
     }
 
     /**
-     * Primeiro Acesso - Reenvia código por E-mail
+     * Primeiro Acesso - Reenvia código por E-mail com cooldown/rate limit no banco
      */
     public function primeiroAcessoReenviar(): void
     {
@@ -447,37 +564,69 @@ class AuthController extends Controller
             return;
         }
 
-        // Cooldown de reenvio (mínimo 60s)
-        $ultimoEnvio = (int)Session::get('_pa_ultimo_envio', 0);
-        if ($ultimoEnvio > 0 && (time() - $ultimoEnvio) < 60) {
-            $espera = 60 - (time() - $ultimoEnvio);
+        $respId = (int)Session::get('_pa_responsavel_id');
+        $resp = (new Responsavel())->find($respId);
+        if (!$resp || !Responsavel::isPendentePrimeiroAcesso($resp)) {
+            $this->limparSessaoPrimeiroAcesso();
+            $this->redirect('/primeiro-acesso');
+            return;
+        }
+
+        $cpf = (string)$resp['cpf'];
+        $ip = Auth::getClientIp();
+
+        $espera = OtpVerificacao::verificarCooldownEnvio(OtpVerificacao::FLUXO_PRIMEIRO_ACESSO, $cpf, $ip);
+        if ($espera > 0) {
             Session::setFlash('warning', "Aguarde {$espera} segundo(s) antes de solicitar novo reenvio.");
             $this->redirect('/primeiro-acesso/codigo');
             return;
         }
 
-        $email = Session::get('_pa_email', '');
-        $nome = Session::get('_pa_nome', '');
+        if (OtpVerificacao::excedeuLimiteEnvios(OtpVerificacao::FLUXO_PRIMEIRO_ACESSO, $cpf, $ip)) {
+            Auth::logSecurityEvent('rate_limit_otp_primeiro_acesso_reenvio', $cpf, ['ip' => $ip]);
+            Session::setFlash('danger', 'Limite temporário de solicitações atingido. Aguarde 15 minutos.');
+            $this->redirect('/primeiro-acesso/codigo');
+            return;
+        }
 
-        if (empty($email)) {
+        if (Responsavel::isEmailPreCadastradoValido($resp['email'] ?? '')) {
+            $email = trim((string)$resp['email']);
+        } else {
+            $email = trim((string)(Session::get('_pa_email_pendente') ?: Session::get('_pa_email', '')));
+        }
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $this->redirect('/primeiro-acesso/email');
             return;
         }
 
         $novoCodigo = EmailService::generateCode();
-        $enviado = (new EmailService())->sendFirstAccessCode($email, $novoCodigo, $nome);
+        $otpId = OtpVerificacao::emitir(
+            OtpVerificacao::FLUXO_PRIMEIRO_ACESSO,
+            $respId,
+            $cpf,
+            $email,
+            $novoCodigo,
+            $ip
+        );
+
+        $enviado = (new EmailService())->sendFirstAccessCode($email, $novoCodigo, (string)($resp['nome'] ?? ''));
 
         if (!$enviado) {
+            OtpVerificacao::invalidarPorId($otpId);
             Session::setFlash('danger', 'Não foi possível reenviar o código por e-mail no momento. Por favor, aguarde alguns instantes e tente novamente.');
             $this->redirect('/primeiro-acesso/codigo');
             return;
         }
 
         Session::remove('_pa_codigo_bloqueado');
-        Session::set('_pa_codigo', $novoCodigo);
-        Session::set('_pa_expira_em', time() + 900);
-        Session::set('_pa_tentativas', 0);
-        Session::set('_pa_ultimo_envio', time());
+        Session::set('_pa_otp_id', $otpId);
+        Session::set('_pa_email', $email);
+        if ($this->isAmbienteDev()) {
+            Session::set('_pa_mock_code', $novoCodigo);
+        } else {
+            Session::remove('_pa_mock_code');
+        }
 
         $masked = EmailService::maskEmail($email);
         Session::setFlash('success', "Novo código de segurança enviado para o seu e-mail ({$masked})!");
@@ -485,7 +634,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Primeiro Acesso - Etapa 3: Definição de senha e aceite dos termos
+     * Primeiro Acesso - Etapa 4: Definição de senha e aceite dos termos
      */
     public function primeiroAcessoSenha(): void
     {
@@ -496,13 +645,12 @@ class AuthController extends Controller
         }
 
         $this->render('auth/primeiro_acesso_senha', [
-            'pageTitle' => 'Cadastrar Senha e Aceitar Termos',
-            'nome'      => Session::get('_pa_nome', '')
+            'pageTitle' => 'Cadastrar Senha e Aceitar Termos'
         ], 'auth');
     }
 
     /**
-     * Primeiro Acesso - Conclusão do cadastro de senha e formalização de termos
+     * Primeiro Acesso - Conclusão do cadastro de senha, gravação pós-OTP de e-mail e termos
      */
     public function primeiroAcessoConcluir(): void
     {
@@ -514,7 +662,7 @@ class AuthController extends Controller
             return;
         }
 
-        if (!Session::get('_pa_verificado', false)) {
+        if (!Session::get('_pa_verificado', false) || !Session::has('_pa_responsavel_id')) {
             $this->redirect('/primeiro-acesso');
             return;
         }
@@ -542,29 +690,31 @@ class AuthController extends Controller
         }
 
         $respId = (int)Session::get('_pa_responsavel_id');
+        $cpfLog = (string)Session::get('_pa_cpf', '');
+        $emailPendente = trim((string)Session::get('_pa_email_pendente', ''));
         $respModel = new Responsavel();
+        $respAtual = $respModel->find($respId);
 
-        // Grava senha e registro de aceite dos termos
+        if (!$respAtual) {
+            $this->limparSessaoPrimeiroAcesso();
+            $this->redirect('/primeiro-acesso');
+            return;
+        }
+
+        if ($emailPendente !== '' && !Responsavel::isEmailPreCadastradoValido($respAtual['email'] ?? '')) {
+            $respModel->updateEmail($respId, $emailPendente);
+        }
+
         $respModel->updatePassword($respId, $senha);
         $respModel->aceitarTermos($respId);
 
-        // Registra evento de auditoria técnica
-        Auth::logSecurityEvent('primeiro_acesso_concluido', Session::get('_pa_cpf'), [
+        Auth::logSecurityEvent('primeiro_acesso_concluido', $cpfLog !== '' ? $cpfLog : (string)$respAtual['cpf'], [
             'responsavel_id' => $respId,
             'ip'             => Auth::getClientIp()
         ]);
 
-        // Carrega dados atualizados e efetua login imediato
         $respAtualizado = $respModel->find($respId);
-
-        // Limpa variáveis de primeiro acesso da sessão
-        Session::remove('_pa_responsavel_id');
-        Session::remove('_pa_cpf');
-        Session::remove('_pa_nome');
-        Session::remove('_pa_email');
-        Session::remove('_pa_codigo');
-        Session::remove('_pa_expira_em');
-        Session::remove('_pa_verificado');
+        $this->limparSessaoPrimeiroAcesso();
 
         if ($respAtualizado) {
             Auth::loginResponsavel($respAtualizado);
@@ -585,7 +735,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Recuperação de Senha - Solicita código via E-mail
+     * Recuperação de Senha - Solicita código via E-mail sem enumeração de CPF
      */
     public function recuperarSenhaSolicitar(): void
     {
@@ -606,32 +756,41 @@ class AuthController extends Controller
             return;
         }
 
+        $mensagemNeutra = 'Se o CPF estiver cadastrado e ativo, um código de verificação será enviado para o e-mail associado.';
+        $ip = Auth::getClientIp();
+
         $respModel = new Responsavel();
         $resp = $respModel->findByCpf($cleanCpf);
 
-        // Mensagem genérica para não permitir enumeração de dados
         if (!$resp) {
-            Session::setFlash('info', 'Se o CPF estiver cadastrado, um código de verificação será enviado para o e-mail associado.');
+            Auth::logSecurityEvent('recuperar_senha_cpf_nao_localizado', $cleanCpf, ['ip' => $ip]);
+            Session::setFlash('info', $mensagemNeutra);
             $this->redirect('/login?tab=familia');
             return;
         }
 
-        // Se o responsável ainda não realizou o primeiro acesso (sem senha definida ou sem termos aceitos)
         if (Responsavel::isPendentePrimeiroAcesso($resp)) {
             Auth::logSecurityEvent('recuperar_senha_conta_pendente', $cleanCpf, [
                 'motivo' => 'Tentativa de recuperação de senha para conta pendente de primeiro acesso',
-                'ip'     => Auth::getClientIp()
+                'ip'     => $ip
             ]);
-            Session::setFlash('warning', 'Identificamos que você ainda não realizou o primeiro acesso e não possui senha cadastrada. Por favor, ative sua conta pelo Primeiro Acesso.');
-            $this->redirect('/primeiro-acesso?cpf=' . urlencode($cleanCpf));
+            Session::setFlash('info', $mensagemNeutra);
+            $this->redirect('/login?tab=familia');
             return;
         }
 
-        // Cooldown de segurança (mínimo 60s entre solicitações)
-        $ultimoEnvio = (int)Session::get('_rec_ultimo_envio', 0);
-        if ($ultimoEnvio > 0 && (time() - $ultimoEnvio) < 60) {
-            $espera = 60 - (time() - $ultimoEnvio);
-            if (Session::has('_rec_codigo')) {
+        $emailDestino = trim((string)($resp['email'] ?? ''));
+        if (!Responsavel::isEmailPreCadastradoValido($emailDestino)) {
+            Auth::logSecurityEvent('recuperar_senha_sem_email_valido', $cleanCpf, ['ip' => $ip]);
+            Session::setFlash('info', $mensagemNeutra);
+            $this->redirect('/login?tab=familia');
+            return;
+        }
+
+        // Cooldown e limite de envios persistidos no banco de dados (SEC-02)
+        $espera = OtpVerificacao::verificarCooldownEnvio(OtpVerificacao::FLUXO_RECUPERAR_SENHA, $cleanCpf, $ip);
+        if ($espera > 0) {
+            if (Session::has('_rec_otp_id')) {
                 Session::setFlash('warning', "Já enviamos um código para seu e-mail. Você pode digitá-lo abaixo ou aguardar {$espera} segundo(s) para nova solicitação.");
                 $this->redirect('/recuperar-senha/codigo');
             } else {
@@ -641,11 +800,27 @@ class AuthController extends Controller
             return;
         }
 
-        $emailDestino = $resp['email'] ?? '';
+        if (OtpVerificacao::excedeuLimiteEnvios(OtpVerificacao::FLUXO_RECUPERAR_SENHA, $cleanCpf, $ip)) {
+            Auth::logSecurityEvent('rate_limit_otp_recuperar_senha', $cleanCpf, ['ip' => $ip]);
+            Session::setFlash('danger', 'Limite temporário de solicitações atingido. Por segurança, aguarde 15 minutos.');
+            $this->redirect('/recuperar-senha');
+            return;
+        }
+
         $codigo = EmailService::generateCode();
-        $enviado = (new EmailService())->sendPasswordResetCode($emailDestino, $codigo, $resp['nome']);
+        $otpId = OtpVerificacao::emitir(
+            OtpVerificacao::FLUXO_RECUPERAR_SENHA,
+            (int)$resp['id'],
+            $cleanCpf,
+            $emailDestino,
+            $codigo,
+            $ip
+        );
+
+        $enviado = (new EmailService())->sendPasswordResetCode($emailDestino, $codigo, (string)$resp['nome']);
 
         if (!$enviado) {
+            OtpVerificacao::invalidarPorId($otpId);
             Session::setFlash('danger', 'Não foi possível enviar o código de recuperação por e-mail no momento. Por favor, tente novamente em alguns instantes.');
             $this->redirect('/recuperar-senha');
             return;
@@ -654,10 +829,13 @@ class AuthController extends Controller
         Session::set('_rec_responsavel_id', (int)$resp['id']);
         Session::set('_rec_cpf', $cleanCpf);
         Session::set('_rec_email', $emailDestino);
-        Session::set('_rec_codigo', $codigo);
-        Session::set('_rec_expira_em', time() + 900);
-        Session::set('_rec_tentativas', 0);
-        Session::set('_rec_ultimo_envio', time());
+        Session::set('_rec_otp_id', $otpId);
+        Session::remove('_rec_codigo');
+        if ($this->isAmbienteDev()) {
+            Session::set('_rec_mock_code', $codigo);
+        } else {
+            Session::remove('_rec_mock_code');
+        }
 
         $masked = EmailService::maskEmail($emailDestino);
         Session::setFlash('success', "Código de recuperação enviado para o e-mail cadastrado ({$masked}).");
@@ -669,7 +847,7 @@ class AuthController extends Controller
      */
     public function recuperarSenhaCodigo(): void
     {
-        if (!Session::has('_rec_responsavel_id') || !Session::has('_rec_codigo')) {
+        if (!Session::has('_rec_responsavel_id') || !Session::has('_rec_otp_id')) {
             Session::setFlash('warning', 'Sessão de recuperação expirada ou inexistente. Solicite um novo código.');
             $this->redirect('/recuperar-senha');
             return;
@@ -678,24 +856,14 @@ class AuthController extends Controller
         $respId = (int)Session::get('_rec_responsavel_id');
         $resp = (new Responsavel())->find($respId);
         if (!$resp || Responsavel::isPendentePrimeiroAcesso($resp)) {
-            $cleanCpf = Session::get('_rec_cpf', '');
-            Session::remove('_rec_responsavel_id');
-            Session::remove('_rec_cpf');
-            Session::remove('_rec_email');
-            Session::remove('_rec_codigo');
-            Session::remove('_rec_expira_em');
-            Session::remove('_rec_tentativas');
-            Session::remove('_rec_ultimo_envio');
-            Session::setFlash('warning', 'Identificamos que você ainda não realizou o primeiro acesso e não possui senha cadastrada. Por favor, ative sua conta pelo Primeiro Acesso.');
-            $this->redirect('/primeiro-acesso' . ($cleanCpf ? '?cpf=' . urlencode($cleanCpf) : ''));
+            $this->limparSessaoRecuperacaoSenha();
+            Session::setFlash('warning', 'Não foi possível continuar a recuperação para esta conta.');
+            $this->redirect('/recuperar-senha');
             return;
         }
 
-        $configFile = __DIR__ . '/../../config/config.php';
-        $config = file_exists($configFile) ? require $configFile : [];
-        $isDev = ($config['app']['env'] ?? '') === 'development' || ($config['app']['debug'] ?? false);
-        $mockCode = $isDev ? Session::get('_rec_codigo') : null;
-        $maskedEmail = EmailService::maskEmail(Session::get('_rec_email', $resp['email'] ?? ''));
+        $mockCode = $this->isAmbienteDev() ? Session::get('_rec_mock_code') : null;
+        $maskedEmail = EmailService::maskEmail((string)Session::get('_rec_email', $resp['email'] ?? ''));
 
         $this->render('auth/recuperar_senha_codigo', [
             'pageTitle'   => 'Redefinir Senha — Cantina Web',
@@ -705,7 +873,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Recuperação de Senha - Grava nova senha
+     * Recuperação de Senha - Valida OTP com hash_equals/banco e grava nova senha
      */
     public function recuperarSenhaRedefinir(): void
     {
@@ -717,7 +885,7 @@ class AuthController extends Controller
             return;
         }
 
-        if (!Session::has('_rec_responsavel_id') || !Session::has('_rec_codigo')) {
+        if (!Session::has('_rec_responsavel_id') || !Session::has('_rec_otp_id')) {
             Session::setFlash('warning', 'Sessão de recuperação expirada ou inválida. Solicite um novo código.');
             $this->redirect('/recuperar-senha');
             return;
@@ -728,74 +896,15 @@ class AuthController extends Controller
         $resp = $respModel->find($respId);
 
         if (!$resp || Responsavel::isPendentePrimeiroAcesso($resp)) {
-            $cleanCpf = Session::get('_rec_cpf', '');
-            Session::remove('_rec_codigo');
-            Session::remove('_rec_expira_em');
-            Session::remove('_rec_tentativas');
-            Session::remove('_rec_responsavel_id');
-            Session::remove('_rec_cpf');
-            Session::remove('_rec_ultimo_envio');
-            Session::setFlash('warning', 'Identificamos que você ainda não realizou o primeiro acesso e não possui senha cadastrada. Por favor, ative sua conta pelo Primeiro Acesso.');
-            $this->redirect('/primeiro-acesso' . ($cleanCpf ? '?cpf=' . urlencode($cleanCpf) : ''));
-            return;
-        }
-
-        // Rate limiting: máximo de 5 tentativas
-        $tentativas = (int)Session::get('_rec_tentativas', 0);
-        if ($tentativas >= 5) {
-            Session::remove('_rec_codigo');
-            Session::remove('_rec_expira_em');
-            Session::remove('_rec_tentativas');
-            Session::remove('_rec_responsavel_id');
-            Session::remove('_rec_cpf');
-            Session::remove('_rec_ultimo_envio');
-            Auth::logSecurityEvent('brute_force_recuperar_senha', Session::get('_rec_cpf', 'desconhecido'), [
-                'motivo' => 'Excesso de tentativas incorretas na recuperação de senha',
-                'ip'     => Auth::getClientIp()
-            ]);
-            Session::setFlash('danger', 'Limite de 5 tentativas excedido. Por motivos de segurança, solicite um novo código de recuperação.');
+            $this->limparSessaoRecuperacaoSenha();
+            Session::setFlash('warning', 'Não foi possível concluir a recuperação para esta conta.');
             $this->redirect('/recuperar-senha');
             return;
         }
 
-        $codigo = trim($dados['codigo'] ?? '');
-        $senha = $dados['senha'] ?? '';
-        $senhaConfirm = $dados['senha_confirmacao'] ?? '';
-
-        $codigoEsperado = Session::get('_rec_codigo');
-        $expiraEm = (int)Session::get('_rec_expira_em', 0);
-
-        if ($expiraEm <= 0 || time() > $expiraEm) {
-            Session::setFlash('danger', 'O código de segurança expirou (validade: 15 minutos). Solicite nova recuperação.');
-            $this->redirect('/recuperar-senha');
-            return;
-        }
-
-        if ($codigo !== $codigoEsperado) {
-            $tentativas++;
-            Session::set('_rec_tentativas', $tentativas);
-
-            if ($tentativas >= 5) {
-                Session::remove('_rec_codigo');
-                Session::remove('_rec_expira_em');
-                Session::remove('_rec_tentativas');
-                Session::remove('_rec_responsavel_id');
-                Session::remove('_rec_cpf');
-                Session::remove('_rec_ultimo_envio');
-                Auth::logSecurityEvent('brute_force_recuperar_senha', Session::get('_rec_cpf', 'desconhecido'), [
-                    'motivo' => '5 tentativas incorretas atingidas na recuperação de senha',
-                    'ip'     => Auth::getClientIp()
-                ]);
-                Session::setFlash('danger', 'Limite de 5 tentativas excedido. Por motivos de segurança, solicite um novo código.');
-                $this->redirect('/recuperar-senha');
-                return;
-            }
-
-            $restantes = 5 - $tentativas;
-            Session::setFlash('danger', "Código de segurança incorreto. Você ainda tem {$restantes} tentativa(s) restante(s).");
-            $this->redirect('/recuperar-senha/codigo');
-            return;
-        }
+        $codigo = trim((string)($dados['codigo'] ?? ''));
+        $senha = (string)($dados['senha'] ?? '');
+        $senhaConfirm = (string)($dados['senha_confirmacao'] ?? '');
 
         if (strlen($senha) < 6) {
             Session::setFlash('warning', 'A nova senha deve ter no mínimo 6 caracteres.');
@@ -809,20 +918,44 @@ class AuthController extends Controller
             return;
         }
 
+        $cpf = (string)$resp['cpf'];
+        $otpId = (int)Session::get('_rec_otp_id');
+        $ip = Auth::getClientIp();
+
+        $res = OtpVerificacao::validar(
+            OtpVerificacao::FLUXO_RECUPERAR_SENHA,
+            $respId,
+            $cpf,
+            $codigo,
+            $ip,
+            $otpId
+        );
+
+        if (!$res['ok']) {
+            if ($res['status'] === 'bloqueado') {
+                $this->limparSessaoRecuperacaoSenha();
+                Session::setFlash('danger', 'Limite de 5 tentativas excedido. Por motivos de segurança, solicite um novo código de recuperação.');
+                $this->redirect('/recuperar-senha');
+            } elseif ($res['status'] === 'expirado') {
+                $this->limparSessaoRecuperacaoSenha();
+                Session::setFlash('danger', 'O código de segurança expirou (validade: 15 minutos). Solicite nova recuperação.');
+                $this->redirect('/recuperar-senha');
+            } else {
+                $restantes = (int)$res['restantes'];
+                Session::setFlash('danger', "Código de segurança incorreto. Você ainda tem {$restantes} tentativa(s) restante(s).");
+                $this->redirect('/recuperar-senha/codigo');
+            }
+            return;
+        }
+
         $respModel->updatePassword($respId, $senha);
 
-        Auth::logSecurityEvent('senha_redefinida', Session::get('_rec_cpf'), [
+        Auth::logSecurityEvent('senha_redefinida', $cpf, [
             'responsavel_id' => $respId,
-            'ip'             => Auth::getClientIp()
+            'ip'             => $ip
         ]);
 
-        Session::remove('_rec_responsavel_id');
-        Session::remove('_rec_cpf');
-        Session::remove('_rec_email');
-        Session::remove('_rec_codigo');
-        Session::remove('_rec_expira_em');
-        Session::remove('_rec_tentativas');
-        Session::remove('_rec_ultimo_envio');
+        $this->limparSessaoRecuperacaoSenha();
 
         Session::setFlash('success', 'Senha redefinida com sucesso! Você já pode entrar com a nova senha.');
         $this->redirect('/login?tab=familia');

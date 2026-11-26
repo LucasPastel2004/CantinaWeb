@@ -242,7 +242,7 @@ class PedidosController extends Controller
             Session::setFlash('error', $e->getMessage());
             $this->redirect("/operacional/recebimento?data={$dataConsumo}&turno={$turnoConsumo}");
         } catch (\Throwable $e) {
-            Session::setFlash('error', 'Ocorreu um erro interno ao processar a confirmação de recebimento: ' . $e->getMessage());
+            Session::setFlash('error', $this->mensagemErroSeguro($e, 'Ocorreu um erro interno ao processar a confirmação de recebimento.', 'PEDIDO_RECEBIMENTO'));
             $this->redirect("/operacional/recebimento?data={$dataConsumo}&turno={$turnoConsumo}");
         }
     }

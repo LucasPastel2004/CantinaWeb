@@ -103,7 +103,12 @@ $assetVersion = $assetVersion ?? '7.6.2';
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <form action="<?php echo $baseUrl; ?>/logout" method="POST" class="m-0">
-                            <?php if (!empty($csrf_field)) echo $csrf_field; ?>
+                            <?php
+                            if (!class_exists(\App\Core\Session::class)) {
+                                require_once __DIR__ . '/../../core/Session.php';
+                            }
+                            echo \App\Core\Session::csrfField();
+                            ?>
                             <button type="submit" class="dropdown-item text-danger">Sair da Conta</button>
                         </form>
                     </li>

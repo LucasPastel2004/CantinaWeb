@@ -151,7 +151,7 @@ class EstoqueController extends Controller
             Session::setFlash('danger', $de->getMessage());
             $this->redirect('/estoque/perdas?produto_id=' . $produtoId);
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro inesperado ao registrar a perda: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível registrar a perda no estoque.', 'ESTOQUE_PERDA'));
             $this->redirect('/estoque/perdas');
         }
     }
@@ -191,11 +191,12 @@ class EstoqueController extends Controller
             Session::setFlash('success', 'Ponto de estoque mínimo atualizado.');
             $this->redirect('/estoque');
         } catch (\Throwable $e) {
+            $msgErro = $this->mensagemErroSeguro($e, 'Não foi possível atualizar o estoque mínimo.', 'ESTOQUE_MINIMO');
             if ($this->isAjax()) {
-                $this->json(['sucesso' => false, 'mensagem' => $e->getMessage()], 500);
+                $this->json(['sucesso' => false, 'mensagem' => $msgErro], 500);
                 return;
             }
-            Session::setFlash('danger', $e->getMessage());
+            Session::setFlash('danger', $msgErro);
             $this->redirect('/estoque');
         }
     }
@@ -282,7 +283,7 @@ class EstoqueController extends Controller
             Session::setFlash('danger', $de->getMessage());
             $this->redirect('/estoque/entrada');
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro inesperado ao registrar a entrada em lote: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível registrar a entrada de estoque.', 'ESTOQUE_ENTRADA'));
             $this->redirect('/estoque/entrada');
         }
     }

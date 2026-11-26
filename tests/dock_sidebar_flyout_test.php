@@ -125,6 +125,7 @@ $assertCustom(!str_contains($htmlOperador, 'data-category="admin"'), "Dock Opera
 $assertCustom(!str_contains($htmlOperador, 'data-category="relatorios"'), "Dock Operador NÃO contém Relatórios");
 $assertCustom(!str_contains($htmlOperador, 'id="navSectionAdmin"'), "Flyout Administração oculto para Operador");
 $assertCustom(!str_contains($htmlOperador, 'id="flyoutRelatorios"'), "Flyout Relatórios oculto para Operador");
+$assertCustom(!str_contains($htmlOperador, '/relatorios/arrecadacao') && !str_contains($htmlOperador, '/financeiro/livro-caixa'), "Flyout Financeiro oculta Entradas e Livro Caixa Diário para Operador");
 
 echo "\n=======================================================\n";
 echo " RESULTADO: {$passou} / {$total} testes passaram!\n";

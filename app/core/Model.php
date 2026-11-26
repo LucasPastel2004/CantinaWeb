@@ -303,12 +303,17 @@ abstract class Model
      */
     public function all(string $orderBy = 'id ASC', int $limit = 1000): array
     {
+        $orderByLimpo = trim($orderBy);
+        if (!preg_match('/^[a-zA-Z0-9_]+(\s+(ASC|DESC))?(,\s*[a-zA-Z0-9_]+(\s+(ASC|DESC))?)*$/i', $orderByLimpo)) {
+            throw new \InvalidArgumentException('Cláusula de ordenação inválida.');
+        }
+
         $sql = "SELECT * FROM {$this->table}";
         if ($this->softDelete) {
             $sql .= " WHERE deleted_at IS NULL";
         }
         $limiteSeguro = max(1, min(10000, $limit));
-        $sql .= " ORDER BY {$orderBy} LIMIT {$limiteSeguro}";
+        $sql .= " ORDER BY {$orderByLimpo} LIMIT {$limiteSeguro}";
 
         return self::fetchAll($sql);
     }

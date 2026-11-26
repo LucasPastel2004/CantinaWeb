@@ -183,21 +183,10 @@ abstract class Controller
             Session::setFlash('danger', 'Sessão expirada ou token de segurança CSRF inválido. Por favor, tente novamente.');
 
             if ($redirectPath !== null) {
-                $this->redirect($redirectPath);
+                $this->redirect($this->sanitizarDestinoInterno($redirectPath, '/login'));
             } else {
-                $referer = $_SERVER['HTTP_REFERER'] ?? '';
-                $hostAtual = $_SERVER['HTTP_HOST'] ?? '';
-                $refererHost = !empty($referer) ? (string)parse_url($referer, PHP_URL_HOST) : '';
-                if (!empty($referer) && (empty($refererHost) || strcasecmp($refererHost, explode(':', $hostAtual)[0]) === 0)) {
-                    if (!headers_sent()) {
-                        header('Location: ' . $referer);
-                    }
-                    if (!defined('CANTINA_TEST_MODE') || !CANTINA_TEST_MODE) {
-                        exit;
-                    }
-                    return false;
-                }
-                $this->redirect('/');
+                $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+                $this->redirect($this->sanitizarDestinoInterno($referer, '/login'));
             }
             if (!defined('CANTINA_TEST_MODE') || !CANTINA_TEST_MODE) {
                 exit;
@@ -401,9 +390,37 @@ abstract class Controller
     protected function sanitizarDestinoInterno(?string $url, string $fallback = '/'): string
     {
         $url = str_replace(["\r", "\n"], '', trim((string)$url));
-        if ($url === '' || str_starts_with($url, '//') || preg_match('#^[a-z][a-z0-9+\-.]*://#i', $url)) {
+        if ($url === '' || str_contains($url, '\\') || preg_match('/[\x00-\x1F\x7F]/', $url)) {
             return $fallback;
         }
+
+        if (preg_match('#^https?://#i', $url)) {
+            $parsed = parse_url($url);
+            $hostDestino = strtolower((string)($parsed['host'] ?? ''));
+            $hostAtual = strtolower(explode(':', (string)($_SERVER['HTTP_HOST'] ?? ''))[0]);
+            if ($hostDestino === '' || $hostAtual === '' || $hostDestino !== $hostAtual) {
+                return $fallback;
+            }
+
+            $caminho = (string)($parsed['path'] ?? '/');
+            $query = isset($parsed['query']) && $parsed['query'] !== '' ? '?' . $parsed['query'] : '';
+            $baseUrl = $this->getBaseUrl();
+            if ($baseUrl !== '' && str_starts_with($caminho, $baseUrl . '/')) {
+                $caminho = substr($caminho, strlen($baseUrl));
+            } elseif ($baseUrl !== '' && $caminho === $baseUrl) {
+                $caminho = '/';
+            }
+            $destino = $caminho . $query;
+            if ($destino === '' || str_starts_with($destino, '//') || str_contains($destino, '\\')) {
+                return $fallback;
+            }
+            return str_starts_with($destino, '/') ? $destino : '/' . $destino;
+        }
+
+        if (str_starts_with($url, '//') || preg_match('#^[a-z][a-z0-9+\-.]*:#i', $url)) {
+            return $fallback;
+        }
+
         return str_starts_with($url, '/') ? $url : '/' . $url;
     }
 
@@ -421,7 +438,52 @@ abstract class Controller
     }
 
     /**
-     * Entrega um arquivo de comprovante armazenado na área privada com headers seguros
+     * Indica se o modo debug detalhado está ativo (exclusivo fora de produção)
+     */
+    protected function isDebugMode(): bool
+    {
+        $configFile = __DIR__ . '/../../config/config.php';
+        $config = file_exists($configFile) ? require $configFile : [];
+        $env = strtolower((string)($config['app']['env'] ?? 'production'));
+        return !empty($config['app']['debug']) && $env !== 'production';
+    }
+
+    /**
+     * Retorna mensagem segura ao cliente sem vazar detalhes técnicos quando debug=false
+     */
+    protected function mensagemErroSeguro(
+        \Throwable $e,
+        string $mensagemGenerica,
+        string $contextoLog = 'APP_ERROR',
+        ?bool $debugOverride = null
+    ): string {
+        if ($e instanceof \DomainException || $e instanceof \InvalidArgumentException) {
+            return $e->getMessage();
+        }
+
+        $detalhe = sprintf(
+            "[%s] [%s] %s in %s:%d",
+            date('Y-m-d H:i:s'),
+            $contextoLog,
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        );
+        if (!defined('CANTINA_TEST_MODE') || !CANTINA_TEST_MODE) {
+            error_log($detalhe);
+        }
+
+        $logPath = __DIR__ . '/../../storage/logs/error.log';
+        if (is_dir(dirname($logPath))) {
+            @file_put_contents($logPath, $detalhe . PHP_EOL, FILE_APPEND | LOCK_EX);
+        }
+
+        $isDebug = $debugOverride ?? $this->isDebugMode();
+        return $isDebug ? ($mensagemGenerica . ' (' . $e->getMessage() . ')') : $mensagemGenerica;
+    }
+
+    /**
+     * Entrega um arquivo de comprovante armazenado na área privada com headers seguros e CSP sandbox
      */
     protected function servirArquivoComprovantePrivado(array $cobrancaDb): void
     {
@@ -438,12 +500,16 @@ abstract class Controller
             return;
         }
 
+        $nomeSeguro = str_replace(["\r", "\n", '"'], '', (string)($arquivo['nome_download'] ?? 'comprovante'));
+        $isPdf = (strtolower((string)($arquivo['mime'] ?? '')) === 'application/pdf');
+
         if (!headers_sent()) {
             header('Content-Type: ' . $arquivo['mime']);
             header('Content-Length: ' . $arquivo['tamanho']);
             header('X-Content-Type-Options: nosniff');
+            header("Content-Security-Policy: default-src 'none'; sandbox");
             header('Cache-Control: private, max-age=300');
-            header('Content-Disposition: inline; filename="' . $arquivo['nome_download'] . '"');
+            header('Content-Disposition: ' . ($isPdf ? 'attachment' : 'inline') . '; filename="' . $nomeSeguro . '"');
         }
 
         readfile($arquivo['caminho']);

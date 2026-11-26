@@ -285,10 +285,10 @@ class Fase6Test
         $cpfNaoCadastrado = \App\Core\Auth::attemptResponsavel('99999999999', '123456');
         $this->assert($cpfNaoCadastrado['success'] === false, "attemptResponsavel com CPF desconhecido rejeitado com segurança");
 
-        // 2. Tentativa com responsável pendente de primeiro acesso
+        // 2. Tentativa com responsável pendente de primeiro acesso (resposta neutra sem enumeração)
         $pendente = \App\Core\Auth::attemptResponsavel('55566677788', 'qualquer');
         $this->assert($pendente['success'] === false, "Responsável pendente de ativação não loga com senha avulsa");
-        $this->assert(!empty($pendente['primeiro_acesso']), "Sistema sinaliza flag primeiro_acesso para direcionar à ativação");
+        $this->assert(empty($pendente['primeiro_acesso']) && $pendente['message'] === $cpfNaoCadastrado['message'], "Login mantém mensagem neutra sem revelar pendência ou existência do CPF");
 
         // 3. Sucesso com responsável ativo
         $sucesso = \App\Core\Auth::attemptResponsavel('111.222.333-44', 'Familia@123');

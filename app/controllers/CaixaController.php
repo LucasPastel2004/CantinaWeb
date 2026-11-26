@@ -164,7 +164,7 @@ class CaixaController extends Controller
 
             Session::setFlash('success', "Caixa do turno " . ucfirst($turno) . " aberto com sucesso (Sessão #{$sessaoId})! Fundo inicial: R$ " . number_format($fundoTroco, 2, ',', '.'));
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Falha ao abrir o caixa: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível abrir o caixa do turno.', 'CAIXA_ABRIR'));
         }
 
         $this->redirect('/operacional/caixa?turno=' . urlencode($turno));
@@ -242,7 +242,7 @@ class CaixaController extends Controller
             $this->redirect('/operacional/caixa/espelho/' . $sessaoId);
             return;
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao encerrar sessão de caixa: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível encerrar a sessão de caixa.', 'CAIXA_FECHAR'));
             $this->redirect('/operacional/caixa');
         }
     }
@@ -377,15 +377,16 @@ class CaixaController extends Controller
                 $this->redirect('/operacional/caixa?recarga_concluida=' . $resultado['transacao_id']);
             }
         } catch (\Throwable $e) {
+            $msgErro = $this->mensagemErroSeguro($e, 'Não foi possível registrar a recarga no balcão.', 'CAIXA_RECARGA');
             if ($isAjax) {
                 $this->json([
                     'success'  => false,
                     'sucesso'  => false,
-                    'message'  => $e->getMessage(),
-                    'mensagem' => $e->getMessage()
+                    'message'  => $msgErro,
+                    'mensagem' => $msgErro
                 ], 400);
             } else {
-                Session::setFlash('danger', 'Erro ao registrar recarga: ' . $e->getMessage());
+                Session::setFlash('danger', $msgErro);
                 $this->redirect('/operacional/caixa');
             }
         }

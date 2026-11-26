@@ -1,18 +1,7 @@
-# Bloqueio geral para o diretório database, com exceção controlada para o runner.php
+# Bloqueio absoluto para o diretório database via HTTP (execução restrita a CLI/SSH — SEC-04)
 <IfModule mod_authz_core.c>
     Require all denied
 </IfModule>
 <IfModule !mod_authz_core.c>
     Deny from all
 </IfModule>
-
-# Permite acesso HTTP ao runner.php, reset_dados_teste.php e corrigir_encoding.php para hospedagem compartilhada (Hostnet), protegidos por token interno
-<FilesMatch "^(runner|reset_dados_teste|corrigir_encoding)\.php$">
-    <IfModule mod_authz_core.c>
-        Require all granted
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Allow from all
-    </IfModule>
-</FilesMatch>
-

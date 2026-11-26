@@ -77,8 +77,9 @@ return [
         'driver' => 'native_html', // Emissão 100% nativa via navegador (Print to PDF / window.print() em páginas A4 e bobina térmica)
     ],
 
-    // Segurança das Migrações
+    // Segurança das Migrações e Deploy
     'security' => [
         'migration_token' => 'TOKEN_SECRETO_PARA_EXECUTAR_MIGRATIONS',
+        'deploy_token'    => 'TOKEN_SECRETO_PARA_DEPLOY_OPCACHE',
     ],
 ];

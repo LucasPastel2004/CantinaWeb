@@ -36,6 +36,7 @@ use App\Core\Session;
 use App\Core\Auth;
 use App\Models\Responsavel;
 use App\Controllers\AuthController;
+use App\Services\EmailService;
 
 echo "======================================================================\n";
 echo "  TESTE: BLOQUEIO DE RECUPERAÇÃO DE SENHA PARA CONTAS NÃO VERIFICADAS\n";
@@ -99,34 +100,33 @@ ob_start();
 $authController->recuperarSenhaSolicitar();
 ob_end_clean();
 
-// Deve bloquear: NÃO deve setar _rec_codigo nem _rec_responsavel_id
-assertTest(!Session::has('_rec_codigo'), "Código de recuperação NÃO foi gerado para conta pendente", $totalAssercoes, $sucessos, $falhas);
+// Deve bloquear: NÃO deve setar _rec_otp_id nem _rec_responsavel_id
+assertTest(!Session::has('_rec_otp_id'), "Código de recuperação NÃO foi gerado para conta pendente", $totalAssercoes, $sucessos, $falhas);
 assertTest(!Session::has('_rec_responsavel_id'), "Sessão de recuperação NÃO foi criada para conta pendente", $totalAssercoes, $sucessos, $falhas);
 
-// Deve emitir aviso direcionando para o Primeiro Acesso
-$flashes = Session::getFlash('warning');
+// Deve emitir mensagem neutra sem enumeração de status da conta
+$flashes = Session::getFlash('info');
 $flashMsg = is_array($flashes) ? implode(' ', $flashes) : (string)$flashes;
-assertTest(str_contains($flashMsg, 'primeiro acesso') && str_contains($flashMsg, 'senha cadastrada'), "Mensagem flash alerta que conta não possui senha e direciona ao Primeiro Acesso: '{$flashMsg}'", $totalAssercoes, $sucessos, $falhas);
+assertTest(str_contains($flashMsg, 'Se o CPF estiver cadastrado e ativo'), "Mensagem flash mantém resposta neutra sem enumeração: '{$flashMsg}'", $totalAssercoes, $sucessos, $falhas);
 
 // 3. Teste: Defesa em profundidade na tela /recuperar-senha/codigo
 echo "\n--- Teste 2: Defesa em profundidade caso chegue a /recuperar-senha/codigo com conta pendente ---\n";
 Session::set('_rec_responsavel_id', (int)$genesio['id']);
 Session::set('_rec_cpf', '45736634104');
-Session::set('_rec_codigo', '999999');
+Session::set('_rec_otp_id', 999999);
 
 ob_start();
 $authController->recuperarSenhaCodigo();
 ob_end_clean();
 
 assertTest(!Session::has('_rec_responsavel_id'), "Sessão de recuperação foi limpa imediatamente ao verificar que a conta é pendente", $totalAssercoes, $sucessos, $falhas);
-assertTest(!Session::has('_rec_codigo'), "Código em sessão foi revogado", $totalAssercoes, $sucessos, $falhas);
+assertTest(!Session::has('_rec_otp_id'), "Sessão OTP foi revogada", $totalAssercoes, $sucessos, $falhas);
 
 // 4. Teste: Defesa em profundidade no POST /recuperar-senha/redefinir para conta pendente
 echo "\n--- Teste 3: Tentativa direta de submissão de nova senha em /recuperar-senha/redefinir ---\n";
 Session::set('_rec_responsavel_id', (int)$genesio['id']);
 Session::set('_rec_cpf', '45736634104');
-Session::set('_rec_codigo', '123456');
-Session::set('_rec_expira_em', time() + 900);
+Session::set('_rec_otp_id', 999999);
 
 $_POST = [
     'csrf_token'        => $csrfToken,
@@ -158,8 +158,8 @@ $msgInvalido = is_array($flashesInvalido) ? implode(' ', $flashesInvalido) : (st
 assertTest(str_contains($msgInvalido, '11 dígitos'), "CPF inválido (< 11 dígitos) rejeitado com aviso: '{$msgInvalido}'", $totalAssercoes, $sucessos, $falhas);
 
 // 6. Teste: Conta ATIVA (111.222.333-44) continua funcionando normalmente
-echo "\n--- Teste 5: Conta ativa autorizada a recuperar senha com WhatsApp ---\n";
-Session::remove('_rec_ultimo_envio');
+echo "\n--- Teste 5: Conta ativa autorizada a recuperar senha via E-mail ---\n";
+$pdo->exec("DELETE FROM otp_verificacoes WHERE cpf = '11122233344'");
 $_POST = [
     'csrf_token' => $csrfToken,
     'cpf'        => '111.222.333-44'
@@ -168,11 +168,11 @@ ob_start();
 $authController->recuperarSenhaSolicitar();
 ob_end_clean();
 
-assertTest(Session::has('_rec_codigo'), "Código gerado com sucesso para responsável com conta ativa", $totalAssercoes, $sucessos, $falhas);
+assertTest(Session::has('_rec_otp_id'), "OTP gerado com sucesso para responsável com conta ativa", $totalAssercoes, $sucessos, $falhas);
 assertTest(Session::get('_rec_responsavel_id') === (int)$ativo['id'], "Sessão vinculada ao responsável ativo", $totalAssercoes, $sucessos, $falhas);
 
 // Redefinição com sucesso para conta ativa
-$codigoGerado = Session::get('_rec_codigo');
+$codigoGerado = EmailService::getLastCode((string)$ativo['email']);
 $_POST = [
     'csrf_token'        => $csrfToken,
     'codigo'            => $codigoGerado,
@@ -186,8 +186,9 @@ ob_end_clean();
 $ativoAtualizado = $respModel->findByCpf('11122233344');
 assertTest(password_verify('NovaSenhaValida@2026', $ativoAtualizado['senha_hash']), "Nova senha gravada com sucesso para conta ativa", $totalAssercoes, $sucessos, $falhas);
 
-// Restaura senha padrão da conta ativa
+// Restaura senha padrão da conta ativa e limpa OTP
 $respModel->updatePassword((int)$ativo['id'], 'Familia@123');
+$pdo->exec("DELETE FROM otp_verificacoes WHERE cpf = '11122233344'");
 
 // 7. Teste de log de segurança
 echo "\n--- Teste 6: Auditoria em logs_seguranca ---\n";

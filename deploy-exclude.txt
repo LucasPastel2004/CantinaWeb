@@ -57,6 +57,8 @@ database/matriculas_reais.json
 database/parse_matriculas.py
 database/purgar_fakes_e_semear_reais.php
 database/reset_and_seed_matriculas.php
+database/reset_dados_teste.php
+database/corrigir_encoding.php
 database/seed_*.php
 
 # Logs do Sistema e Arquivos Temporários

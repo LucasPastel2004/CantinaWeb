@@ -108,7 +108,7 @@ class PdvController extends Controller
             $sessaoId = SessaoCaixa::abrir($operadorId, $turno, $fundoTroco, 'Abertura rápida no terminal de PDV');
             Session::setFlash('success', "Caixa do turno " . ucfirst($turno) . " aberto com sucesso! Fundo de troco: R$ " . number_format($fundoTroco, 2, ',', '.'));
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao abrir caixa: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível abrir o caixa no PDV.', 'PDV_ABRIR_CAIXA'));
         }
 
         $this->redirect('/operacional/pdv?turno=' . urlencode($turno));
@@ -254,11 +254,12 @@ class PdvController extends Controller
             Session::setFlash('success', $msgSucesso);
             $this->redirect('/operacional/pdv');
         } catch (\Throwable $e) {
+            $msgErro = $this->mensagemErroSeguro($e, 'Não foi possível concluir a venda no PDV.', 'PDV_FINALIZAR_VENDA');
             if ($isAjax) {
-                $this->json(['sucesso' => false, 'mensagem' => $e->getMessage()], 400);
+                $this->json(['sucesso' => false, 'mensagem' => $msgErro], 400);
                 return;
             }
-            Session::setFlash('danger', 'Falha ao processar venda: ' . $e->getMessage());
+            Session::setFlash('danger', $msgErro);
             $this->redirect('/operacional/pdv');
         }
     }
@@ -304,7 +305,7 @@ class PdvController extends Controller
                 'valor_formatado'    => number_format($valor, 2, ',', '.')
             ]);
         } catch (\Throwable $e) {
-            $this->json(['sucesso' => false, 'mensagem' => 'Erro ao gerar cobrança Pix: ' . $e->getMessage()], 500);
+            $this->json(['sucesso' => false, 'mensagem' => $this->mensagemErroSeguro($e, 'Não foi possível gerar a cobrança Pix no PDV.', 'PDV_PIX_GERAR')], 500);
         }
     }
 
@@ -438,7 +439,7 @@ class PdvController extends Controller
             $valorDevolvido = number_format((float)($resultado['transacao_estorno']['valor'] ?? 0.0), 2, ',', '.');
             Session::setFlash('success', "Ticket {$codigoTicket} estornado com sucesso! Valor de R$ {$valorDevolvido} devolvido imediatamente à carteira da família.");
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Falha ao estornar ticket: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível estornar o ticket no balcão.', 'PDV_ESTORNO_BALCAO'));
         }
 
         $this->redirect('/operacional/pdv');
@@ -488,7 +489,7 @@ class PdvController extends Controller
             $resultado = Ticket::transferirSobrasNaoRetiradasParaBalcao($ticketIds, $operadorId, $ip);
             Session::setFlash('success', "{$resultado['total_pecas_transferidas']} itens de sobra transferidos com sucesso para a venda avulsa no PDV!");
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao transferir sobras: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível transferir as sobras para o PDV.', 'PDV_TRANSFERIR_SOBRAS'));
         }
 
         $this->redirect('/operacional/pdv');

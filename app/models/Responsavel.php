@@ -202,6 +202,67 @@ class Responsavel extends Model
     }
 
     /**
+     * Verifica se o e-mail informado é um endereço real pré-cadastrado (descartando placeholders sintéticos da escola)
+     */
+    public static function isEmailPreCadastradoValido(?string $email): bool
+    {
+        $limpo = strtolower(trim((string)$email));
+        if ($limpo === '' || !filter_var($limpo, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        if (str_ends_with($limpo, '@colegiomonteirolobato.com.br') || preg_match('/^\d{11}@/', $limpo)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Valida se a matrícula e o primeiro nome informados correspondem a um mesmo aluno vinculado ao responsável
+     */
+    public function validarDadosDependentePrimeiroAcesso(int $responsavelId, string $matriculaInformada, string $primeiroNomeInformado): bool
+    {
+        $matriculaLimpa = strtoupper(trim($matriculaInformada));
+        $nomeLimpo = mb_strtolower(\App\Core\Sanitizer::removerAcentos(trim($primeiroNomeInformado)), 'UTF-8');
+
+        if ($matriculaLimpa === '' || $nomeLimpo === '') {
+            return false;
+        }
+
+        $dependentes = $this->getDependentes($responsavelId);
+        if (empty($dependentes)) {
+            return false;
+        }
+
+        foreach ($dependentes as $dep) {
+            $depMatricula = strtoupper(trim((string)($dep['matricula'] ?? '')));
+            if ($depMatricula === '') {
+                continue;
+            }
+
+            $matriculaConfere = ($depMatricula === $matriculaLimpa);
+            if (!$matriculaConfere && ctype_digit($depMatricula) && ctype_digit($matriculaLimpa)) {
+                $depSemZeros = ltrim($depMatricula, '0');
+                $infSemZeros = ltrim($matriculaLimpa, '0');
+                $matriculaConfere = ($depSemZeros !== '' && $depSemZeros === $infSemZeros);
+            }
+
+            if (!$matriculaConfere) {
+                continue;
+            }
+
+            $depNomeCompleto = mb_strtolower(\App\Core\Sanitizer::removerAcentos(trim((string)($dep['nome'] ?? ''))), 'UTF-8');
+            $partesNome = preg_split('/\s+/', $depNomeCompleto, -1, PREG_SPLIT_NO_EMPTY);
+            $primeiroNomeDep = $partesNome[0] ?? '';
+
+            if ($primeiroNomeDep !== '' && hash_equals($primeiroNomeDep, $nomeLimpo)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Localiza um responsável pelo CPF ou cria um novo cadastro seguro.
      * Preserva integralmente senha, termos e saldo de contas já existentes.
      * 

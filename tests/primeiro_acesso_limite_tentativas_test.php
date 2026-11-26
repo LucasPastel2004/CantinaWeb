@@ -21,6 +21,7 @@ use App\Core\Session;
 use App\Core\Auth;
 use App\Models\Responsavel;
 use App\Controllers\AuthController;
+use App\Services\EmailService;
 
 echo "=== TESTE: PRIMEIRO ACESSO - LIMITE DE 5 TENTATIVAS E COOLDOWN ===" . PHP_EOL;
 
@@ -32,10 +33,12 @@ $csrfToken = Session::generateCsrfToken();
 // 1. Simula solicitação inicial de primeiro acesso para um CPF pendente de teste
 $cpfTeste = '555.666.777-88';
 $cleanCpf = '55566677788';
+$emailTeste = 'responsavel.teste@escola.com.br';
 
-// Garante que o responsável está pendente de primeiro acesso no banco
+// Garante que o responsável está pendente de primeiro acesso no banco com e-mail pré-cadastrado e limpa OTPs anteriores
 $db = \Database::getInstance();
-$db->query("UPDATE responsaveis SET senha_hash = '', termos_aceitos_em = NULL WHERE cpf = '{$cleanCpf}'");
+$db->query("UPDATE responsaveis SET email = '{$emailTeste}', senha_hash = '', termos_aceitos_em = NULL WHERE cpf = '{$cleanCpf}'");
+$db->prepare("DELETE FROM otp_verificacoes WHERE cpf = ?")->execute([$cleanCpf]);
 
 $_POST = [
     'csrf_token' => $csrfToken,
@@ -46,7 +49,9 @@ $authController = new AuthController();
 
 // Limpa sessão de primeiro acesso
 Session::remove('_pa_responsavel_id');
+Session::remove('_pa_otp_id');
 Session::remove('_pa_codigo');
+Session::remove('_pa_mock_code');
 Session::remove('_pa_expira_em');
 Session::remove('_pa_tentativas');
 Session::remove('_pa_ultimo_envio');
@@ -56,16 +61,16 @@ ob_start();
 $authController->primeiroAcessoSolicitar();
 ob_end_clean();
 
-// Executa etapa 2: Informa o e-mail para envio do código
+// Executa etapa 2: Solicita código para o e-mail pré-cadastrado
 $_POST = [
     'csrf_token' => $csrfToken,
-    'email'      => 'responsavel.teste@escola.com.br'
+    'email'      => $emailTeste
 ];
 ob_start();
 $authController->primeiroAcessoEnviarCodigo();
 ob_end_clean();
 
-$codigoInicial = Session::get('_pa_codigo');
+$codigoInicial = EmailService::getLastCode($emailTeste);
 $assert1 = !empty($codigoInicial) && strlen($codigoInicial) === 6;
 echo "1. Geração de código inicial: " . ($assert1 ? "PASS ($codigoInicial)" : "FAIL") . PHP_EOL;
 
@@ -81,8 +86,8 @@ for ($i = 1; $i <= 5; $i++) {
 }
 
 // Após 5 tentativas, o código é invalidado mas o usuário permanece na sessão com código bloqueado
-$assert2 = !Session::has('_pa_codigo') 
-        && Session::get('_pa_codigo_bloqueado') === true 
+$assert2 = !Session::has('_pa_otp_id')
+        && Session::get('_pa_codigo_bloqueado') === true
         && Session::has('_pa_responsavel_id');
 echo "2. Código invalidado e marcado como bloqueado (mantendo sessão ativa): " . ($assert2 ? "PASS" : "FAIL") . PHP_EOL;
 
@@ -90,7 +95,7 @@ echo "2. Código invalidado e marcado como bloqueado (mantendo sessão ativa): "
 ob_start();
 $authController->primeiroAcessoCodigo();
 $htmlCodigo = ob_get_clean();
-$assert3 = str_contains($htmlCodigo, 'Código Bloqueado') 
+$assert3 = str_contains($htmlCodigo, 'Código Bloqueado')
         && str_contains($htmlCodigo, 'Solicitar Novo Código por E-mail');
 echo "3. Tela de confirmação exibe botão de solicitar novo código sem chutar para login: " . ($assert3 ? "PASS" : "FAIL") . PHP_EOL;
 
@@ -104,12 +109,12 @@ $authController->primeiroAcessoValidarCodigo();
 ob_end_clean();
 
 $flashesBloqueio = Session::getFlash('danger');
-$assert4 = !empty($flashesBloqueio) 
+$assert4 = !empty($flashesBloqueio)
         && str_contains(implode(' ', (array)$flashesBloqueio), 'cancelado');
 echo "4. Tentativa de envio com código bloqueado é rejeitada: " . ($assert4 ? "PASS" : "FAIL") . PHP_EOL;
 
-// 5. Reenvio direto do novo código pelo botão na tela de confirmação (simulando 61s após o envio anterior)
-Session::set('_pa_ultimo_envio', time() - 65);
+// 5. Reenvio direto do novo código pelo botão na tela de confirmação (simulando 65s após o envio anterior no DB)
+$db->prepare("UPDATE otp_verificacoes SET enviado_em = DATE_SUB(NOW(), INTERVAL 65 SECOND) WHERE cpf = ?")->execute([$cleanCpf]);
 $_POST = [
     'csrf_token' => $csrfToken
 ];
@@ -117,7 +122,7 @@ ob_start();
 $authController->primeiroAcessoReenviar();
 ob_end_clean();
 
-$novoCodigo = Session::get('_pa_codigo');
+$novoCodigo = EmailService::getLastCode($emailTeste);
 $bloqueadoAposReenvio = Session::get('_pa_codigo_bloqueado', false);
 $assert5 = !empty($novoCodigo) && strlen($novoCodigo) === 6 && !$bloqueadoAposReenvio && $novoCodigo !== $codigoInicial;
 echo "5. Reenvio gera novo código limpo e desbloqueia o formulário: " . ($assert5 ? "PASS ($novoCodigo)" : "FAIL") . PHP_EOL;
@@ -134,9 +139,12 @@ ob_end_clean();
 $assert6 = Session::get('_pa_verificado') === true;
 echo "6. Validação do novo código com sucesso: " . ($assert6 ? "PASS" : "FAIL") . PHP_EOL;
 
-// Teardown: limpa sessão
+// Teardown: limpa sessão e OTPs
+$db->prepare("DELETE FROM otp_verificacoes WHERE cpf = ?")->execute([$cleanCpf]);
 Session::remove('_pa_responsavel_id');
+Session::remove('_pa_otp_id');
 Session::remove('_pa_codigo');
+Session::remove('_pa_mock_code');
 Session::remove('_pa_expira_em');
 Session::remove('_pa_tentativas');
 Session::remove('_pa_ultimo_envio');

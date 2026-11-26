@@ -914,7 +914,7 @@ class AdminController extends Controller
 
             $this->redirect('/admin/fornecedores?filtrar=1');
         } catch (\Throwable $e) {
-            $responderErro('Erro ao emitir recibo: ' . $e->getMessage(), 500);
+            $responderErro($this->mensagemErroSeguro($e, 'Não foi possível emitir o recibo do fornecedor.', 'ADMIN_RECIBO_SALVAR'), 500);
         }
     }
 
@@ -1237,7 +1237,7 @@ class AdminController extends Controller
             Session::setFlash('success', $msg);
             $this->redirect('/admin/alunos');
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao processar importação: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Erro ao processar a importação escolar.', 'ADMIN_IMPORTACAO_ESCOLAR'));
             $this->redirect('/admin/importacao-escolar');
         }
     }
@@ -1583,7 +1583,7 @@ class AdminController extends Controller
             $res = CalendarioEscolar::salvarExcecao($data, $tipo, $descricao, (int)Auth::id());
             Session::setFlash('success', $res['mensagem']);
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao salvar data no calendário: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível salvar a data no calendário.', 'ADMIN_CALENDARIO_SALVAR'));
         }
 
         $this->redirect('/admin/calendario?semana=' . urlencode($data));
@@ -1610,7 +1610,7 @@ class AdminController extends Controller
             CalendarioEscolar::removerExcecao($data);
             Session::setFlash('success', 'Exceção removida com sucesso. A data ' . date('d/m/Y', strtotime($data)) . ' voltou a operar normalmente.');
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao remover data do calendário: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível remover a data do calendário.', 'ADMIN_CALENDARIO_EXCLUIR'));
         }
 
         $this->redirect('/admin/calendario?semana=' . urlencode($data));
@@ -1644,7 +1644,7 @@ class AdminController extends Controller
             $res = CalendarioEscolar::cancelamentoEmergencial($data, $motivo, (int)Auth::id(), Auth::getClientIp());
             Session::setFlash('success', $res['mensagem']);
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Falha ao processar cancelamento emergencial: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível processar o cancelamento emergencial.', 'ADMIN_CALENDARIO_EMERGENCIAL'));
         }
 
         $this->redirect('/admin/calendario?semana=' . urlencode($data));
@@ -1883,7 +1883,7 @@ class AdminController extends Controller
                 Session::setFlash('success', $statusMsg);
             }
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao processar estorno/contestação: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível registrar o estorno/contestação.', 'ADMIN_CONTESTACAO_MANUAL'));
         }
 
         $this->redirect('/admin/contestacoes');
@@ -1940,7 +1940,7 @@ class AdminController extends Controller
 
             Session::setFlash('success', $msg);
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Erro ao processar quitação: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível registrar a quitação.', 'ADMIN_QUITACAO_MED'));
         }
 
         $this->redirect('/admin/contestacoes');

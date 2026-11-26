@@ -9,8 +9,6 @@
 defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 
 $baseUrl = $baseUrl ?? '';
-$nome = $nome ?? 'Responsável';
-$primeiroNome = explode(' ', trim($nome))[0];
 ?>
 
 <div class="auth-header-block text-center mb-3">

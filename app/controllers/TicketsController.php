@@ -322,7 +322,7 @@ class TicketsController extends Controller
             Session::setFlash('success', sprintf('2ª Via emitida com sucesso (Via %d) para o aluno %s!', $ticketAtualizado['numero_via'], $ticketAtualizado['aluno_nome']));
             $this->redirect('/operacional/tickets/imprimir/' . $ticketId);
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Falha ao emitir 2ª via: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível emitir a 2ª via do ticket.', 'TICKET_SEGUNDA_VIA'));
             $this->redirect('/operacional/tickets');
         }
     }

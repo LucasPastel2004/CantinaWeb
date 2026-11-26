@@ -50,8 +50,8 @@ $html = ob_get_clean();
 $passouHome = str_contains($html, 'Colégio Monteiro Lobato') && (str_contains($html, 'Sistema Completo') || str_contains($html, 'Fase'));
 echo "1. Rota GET / -> " . ($passouHome ? "SUCESSO (HTML Renderizado)" : "FALHA") . PHP_EOL;
 
-// 2. Teste da API /api/status via script separado
-$codeApi = '
+// 2. Teste da API /api/status (anônimo enxuto vs autenticado com X-Deploy-Token)
+$codeApiAnon = '
 $_SERVER["REQUEST_METHOD"] = "GET";
 $_SERVER["REQUEST_URI"] = "/api/status";
 $_SERVER["SCRIPT_NAME"] = "/index.php";
@@ -59,10 +59,27 @@ $_SERVER["REMOTE_ADDR"] = "127.0.0.1";
 $_SERVER["HTTP_ACCEPT"] = "application/json";
 require "index.php";
 ';
-$outputApi = shell_exec("php -r " . escapeshellarg($codeApi));
-$jsonApi = json_decode($outputApi, true);
-$passouApi = isset($jsonApi['status']) && $jsonApi['status'] === 'online' && isset($jsonApi['mvc_core']);
-echo "2. Rota GET /api/status -> " . ($passouApi ? "SUCESSO (JSON Válido retornado)" : "FALHA") . PHP_EOL;
+$outputApiAnon = shell_exec("php -r " . escapeshellarg($codeApiAnon));
+$jsonApiAnon = json_decode($outputApiAnon, true);
+
+$cfgSim = require __DIR__ . '/../config/config.php';
+$deployTokenSim = (string)($cfgSim['security']['deploy_token'] ?? $cfgSim['security']['migration_token'] ?? '');
+
+$codeApiAuth = '
+$_SERVER["REQUEST_METHOD"] = "GET";
+$_SERVER["REQUEST_URI"] = "/api/status";
+$_SERVER["SCRIPT_NAME"] = "/index.php";
+$_SERVER["REMOTE_ADDR"] = "127.0.0.1";
+$_SERVER["HTTP_ACCEPT"] = "application/json";
+$_SERVER["HTTP_X_DEPLOY_TOKEN"] = ' . var_export($deployTokenSim, true) . ';
+require "index.php";
+';
+$outputApiAuth = shell_exec("php -r " . escapeshellarg($codeApiAuth));
+$jsonApiAuth = json_decode($outputApiAuth, true);
+$passouApi = isset($jsonApiAnon['status']) && $jsonApiAnon['status'] === 'online'
+          && !isset($jsonApiAnon['php_version']) && !isset($jsonApiAnon['mvc_core'])
+          && isset($jsonApiAuth['opcache_reset']) && isset($jsonApiAuth['mvc_core']);
+echo "2. Rota GET /api/status -> " . ($passouApi ? "SUCESSO (Anônimo enxuto + Token autorizado)" : "FALHA") . PHP_EOL;
 
 // 3. Teste das Rotas de Debug Removidas (/teste/555 e /teste-erro devem retornar 404)
 $codeRotaRemovida = '

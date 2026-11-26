@@ -113,7 +113,7 @@ class DespesasController extends Controller
         } catch (\InvalidArgumentException $e) {
             Session::setFlash('danger', $e->getMessage());
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Ocorreu um erro interno ao salvar a despesa: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Ocorreu um erro interno ao salvar a despesa.', 'DESPESA_SALVAR'));
         }
 
         $competencia = $_POST['competencia_mes_ano'] ?? date('Y-m');
@@ -165,7 +165,7 @@ class DespesasController extends Controller
         } catch (\InvalidArgumentException $e) {
             Session::setFlash('danger', $e->getMessage());
         } catch (\Throwable $e) {
-            Session::setFlash('danger', 'Ocorreu um erro interno ao atualizar a despesa: ' . $e->getMessage());
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Ocorreu um erro interno ao atualizar a despesa.', 'DESPESA_ATUALIZAR'));
         }
 
         $competencia = $_POST['competencia_mes_ano'] ?? date('Y-m');

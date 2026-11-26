@@ -73,7 +73,7 @@ if (empty($categorias) && !empty($produtos)) {
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
             <div class="d-flex align-items-center gap-3">
                 <div class="avatar-circle" style="width: 40px; height: 40px; border-radius: 50%; background: #f8fafc; color: #334155; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; border: 1px solid #cbd5e1;">
-                    <?php echo mb_substr($alunoSelecionado['nome'], 0, 1, 'UTF-8'); ?>
+                    <?php echo htmlspecialchars(mb_substr((string)($alunoSelecionado['nome'] ?? ''), 0, 1, 'UTF-8'), ENT_QUOTES, 'UTF-8'); ?>
                 </div>
                 <div>
                     <h2 class="mb-0" style="font-size: 15px; font-weight: 600; color: #0f172a;">
@@ -251,7 +251,7 @@ if (empty($categorias) && !empty($produtos)) {
                             Já existe um agendamento confirmado para esta data!
                         </h4>
                         <div class="text-secondary" style="font-size: 13px;">
-                            Pedido <code class="code-tag font-tabular"><?php echo $pedidoExistente['codigo_pedido']; ?></code> 
+                            Pedido <code class="code-tag font-tabular"><?php echo htmlspecialchars((string)($pedidoExistente['codigo_pedido'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></code> 
                             &bull; Total: <strong class="font-tabular text-dark">R$ <?php echo number_format($pedidoExistente['valor_total'], 2, ',', '.'); ?></strong>
                             &bull; Status: <code class="code-tag text-uppercase font-tabular" style="font-size: 11px;"><?php echo htmlspecialchars($pedidoExistente['status'], ENT_QUOTES, 'UTF-8'); ?></code>
                         </div>

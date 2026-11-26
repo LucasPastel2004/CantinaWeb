@@ -157,7 +157,12 @@ $isProdutosActive = $isCardapioActive;
     <!-- Rodapé do Dock: Botão de Encerramento de Sessão (Logout) -->
     <div class="dock-footer sidebar-user" style="background-color: #0f172a;">
         <form action="<?php echo $baseUrl; ?>/logout" method="POST" class="d-inline m-0">
-            <?php if (!empty($csrf_field)) echo $csrf_field; ?>
+            <?php
+            if (!class_exists(\App\Core\Session::class)) {
+                require_once __DIR__ . '/../../core/Session.php';
+            }
+            echo \App\Core\Session::csrfField();
+            ?>
             <button type="submit" class="dock-btn btn-dock-logout btn-sidebar-logout" title="Encerrar Sessão (<?php echo htmlspecialchars($user['nome'] ?? 'Operador', ENT_QUOTES, 'UTF-8'); ?>)" aria-label="Encerrar Sessão">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -274,6 +279,13 @@ $isProdutosActive = $isCardapioActive;
                 </a>
             </li>
             <li class="flyout-item nav-item">
+                <a href="<?php echo $baseUrl; ?>/financeiro/recargas-pix" class="nav-link <?php echo ($activeMenu === 'recargas_pix') ? 'active' : ''; ?>">
+                    <span class="nav-bullet">●</span>
+                    <span class="nav-label">Aprovar Recargas Pix</span>
+                </a>
+            </li>
+            <?php if ($isAdmin): ?>
+            <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/relatorios/arrecadacao" class="nav-link <?php echo ($activeMenu === 'arrecadacao' || $activeMenu === 'entradas') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
                     <span class="nav-label">Entradas</span>
@@ -285,13 +297,6 @@ $isProdutosActive = $isCardapioActive;
                     <span class="nav-label">Livro Caixa Diário</span>
                 </a>
             </li>
-            <li class="flyout-item nav-item">
-                <a href="<?php echo $baseUrl; ?>/financeiro/recargas-pix" class="nav-link <?php echo ($activeMenu === 'recargas_pix') ? 'active' : ''; ?>">
-                    <span class="nav-bullet">●</span>
-                    <span class="nav-label">Aprovar Recargas Pix</span>
-                </a>
-            </li>
-            <?php if ($isAdmin): ?>
             <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/financeiro/despesas" class="nav-link <?php echo ($activeMenu === 'despesas') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>

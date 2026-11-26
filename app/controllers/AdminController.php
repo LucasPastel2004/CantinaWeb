@@ -26,8 +26,13 @@ use App\Models\TransacaoCarteira;
 use App\Models\CalendarioEscolar;
 use App\Models\SessaoCaixa;
 use App\Models\Pedido;
+use App\Models\CobrancaPix;
 use App\Services\SpreadsheetService;
 use App\Services\PdfService;
+
+if (!class_exists(CobrancaPix::class)) {
+    require_once __DIR__ . '/../models/CobrancaPix.php';
+}
 
 class AdminController extends Controller
 {
@@ -61,6 +66,14 @@ class AdminController extends Controller
             $totalAlunos = (int)$pdo->query("SELECT COUNT(*) FROM alunos WHERE deleted_at IS NULL AND ativo = 1")->fetchColumn();
         } catch (\Throwable $e) {
             $totalAlunos = 0;
+        }
+
+        // 4.1. Recargas Pix aguardando conferência manual
+        $recargasPixPendentes = 0;
+        try {
+            $recargasPixPendentes = CobrancaPix::contarAguardandoAprovacao();
+        } catch (\Throwable $e) {
+            $recargasPixPendentes = 0;
         }
 
         // 5. Faixa de métricas de alta densidade
@@ -112,6 +125,7 @@ class AdminController extends Controller
             'totalEncomendasTurno' => $totalEncomendasTurno,
             'totalValorCorte'      => $totalValorEstimadoCorte,
             'totalAlunos'          => $totalAlunos,
+            'recargasPixPendentes' => $recargasPixPendentes,
             'statItems'            => $statItems
         ], 'admin');
     }
@@ -182,6 +196,15 @@ class AdminController extends Controller
             'limite_tentativas_login' => max(3, $limiteTentativasLogin),
             'itens_por_pagina'        => max(10, $itensPorPagina)
         ];
+
+        $camposPix = ['pix_chave', 'pix_titular', 'pix_cidade', 'pix_banco', 'pix_instrucoes'];
+        foreach ($camposPix as $campoPix) {
+            if (array_key_exists($campoPix, $_POST)) {
+                $valPix = trim((string)$this->input($campoPix, ''));
+                $maxLen = ($campoPix === 'pix_instrucoes') ? 255 : (($campoPix === 'pix_chave') ? 140 : 100);
+                $dados[$campoPix] = mb_substr($valPix, 0, $maxLen, 'UTF-8');
+            }
+        }
 
         // Processa upload de novo logotipo caso tenha sido enviado
         $novoLogo = $this->uploadImagem('logo', 'logo');

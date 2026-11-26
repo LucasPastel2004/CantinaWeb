@@ -231,8 +231,13 @@ class PdvController extends Controller
             ], $itens, $operadorId, $sessaoCaixaId);
 
             if ($formaPagamento === VendaBalcao::FORMA_PIX_BALCAO && $pixTxid !== '') {
-                CobrancaPix::vincularVendaBalcao($pixTxid, (int)$venda['id']);
-                if ($confirmacaoManual) {
+                if (PixService::isModoManual()) {
+                    CobrancaPix::marcarPagoPdvManual($pixTxid, (int)$venda['id'], $operadorId);
+                } else {
+                    CobrancaPix::vincularVendaBalcao($pixTxid, (int)$venda['id']);
+                }
+
+                if ($confirmacaoManual || PixService::isModoManual()) {
                     try {
                         Auditoria::registrar(
                             $operadorId,
@@ -303,6 +308,10 @@ class PdvController extends Controller
                 'sucesso'            => true,
                 'txid'               => $cobranca['txid'],
                 'provedor'           => $cobranca['provedor'] ?? PixService::getProvedor(),
+                'modo_manual'        => $cobranca['modo_manual'] ?? PixService::isModoManual(),
+                'chave_pix'          => $cobranca['chave_pix'] ?? '',
+                'pix_titular'        => $cobranca['pix_titular'] ?? '',
+                'pix_banco'          => $cobranca['pix_banco'] ?? '',
                 'is_dev'             => PixService::isModoSimulacaoPermitido(),
                 'brcode'             => $cobranca['payload_brcode'],
                 'qr_code_uri'        => $qrCodeUri,

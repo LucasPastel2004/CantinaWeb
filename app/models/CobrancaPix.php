@@ -20,6 +20,9 @@ use App\Services\PixService;
 if (!class_exists(Auth::class)) {
     require_once __DIR__ . '/../core/Auth.php';
 }
+if (!class_exists(Auditoria::class)) {
+    require_once __DIR__ . '/Auditoria.php';
+}
 if (!class_exists(EmailService::class)) {
     require_once __DIR__ . '/../services/EmailService.php';
 }
@@ -40,12 +43,13 @@ class CobrancaPix extends Model
     public const ORIGEM_PORTAL_RECARGA = 'portal_recarga';
     public const ORIGEM_PDV_BALCAO     = 'pdv_balcao';
 
-    public const STATUS_PENDENTE      = 'pendente';
-    public const STATUS_PAGO          = 'pago';
-    public const STATUS_EXPIRADO      = 'expirado';
-    public const STATUS_CANCELADO     = 'cancelado';
-    public const STATUS_REJEITADO     = 'rejeitado';
-    public const STATUS_DEVOLVIDO_MED = 'devolvido_med';
+    public const STATUS_PENDENTE              = 'pendente';
+    public const STATUS_AGUARDANDO_APROVACAO  = 'aguardando_aprovacao';
+    public const STATUS_PAGO                  = 'pago';
+    public const STATUS_EXPIRADO              = 'expirado';
+    public const STATUS_CANCELADO             = 'cancelado';
+    public const STATUS_REJEITADO             = 'rejeitado';
+    public const STATUS_DEVOLVIDO_MED         = 'devolvido_med';
 
     private static ?bool $tabelaExisteCache = null;
 
@@ -169,6 +173,18 @@ class CobrancaPix extends Model
     }
 
     /**
+     * Localiza uma cobrança pelo ID primário
+     */
+    public static function buscarPorId(int $id): ?array
+    {
+        if ($id <= 0 || !self::tabelaExiste()) {
+            return null;
+        }
+
+        return self::fetchOne("SELECT * FROM cobrancas_pix WHERE id = :id LIMIT 1", ['id' => $id]);
+    }
+
+    /**
      * Localiza uma cobrança pelo txid interno
      */
     public static function buscarPorTxid(string $txid): ?array
@@ -246,6 +262,14 @@ class CobrancaPix extends Model
             'venda_balcao_id',
             'payload_resposta_json',
             'gateway_payment_id',
+            'comprovante_path',
+            'comprovante_nome_original',
+            'comprovante_mime',
+            'observacao_pagador',
+            'informado_pago_em',
+            'aprovado_por',
+            'analisado_em',
+            'motivo_rejeicao',
         ];
 
         foreach ($camposPermitidos as $campo) {
@@ -280,6 +304,807 @@ class CobrancaPix extends Model
                 'txid' => $txid,
             ]
         ) > 0;
+    }
+
+    /**
+     * Marca como paga e auditada uma cobrança Pix do PDV Balcão em modo 100% manual
+     */
+    public static function marcarPagoPdvManual(string $txid, int $vendaBalcaoId, int $operadorId): bool
+    {
+        $txid = trim($txid);
+        if ($txid === '' || $vendaBalcaoId <= 0 || !self::tabelaExiste()) {
+            return false;
+        }
+
+        $pdo = self::getPdo();
+        $stmt = $pdo->prepare(
+            "UPDATE cobrancas_pix
+             SET status = 'pago',
+                 pago_em = COALESCE(pago_em, NOW()),
+                 analisado_em = NOW(),
+                 aprovado_por = :op,
+                 venda_balcao_id = :vid,
+                 updated_at = NOW()
+             WHERE txid = :txid
+               AND origem = :origem"
+        );
+        $stmt->execute([
+            'op'     => $operadorId > 0 ? $operadorId : null,
+            'vid'    => $vendaBalcaoId,
+            'txid'   => $txid,
+            'origem' => self::ORIGEM_PDV_BALCAO,
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Conta quantas recargas Pix do Portal da Família aguardam conferência manual
+     */
+    public static function contarAguardandoAprovacao(): int
+    {
+        try {
+            if (!self::tabelaExiste()) {
+                return 0;
+            }
+            $total = self::fetchColumn(
+                "SELECT COUNT(*) FROM cobrancas_pix WHERE origem = :origem AND status = :status",
+                [
+                    'origem' => self::ORIGEM_PORTAL_RECARGA,
+                    'status' => self::STATUS_AGUARDANDO_APROVACAO,
+                ]
+            );
+            return (int)$total;
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Lista as últimas solicitações Pix da conta familiar para acompanhamento no Portal
+     */
+    public static function listarRecentesPorResponsavel(int $contaFamiliarId, int $limite = 10): array
+    {
+        if ($contaFamiliarId <= 0 || !self::tabelaExiste()) {
+            return [];
+        }
+
+        $lim = max(1, min(50, $limite));
+        return self::fetchAll(
+            "SELECT cp.*, u.nome AS analisado_por_nome
+             FROM cobrancas_pix cp
+             LEFT JOIN usuarios u ON u.id = cp.aprovado_por
+             WHERE cp.responsavel_id = :rid
+               AND cp.origem = :origem
+             ORDER BY cp.id DESC
+             LIMIT {$lim}",
+            [
+                'rid'    => $contaFamiliarId,
+                'origem' => self::ORIGEM_PORTAL_RECARGA,
+            ]
+        );
+    }
+
+    /**
+     * Registra o aviso manual "Já fiz o Pix" (e comprovante opcional) enviado pelo responsável
+     */
+    public static function informarPagamentoManual(
+        string $txid,
+        int $contaFamiliarId,
+        ?array $comprovante = null,
+        ?string $observacao = null
+    ): array {
+        $txid = trim($txid);
+        if ($txid === '' || $contaFamiliarId <= 0) {
+            throw new \InvalidArgumentException('Parâmetros inválidos para informar pagamento Pix.');
+        }
+
+        if (!self::tabelaExiste()) {
+            throw new \RuntimeException('Tabela de cobranças Pix indisponível.');
+        }
+
+        $pdo = self::getPdo();
+        $iniciouTransacao = false;
+        if (!$pdo->inTransaction()) {
+            $pdo->beginTransaction();
+            $iniciouTransacao = true;
+        }
+
+        $antigoComprovante = null;
+
+        try {
+            $stmtLock = $pdo->prepare("SELECT * FROM cobrancas_pix WHERE txid = :txid FOR UPDATE");
+            $stmtLock->execute(['txid' => $txid]);
+            $cobranca = $stmtLock->fetch(\PDO::FETCH_ASSOC) ?: null;
+
+            if (!$cobranca || ($cobranca['origem'] ?? '') !== self::ORIGEM_PORTAL_RECARGA) {
+                throw new \DomainException('Solicitação de recarga Pix não localizada.');
+            }
+
+            $respModel = new Responsavel();
+            $donoFamilia = !empty($cobranca['responsavel_id'])
+                ? $respModel->getContaFamiliarId((int)$cobranca['responsavel_id'])
+                : 0;
+            if ($donoFamilia !== $contaFamiliarId) {
+                throw new \DomainException('Acesso negado a esta solicitação Pix.');
+            }
+
+            $statusAtual = (string)($cobranca['status'] ?? '');
+            if ($statusAtual === self::STATUS_PAGO) {
+                if ($iniciouTransacao) {
+                    $pdo->commit();
+                }
+                return [
+                    'sucesso'   => true,
+                    'ja_pago'   => true,
+                    'status'    => self::STATUS_PAGO,
+                    'cobranca'  => $cobranca,
+                    'mensagem'  => 'Esta recarga Pix já foi aprovada e creditada na carteira.',
+                ];
+            }
+
+            if (in_array($statusAtual, [self::STATUS_CANCELADO, self::STATUS_REJEITADO, self::STATUS_DEVOLVIDO_MED], true)) {
+                throw new \DomainException('Esta cobrança Pix foi encerrada. Por favor, gere um novo código Pix.');
+            }
+
+            $obsLimpa = $observacao !== null ? mb_substr(trim($observacao), 0, 255, 'UTF-8') : null;
+            if ($obsLimpa === '') {
+                $obsLimpa = null;
+            }
+
+            $sets = [
+                'status = :status',
+                'informado_pago_em = COALESCE(informado_pago_em, NOW())',
+                'updated_at = NOW()',
+            ];
+            $params = [
+                'status' => self::STATUS_AGUARDANDO_APROVACAO,
+                'txid'   => $txid,
+            ];
+
+            if ($obsLimpa !== null) {
+                $sets[] = 'observacao_pagador = :obs';
+                $params['obs'] = $obsLimpa;
+            }
+
+            if ($comprovante !== null && !empty($comprovante['path'])) {
+                if (!empty($cobranca['comprovante_path']) && $cobranca['comprovante_path'] !== $comprovante['path']) {
+                    $antigoComprovante = (string)$cobranca['comprovante_path'];
+                }
+                $sets[] = 'comprovante_path = :comp_path';
+                $sets[] = 'comprovante_nome_original = :comp_nome';
+                $sets[] = 'comprovante_mime = :comp_mime';
+                $params['comp_path'] = mb_substr((string)$comprovante['path'], 0, 255, 'UTF-8');
+                $params['comp_nome'] = mb_substr((string)($comprovante['nome_original'] ?? 'comprovante'), 0, 255, 'UTF-8');
+                $params['comp_mime'] = mb_substr((string)($comprovante['mime'] ?? 'application/octet-stream'), 0, 100, 'UTF-8');
+            }
+
+            $stmtUp = $pdo->prepare("UPDATE cobrancas_pix SET " . implode(', ', $sets) . " WHERE txid = :txid");
+            $stmtUp->execute($params);
+
+            $cobrancaAtualizada = self::buscarPorTxid($txid);
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        // Remove arquivo anterior substituído somente após o commit
+        if ($antigoComprovante !== null) {
+            self::removerArquivoComprovanteSeguro($antigoComprovante);
+        }
+
+        self::garantirPixService();
+        $cobrancaCache = PixService::obterCobrancaCache($txid);
+        if ($cobrancaCache) {
+            $cobrancaCache['status'] = self::STATUS_AGUARDANDO_APROVACAO;
+            $cobrancaCache['informado_pago_em'] = $cobrancaAtualizada['informado_pago_em'] ?? date('Y-m-d H:i:s');
+            $cobrancaCache['tem_comprovante'] = !empty($cobrancaAtualizada['comprovante_path']);
+            PixService::salvarCobrancaCache($txid, $cobrancaCache);
+        }
+
+        PixService::limparPendenciaSessaoEPonteiro($contaFamiliarId);
+
+        Auth::logSecurityEvent('pix_manual_informado', $txid, [
+            'txid'            => $txid,
+            'responsavel_id'  => $contaFamiliarId,
+            'tem_comprovante' => !empty($cobrancaAtualizada['comprovante_path']),
+        ]);
+
+        return [
+            'sucesso'         => true,
+            'ja_pago'         => false,
+            'status'          => self::STATUS_AGUARDANDO_APROVACAO,
+            'txid'            => $txid,
+            'tem_comprovante' => !empty($cobrancaAtualizada['comprovante_path']),
+            'cobranca'        => $cobrancaAtualizada,
+            'mensagem'        => 'Aviso enviado com sucesso! A cantina conferirá o Pix no Nubank e liberará o saldo na carteira.',
+        ];
+    }
+
+    /**
+     * Aprova manualmente uma recarga Pix após conferência no extrato bancário (Nubank)
+     * Garante atomicidade contábil e idempotência estrita via FOR UPDATE.
+     */
+    public static function aprovarManual(
+        int $cobrancaId,
+        int $operadorId,
+        ?float $valorConfirmado = null,
+        ?string $observacaoOperador = null
+    ): array {
+        if ($cobrancaId <= 0) {
+            throw new \InvalidArgumentException('Identificador da solicitação Pix inválido.');
+        }
+
+        if (!self::tabelaExiste()) {
+            throw new \RuntimeException('Tabela de cobranças Pix indisponível.');
+        }
+
+        $pdo = self::getPdo();
+        $iniciouTransacao = false;
+        if (!$pdo->inTransaction()) {
+            $pdo->beginTransaction();
+            $iniciouTransacao = true;
+        }
+
+        $transacao = null;
+        $cobranca = null;
+        $valorEfetivo = 0.0;
+        $valorOriginal = 0.0;
+
+        try {
+            $stmtLock = $pdo->prepare("SELECT * FROM cobrancas_pix WHERE id = :id FOR UPDATE");
+            $stmtLock->execute(['id' => $cobrancaId]);
+            $cobranca = $stmtLock->fetch(\PDO::FETCH_ASSOC) ?: null;
+
+            if (!$cobranca || ($cobranca['origem'] ?? '') !== self::ORIGEM_PORTAL_RECARGA) {
+                throw new \DomainException('Solicitação de recarga Pix não encontrada.');
+            }
+
+            $txid = (string)$cobranca['txid'];
+            $statusAtual = (string)($cobranca['status'] ?? '');
+
+            // 1. Idempotência estrita na cobrança
+            if ($statusAtual === self::STATUS_PAGO) {
+                $transacao = TransacaoCarteira::buscarPorReferencia($txid);
+                if ($iniciouTransacao) {
+                    $pdo->commit();
+                }
+
+                return [
+                    'sucesso'       => true,
+                    'ja_processado' => true,
+                    'status'        => self::STATUS_PAGO,
+                    'valor'         => (float)$cobranca['valor'],
+                    'transacao'     => $transacao,
+                    'cobranca'      => $cobranca,
+                ];
+            }
+
+            if (in_array($statusAtual, [self::STATUS_CANCELADO, self::STATUS_REJEITADO, self::STATUS_DEVOLVIDO_MED], true)) {
+                throw new \DomainException("Não é possível aprovar uma cobrança com status '{$statusAtual}'.");
+            }
+
+            // 2. Idempotência secundária no livro-razão da carteira
+            $stmtTx = $pdo->prepare("SELECT * FROM transacoes_carteira WHERE referencia_id = :ref LIMIT 1 FOR UPDATE");
+            $stmtTx->execute(['ref' => $txid]);
+            $txExistente = $stmtTx->fetch(\PDO::FETCH_ASSOC) ?: null;
+
+            if ($txExistente) {
+                $stmtSync = $pdo->prepare(
+                    "UPDATE cobrancas_pix
+                     SET status = 'pago',
+                         pago_em = COALESCE(pago_em, :pago_em),
+                         analisado_em = COALESCE(analisado_em, NOW()),
+                         aprovado_por = COALESCE(aprovado_por, :op),
+                         transacao_carteira_id = COALESCE(transacao_carteira_id, :tx_id),
+                         motivo_rejeicao = NULL,
+                         updated_at = NOW()
+                     WHERE id = :id"
+                );
+                $stmtSync->execute([
+                    'pago_em' => $txExistente['created_at'] ?? date('Y-m-d H:i:s'),
+                    'op'      => $operadorId > 0 ? $operadorId : null,
+                    'tx_id'   => (int)$txExistente['id'],
+                    'id'      => $cobrancaId,
+                ]);
+                $cobranca = self::buscarPorId($cobrancaId);
+
+                if ($iniciouTransacao) {
+                    $pdo->commit();
+                }
+
+                self::garantirPixService();
+                PixService::sincronizarCachePago($txid, [
+                    'responsavel_id' => (int)$txExistente['responsavel_id'],
+                    'valor'          => (float)$txExistente['valor'],
+                    'pago_em'        => $txExistente['created_at'] ?? date('Y-m-d H:i:s'),
+                    'transacao_id'   => (int)$txExistente['id'],
+                    'origem'         => self::ORIGEM_PORTAL_RECARGA,
+                ]);
+
+                return [
+                    'sucesso'       => true,
+                    'ja_processado' => true,
+                    'status'        => self::STATUS_PAGO,
+                    'valor'         => (float)$txExistente['valor'],
+                    'transacao'     => $txExistente,
+                    'cobranca'      => $cobranca,
+                ];
+            }
+
+            $responsavelId = (int)($cobranca['responsavel_id'] ?? 0);
+            if ($responsavelId <= 0) {
+                throw new \DomainException('Responsável não identificado para liquidação da recarga Pix.');
+            }
+
+            $valorOriginal = round((float)$cobranca['valor'], 2);
+            $valorEfetivo = ($valorConfirmado !== null && $valorConfirmado > 0)
+                ? round($valorConfirmado, 2)
+                : $valorOriginal;
+
+            if ($valorEfetivo <= 0 || $valorEfetivo > 5000.00) {
+                throw new \InvalidArgumentException('O valor confirmado para crédito deve estar entre R$ 0,01 e R$ 5.000,00.');
+            }
+
+            $descricao = sprintf('Recarga Pix Manual (Conferida) - Ref: %s', $txid);
+            $transacao = TransacaoCarteira::creditar(
+                $responsavelId,
+                $valorEfetivo,
+                TransacaoCarteira::TIPO_RECARGA_PIX,
+                $descricao,
+                $txid,
+                null,
+                $operadorId > 0 ? $operadorId : null
+            );
+
+            $agoraFmt = date('Y-m-d H:i:s');
+            $stmtUp = $pdo->prepare(
+                "UPDATE cobrancas_pix
+                 SET status = 'pago',
+                     valor = :valor,
+                     pago_em = :pago_em,
+                     analisado_em = :analisado_em,
+                     aprovado_por = :op,
+                     transacao_carteira_id = :tx_id,
+                     motivo_rejeicao = NULL,
+                     updated_at = NOW()
+                 WHERE id = :id"
+            );
+            $stmtUp->execute([
+                'valor'        => $valorEfetivo,
+                'pago_em'      => $agoraFmt,
+                'analisado_em' => $agoraFmt,
+                'op'           => $operadorId > 0 ? $operadorId : null,
+                'tx_id'        => (int)$transacao['id'],
+                'id'           => $cobrancaId,
+            ]);
+
+            $partesJustificativa = [
+                sprintf('Aprovação manual de recarga Pix (Ref: %s) no valor de R$ %s', $txid, number_format($valorEfetivo, 2, ',', '.')),
+            ];
+            if (abs($valorEfetivo - $valorOriginal) > 0.009) {
+                $partesJustificativa[] = sprintf('Valor ajustado de R$ %s para R$ %s após conferência bancária', number_format($valorOriginal, 2, ',', '.'), number_format($valorEfetivo, 2, ',', '.'));
+            }
+            $obsOp = trim((string)($observacaoOperador ?? ''));
+            if ($obsOp !== '') {
+                $partesJustificativa[] = 'Obs: ' . $obsOp;
+            }
+
+            if ($operadorId > 0) {
+                Auditoria::registrar(
+                    $operadorId,
+                    Auditoria::ACAO_APROVACAO_PIX_MANUAL,
+                    'cobrancas_pix',
+                    $cobrancaId,
+                    implode(' | ', $partesJustificativa),
+                    Auth::getClientIp()
+                );
+            }
+
+            $cobranca = self::buscarPorId($cobrancaId);
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        // Pós-commit: sincroniza cache, registra log de segurança e envia e-mail ao responsável
+        $txid = (string)$cobranca['txid'];
+        self::garantirPixService();
+        PixService::sincronizarCachePago($txid, [
+            'responsavel_id' => (int)($transacao['responsavel_id'] ?? $cobranca['responsavel_id']),
+            'valor'          => $valorEfetivo,
+            'pago_em'        => $cobranca['pago_em'] ?? date('Y-m-d H:i:s'),
+            'transacao_id'   => (int)($transacao['id'] ?? 0),
+            'origem'         => self::ORIGEM_PORTAL_RECARGA,
+        ]);
+
+        Auth::logSecurityEvent('pix_aprovacao_manual', $txid, [
+            'cobranca_id'      => $cobrancaId,
+            'txid'             => $txid,
+            'operador_id'      => $operadorId,
+            'responsavel_id'   => (int)($transacao['responsavel_id'] ?? 0),
+            'valor_solicitado' => $valorOriginal,
+            'valor_aprovado'   => $valorEfetivo,
+            'saldo_resultante' => $transacao['saldo_resultante'] ?? null,
+        ]);
+
+        $titularId = (int)($transacao['responsavel_id'] ?? 0);
+        if ($titularId > 0) {
+            $resp = Responsavel::fetchOne(
+                "SELECT nome, email FROM responsaveis WHERE id = :id LIMIT 1",
+                ['id' => $titularId]
+            );
+            if ($resp && !empty($resp['email'])) {
+                try {
+                    (new EmailService())->sendRecargaConfirmada(
+                        $resp['email'],
+                        $valorEfetivo,
+                        (float)($transacao['saldo_resultante'] ?? 0),
+                        $resp['nome'] ?? ''
+                    );
+                } catch (\Throwable $we) {
+                    error_log('[EMAIL_APROVACAO_PIX_ERROR] ' . $we->getMessage());
+                }
+            }
+        }
+
+        return [
+            'sucesso'       => true,
+            'ja_processado' => false,
+            'status'        => self::STATUS_PAGO,
+            'valor'         => $valorEfetivo,
+            'transacao'     => $transacao,
+            'cobranca'      => $cobranca,
+        ];
+    }
+
+    /**
+     * Rejeita manualmente uma solicitação de recarga Pix após conferência bancária
+     */
+    public static function rejeitarManual(int $cobrancaId, int $operadorId, string $motivo): array
+    {
+        if ($cobrancaId <= 0) {
+            throw new \InvalidArgumentException('Identificador da solicitação Pix inválido.');
+        }
+
+        $motivoLimpo = mb_substr(trim($motivo), 0, 255, 'UTF-8');
+        if (mb_strlen($motivoLimpo, 'UTF-8') < 5) {
+            throw new \InvalidArgumentException('Informe um motivo com pelo menos 5 caracteres para rejeitar a solicitação.');
+        }
+
+        if (!self::tabelaExiste()) {
+            throw new \RuntimeException('Tabela de cobranças Pix indisponível.');
+        }
+
+        $pdo = self::getPdo();
+        $iniciouTransacao = false;
+        if (!$pdo->inTransaction()) {
+            $pdo->beginTransaction();
+            $iniciouTransacao = true;
+        }
+
+        $cobranca = null;
+
+        try {
+            $stmtLock = $pdo->prepare("SELECT * FROM cobrancas_pix WHERE id = :id FOR UPDATE");
+            $stmtLock->execute(['id' => $cobrancaId]);
+            $cobranca = $stmtLock->fetch(\PDO::FETCH_ASSOC) ?: null;
+
+            if (!$cobranca || ($cobranca['origem'] ?? '') !== self::ORIGEM_PORTAL_RECARGA) {
+                throw new \DomainException('Solicitação de recarga Pix não encontrada.');
+            }
+
+            $statusAtual = (string)($cobranca['status'] ?? '');
+            if (in_array($statusAtual, [self::STATUS_PAGO, self::STATUS_DEVOLVIDO_MED], true)) {
+                throw new \DomainException('Não é possível rejeitar uma recarga Pix que já foi aprovada ou liquidada.');
+            }
+
+            $txid = (string)$cobranca['txid'];
+            $stmtUp = $pdo->prepare(
+                "UPDATE cobrancas_pix
+                 SET status = 'rejeitado',
+                     aprovado_por = :op,
+                     analisado_em = NOW(),
+                     motivo_rejeicao = :motivo,
+                     updated_at = NOW()
+                 WHERE id = :id"
+            );
+            $stmtUp->execute([
+                'op'     => $operadorId > 0 ? $operadorId : null,
+                'motivo' => $motivoLimpo,
+                'id'     => $cobrancaId,
+            ]);
+
+            if ($operadorId > 0) {
+                Auditoria::registrar(
+                    $operadorId,
+                    Auditoria::ACAO_REJEICAO_PIX_MANUAL,
+                    'cobrancas_pix',
+                    $cobrancaId,
+                    sprintf('Rejeição manual de recarga Pix (Ref: %s): %s', $txid, $motivoLimpo),
+                    Auth::getClientIp()
+                );
+            }
+
+            $cobranca = self::buscarPorId($cobrancaId);
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $txid = (string)$cobranca['txid'];
+        $respId = (int)($cobranca['responsavel_id'] ?? 0);
+
+        self::garantirPixService();
+        $cobrancaCache = PixService::obterCobrancaCache($txid);
+        if ($cobrancaCache) {
+            $cobrancaCache['status'] = self::STATUS_REJEITADO;
+            $cobrancaCache['motivo_rejeicao'] = $motivoLimpo;
+            PixService::salvarCobrancaCache($txid, $cobrancaCache);
+        }
+        PixService::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
+
+        Auth::logSecurityEvent('pix_rejeicao_manual', $txid, [
+            'cobranca_id'    => $cobrancaId,
+            'txid'           => $txid,
+            'operador_id'    => $operadorId,
+            'responsavel_id' => $respId,
+            'motivo'         => $motivoLimpo,
+        ]);
+
+        if ($respId > 0) {
+            $resp = Responsavel::fetchOne(
+                "SELECT nome, email FROM responsaveis WHERE id = :id LIMIT 1",
+                ['id' => $respId]
+            );
+            if ($resp && !empty($resp['email'])) {
+                try {
+                    (new EmailService())->sendRecargaRejeitada(
+                        $resp['email'],
+                        (float)$cobranca['valor'],
+                        $motivoLimpo,
+                        $resp['nome'] ?? ''
+                    );
+                } catch (\Throwable $we) {
+                    error_log('[EMAIL_REJEICAO_PIX_ERROR] ' . $we->getMessage());
+                }
+            }
+        }
+
+        return [
+            'sucesso'  => true,
+            'status'   => self::STATUS_REJEITADO,
+            'motivo'   => $motivoLimpo,
+            'cobranca' => $cobranca,
+        ];
+    }
+
+    /**
+     * Lista solicitações de recarga Pix do Portal para conferência no Painel Financeiro
+     * (Respeita estritamente ATTR_EMULATE_PREPARES => false sem repetir placeholders)
+     */
+    public static function listarParaAprovacao(array $filtros = [], int $pagina = 1, int $porPagina = 25): array
+    {
+        $contadoresVazios = [
+            'aguardando_aprovacao' => 0,
+            'valor_aguardando'     => 0.0,
+            'pendente'             => 0,
+            'aprovadas_hoje_qtd'   => 0,
+            'aprovadas_hoje_valor' => 0.0,
+        ];
+
+        if (!self::tabelaExiste()) {
+            return [
+                'itens'         => [],
+                'total'         => 0,
+                'pagina'        => 1,
+                'por_pagina'    => $porPagina,
+                'total_paginas' => 1,
+                'contadores'    => $contadoresVazios,
+            ];
+        }
+
+        $pdo = self::getPdo();
+
+        // 1. Contadores rápidos da fila
+        $stmtStats = $pdo->prepare(
+            "SELECT
+                SUM(CASE WHEN status = 'aguardando_aprovacao' THEN 1 ELSE 0 END) AS aguardando_qtd,
+                COALESCE(SUM(CASE WHEN status = 'aguardando_aprovacao' THEN valor ELSE 0 END), 0) AS aguardando_valor,
+                SUM(CASE WHEN status = 'pendente' AND expira_em > NOW() THEN 1 ELSE 0 END) AS pendentes_qtd,
+                SUM(CASE WHEN status = 'pago' AND DATE(pago_em) = CURDATE() THEN 1 ELSE 0 END) AS aprovadas_hoje_qtd,
+                COALESCE(SUM(CASE WHEN status = 'pago' AND DATE(pago_em) = CURDATE() THEN valor ELSE 0 END), 0) AS aprovadas_hoje_valor
+             FROM cobrancas_pix
+             WHERE origem = :origem"
+        );
+        $stmtStats->execute(['origem' => self::ORIGEM_PORTAL_RECARGA]);
+        $statsRow = $stmtStats->fetch(\PDO::FETCH_ASSOC) ?: [];
+
+        $contadores = [
+            'aguardando_aprovacao' => (int)($statsRow['aguardando_qtd'] ?? 0),
+            'valor_aguardando'     => (float)($statsRow['aguardando_valor'] ?? 0.0),
+            'pendente'             => (int)($statsRow['pendentes_qtd'] ?? 0),
+            'aprovadas_hoje_qtd'   => (int)($statsRow['aprovadas_hoje_qtd'] ?? 0),
+            'aprovadas_hoje_valor' => (float)($statsRow['aprovadas_hoje_valor'] ?? 0.0),
+        ];
+
+        // 2. Filtros dinâmicos (sem repetição de placeholders)
+        $statusFiltro = trim((string)($filtros['status'] ?? self::STATUS_AGUARDANDO_APROVACAO));
+        $statusValidos = ['aguardando_aprovacao', 'pendente', 'pago', 'rejeitado', 'expirado', 'cancelado', 'todos'];
+        if (!in_array($statusFiltro, $statusValidos, true)) {
+            $statusFiltro = self::STATUS_AGUARDANDO_APROVACAO;
+        }
+
+        $busca = trim((string)($filtros['busca'] ?? ''));
+        $dataInicio = trim((string)($filtros['data_inicio'] ?? ''));
+        $dataFim = trim((string)($filtros['data_fim'] ?? ''));
+
+        $where = ['cp.origem = :origem'];
+        $params = ['origem' => self::ORIGEM_PORTAL_RECARGA];
+
+        if ($statusFiltro !== 'todos') {
+            $where[] = 'cp.status = :status';
+            $params['status'] = $statusFiltro;
+        }
+
+        if ($busca !== '') {
+            $like = '%' . $busca . '%';
+            $where[] = "(
+                r.nome LIKE :busca1
+                OR r.cpf LIKE :busca2
+                OR cp.txid LIKE :busca3
+                OR EXISTS (
+                    SELECT 1 FROM alunos a2
+                    WHERE a2.responsavel_id = cp.responsavel_id
+                      AND a2.deleted_at IS NULL
+                      AND (a2.nome LIKE :busca4 OR a2.matricula LIKE :busca5)
+                )
+            )";
+            $params['busca1'] = $like;
+            $params['busca2'] = $like;
+            $params['busca3'] = $like;
+            $params['busca4'] = $like;
+            $params['busca5'] = $like;
+        }
+
+        if ($dataInicio !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dataInicio)) {
+            $where[] = 'DATE(COALESCE(cp.informado_pago_em, cp.created_at)) >= :data_ini';
+            $params['data_ini'] = $dataInicio;
+        }
+
+        if ($dataFim !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dataFim)) {
+            $where[] = 'DATE(COALESCE(cp.informado_pago_em, cp.created_at)) <= :data_fim';
+            $params['data_fim'] = $dataFim;
+        }
+
+        $whereSql = implode(' AND ', $where);
+        $joinsSql = "FROM cobrancas_pix cp
+                     LEFT JOIN responsaveis r ON r.id = cp.responsavel_id
+                     LEFT JOIN responsaveis ra ON ra.id = cp.autor_responsavel_id
+                     LEFT JOIN usuarios u ON u.id = cp.aprovado_por";
+
+        $stmtCount = $pdo->prepare("SELECT COUNT(*) {$joinsSql} WHERE {$whereSql}");
+        $stmtCount->execute($params);
+        $total = (int)$stmtCount->fetchColumn();
+
+        $porPagina = max(5, min(100, $porPagina));
+        $totalPaginas = max(1, (int)ceil($total / $porPagina));
+        $pagina = max(1, min($totalPaginas, $pagina));
+        $offset = ($pagina - 1) * $porPagina;
+
+        $orderBy = ($statusFiltro === self::STATUS_AGUARDANDO_APROVACAO)
+            ? 'COALESCE(cp.informado_pago_em, cp.created_at) ASC, cp.id ASC'
+            : "CASE WHEN cp.status = 'aguardando_aprovacao' THEN 0 ELSE 1 END ASC, COALESCE(cp.analisado_em, cp.informado_pago_em, cp.created_at) DESC, cp.id DESC";
+
+        $sqlLista = "SELECT
+                        cp.*,
+                        r.nome AS responsavel_nome,
+                        r.cpf AS responsavel_cpf,
+                        r.email AS responsavel_email,
+                        r.whatsapp AS responsavel_whatsapp,
+                        ra.nome AS autor_nome,
+                        u.nome AS analisado_por_nome,
+                        (
+                            SELECT GROUP_CONCAT(a.nome ORDER BY a.nome SEPARATOR ', ')
+                            FROM alunos a
+                            WHERE a.responsavel_id = cp.responsavel_id
+                              AND a.deleted_at IS NULL
+                              AND a.ativo = 1
+                        ) AS dependentes_nomes
+                     {$joinsSql}
+                     WHERE {$whereSql}
+                     ORDER BY {$orderBy}
+                     LIMIT {$porPagina} OFFSET {$offset}";
+
+        $stmtLista = $pdo->prepare($sqlLista);
+        $stmtLista->execute($params);
+        $itens = $stmtLista->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+
+        return [
+            'itens'         => $itens,
+            'total'         => $total,
+            'pagina'        => $pagina,
+            'por_pagina'    => $porPagina,
+            'total_paginas' => $totalPaginas,
+            'contadores'    => $contadores,
+        ];
+    }
+
+    /**
+     * Resolve e valida com segurança um arquivo de comprovante Pix privado no disco
+     */
+    public static function resolverArquivoComprovante(array $cobrancaDb): ?array
+    {
+        $nomeRel = basename(trim((string)($cobrancaDb['comprovante_path'] ?? '')));
+        if ($nomeRel === '') {
+            return null;
+        }
+
+        $baseDir = realpath(__DIR__ . '/../../storage/uploads/private/comprovantes_pix');
+        $caminhoReal = $baseDir !== false ? realpath($baseDir . DIRECTORY_SEPARATOR . $nomeRel) : false;
+
+        if ($baseDir === false || $caminhoReal === false || !str_starts_with($caminhoReal, $baseDir . DIRECTORY_SEPARATOR) || !is_file($caminhoReal)) {
+            return null;
+        }
+
+        $mimesSeguros = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+        $mime = (string)($cobrancaDb['comprovante_mime'] ?? '');
+        if (!in_array($mime, $mimesSeguros, true)) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = $finfo ? (string)finfo_file($finfo, $caminhoReal) : 'application/octet-stream';
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+        }
+        if (!in_array($mime, $mimesSeguros, true)) {
+            $mime = 'application/octet-stream';
+        }
+
+        $nomeLimpo = preg_replace('/[^A-Za-z0-9._-]/', '_', basename((string)($cobrancaDb['comprovante_nome_original'] ?? $nomeRel)));
+
+        return [
+            'caminho'       => $caminhoReal,
+            'mime'          => $mime,
+            'nome_download' => $nomeLimpo,
+            'tamanho'       => (int)filesize($caminhoReal),
+        ];
+    }
+
+    /**
+     * Remove arquivo de comprovante privado antigo somente dentro do diretório seguro permitido
+     */
+    private static function removerArquivoComprovanteSeguro(string $nomeRelativo): void
+    {
+        $baseDir = realpath(__DIR__ . '/../../storage/uploads/private/comprovantes_pix');
+        if ($baseDir === false) {
+            return;
+        }
+        $nomeSeguro = basename(trim($nomeRelativo));
+        if ($nomeSeguro === '' || $nomeSeguro === '.' || $nomeSeguro === '..') {
+            return;
+        }
+        $caminho = realpath($baseDir . DIRECTORY_SEPARATOR . $nomeSeguro);
+        if ($caminho !== false && str_starts_with($caminho, $baseDir . DIRECTORY_SEPARATOR) && is_file($caminho)) {
+            @unlink($caminho);
+        }
     }
 
     /**
@@ -336,6 +1161,7 @@ class CobrancaPix extends Model
                     $pdo->commit();
                 }
 
+                self::garantirPixService();
                 PixService::sincronizarCachePago($txid, [
                     'responsavel_id' => $cobranca['responsavel_id'] ?? $responsavelFallbackId,
                     'valor'          => (float)$cobranca['valor'],
@@ -386,6 +1212,7 @@ class CobrancaPix extends Model
                         $pdo->commit();
                     }
 
+                    self::garantirPixService();
                     PixService::sincronizarCachePago($txid, [
                         'responsavel_id' => (int)$txExistente['responsavel_id'],
                         'valor'          => (float)$txExistente['valor'],
@@ -498,6 +1325,7 @@ class CobrancaPix extends Model
         }
 
         // Pós-commit: sincroniza cache local, registra logs e envia e-mail
+        self::garantirPixService();
         PixService::sincronizarCachePago($txid, [
             'responsavel_id' => $transacao['responsavel_id'] ?? ($cobranca['responsavel_id'] ?? $responsavelFallbackId ?? 0),
             'valor'          => $valorEfetivo,
@@ -562,6 +1390,7 @@ class CobrancaPix extends Model
     {
         $validos = [
             self::STATUS_PENDENTE,
+            self::STATUS_AGUARDANDO_APROVACAO,
             self::STATUS_PAGO,
             self::STATUS_EXPIRADO,
             self::STATUS_CANCELADO,
@@ -570,5 +1399,16 @@ class CobrancaPix extends Model
         ];
         $limpo = strtolower(trim($status));
         return in_array($limpo, $validos, true) ? $limpo : self::STATUS_PENDENTE;
+    }
+
+    /**
+     * Garante carregamento tardio de PixService apenas quando necessário (sem ciclo em load-time)
+     */
+    private static function garantirPixService(): void
+    {
+        if (!class_exists(PixService::class)) {
+            $path = realpath(__DIR__ . '/../services/PixService.php') ?: (__DIR__ . '/../services/PixService.php');
+            require_once $path;
+        }
     }
 }

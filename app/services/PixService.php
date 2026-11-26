@@ -22,6 +22,9 @@ use App\Models\TransacaoCarteira;
 if (!class_exists(CobrancaPix::class)) {
     require_once __DIR__ . '/../models/CobrancaPix.php';
 }
+if (!class_exists(Configuracao::class)) {
+    require_once __DIR__ . '/../models/Configuracao.php';
+}
 if (!class_exists(Responsavel::class)) {
     require_once __DIR__ . '/../models/Responsavel.php';
 }
@@ -89,13 +92,29 @@ class PixService
     }
 
     /**
-     * Retorna o provedor Pix ativo ('mercado_pago', 'efi', 'mock')
+     * Retorna o provedor Pix ativo ('manual', 'mercado_pago', 'efi', 'mock')
      */
     public static function getProvedor(): string
     {
         $config = self::getConfig();
-        $provedor = strtolower(trim((string)($config['provedor'] ?? 'mock')));
-        return $provedor !== '' ? $provedor : 'mock';
+        $provedor = strtolower(trim((string)($config['provedor'] ?? 'manual')));
+        return $provedor !== '' ? $provedor : 'manual';
+    }
+
+    /**
+     * Indica se o recebimento Pix opera no modo 100% manual (sem gateway automático)
+     */
+    public static function isModoManual(): bool
+    {
+        $fullConfig = self::getFullConfig();
+        $appEnv = strtolower(trim((string)($fullConfig['app']['env'] ?? 'development')));
+        $provedor = self::getProvedor();
+
+        if ($provedor === 'manual') {
+            return true;
+        }
+
+        return $appEnv === 'production' && !in_array($provedor, ['mercado_pago', 'efi'], true);
     }
 
     /**
@@ -106,6 +125,49 @@ class PixService
         $fullConfig = self::getFullConfig();
         $appEnv = strtolower(trim((string)($fullConfig['app']['env'] ?? 'development')));
         return $appEnv === 'development' && self::getProvedor() === 'mock';
+    }
+
+    /**
+     * Retorna os dados da conta Pix receptora (Nubank / banco configurado no painel ou config)
+     */
+    public static function obterDadosContaPix(): array
+    {
+        $configPix = self::getConfig();
+        $overrideChave = null;
+        if (self::$fullConfigOverride !== null) {
+            $overrideChave = self::$fullConfigOverride['integracoes']['pix']['chave_pix']
+                ?? self::$fullConfigOverride['chave_pix']
+                ?? null;
+        }
+
+        $dadosDb = [];
+        try {
+            if (class_exists(Configuracao::class)) {
+                $dadosDb = Configuracao::obterDadosPix();
+            }
+        } catch (\Throwable $e) {
+            $dadosDb = [];
+        }
+
+        $chaveConfig = trim((string)($configPix['chave_pix'] ?? ''));
+        $chave = (!empty($overrideChave))
+            ? trim((string)$overrideChave)
+            : (!empty($dadosDb['chave_pix']) ? trim((string)$dadosDb['chave_pix']) : ($chaveConfig !== '' ? $chaveConfig : 'colegioml@hotmail.com'));
+
+        $titular = !empty($dadosDb['titular']) ? trim((string)$dadosDb['titular']) : 'COLEGIO MONTEIRO LOBATO';
+        $cidade = !empty($dadosDb['cidade']) ? trim((string)$dadosDb['cidade']) : 'SAO PAULO';
+        $banco = !empty($dadosDb['banco']) ? trim((string)$dadosDb['banco']) : 'Nubank';
+        $instrucoes = !empty($dadosDb['instrucoes'])
+            ? trim((string)$dadosDb['instrucoes'])
+            : 'Realize o Pix no aplicativo do seu banco usando o QR Code ou a chave abaixo. Em seguida, clique em "Já fiz o Pix" e anexe o comprovante para agilizar a liberação do saldo pela cantina.';
+
+        return [
+            'chave_pix'  => $chave,
+            'titular'    => $titular,
+            'cidade'     => $cidade,
+            'banco'      => $banco,
+            'instrucoes' => $instrucoes,
+        ];
     }
 
     /**
@@ -164,8 +226,9 @@ class PixService
         }
 
         $provedor = self::getProvedor();
-        $configPix = self::getConfig();
-        $chavePix = !empty($configPix['chave_pix']) ? $configPix['chave_pix'] : 'colegioml@hotmail.com';
+        $modoManual = self::isModoManual();
+        $dadosConta = self::obterDadosContaPix();
+        $chavePix = $dadosConta['chave_pix'];
         $agora = time();
         $gatewayPaymentId = null;
         $payloadResposta = null;
@@ -199,8 +262,8 @@ class PixService
             $qrCodeBase64 = (string)($mpResp['qr_code_base64'] ?? '');
             $payloadResposta = $mpResp['raw'] ?? null;
         } else {
-            $nomeRecebedor = 'COLEGIO MONTEIRO LOBATO';
-            $cidadeRecebedor = 'SAO PAULO';
+            $nomeRecebedor = $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO';
+            $cidadeRecebedor = $dadosConta['cidade'] ?: 'SAO PAULO';
             $payloadBrCode = self::montarPayloadBrCode($chavePix, $nomeRecebedor, $cidadeRecebedor, $valor, $txid, $descricao);
             $expiraEmSegundos = 15 * 60;
             $expiraTimestamp = $agora + $expiraEmSegundos;
@@ -234,6 +297,7 @@ class PixService
         $cobrancaData = [
             'txid'                 => $txid,
             'provedor'             => $provedor,
+            'modo_manual'          => $modoManual,
             'origem'               => CobrancaPix::ORIGEM_PORTAL_RECARGA,
             'gateway_payment_id'   => $gatewayPaymentId,
             'responsavel_id'       => $contaFamiliarId,
@@ -242,6 +306,9 @@ class PixService
             'valor_formatado'      => 'R$ ' . number_format($valor, 2, ',', '.'),
             'descricao'            => $descricao,
             'chave_pix'            => $chavePix,
+            'pix_titular'          => $dadosConta['titular'],
+            'pix_banco'            => $dadosConta['banco'],
+            'pix_instrucoes'       => $dadosConta['instrucoes'],
             'copia_e_cola'         => $payloadBrCode,
             'qr_code_svg'          => $qrCodeSvg,
             'qr_code_data_uri'     => $qrCodeDataUri,
@@ -268,6 +335,11 @@ class PixService
             'sucesso'            => true,
             'txid'               => $txid,
             'provedor'           => $provedor,
+            'modo_manual'        => $modoManual,
+            'chave_pix'          => $chavePix,
+            'pix_titular'        => $dadosConta['titular'],
+            'pix_banco'          => $dadosConta['banco'],
+            'pix_instrucoes'     => $dadosConta['instrucoes'],
             'gateway_payment_id' => $gatewayPaymentId,
             'valor'              => round($valor, 2),
             'valor_formatado'    => 'R$ ' . number_format($valor, 2, ',', '.'),
@@ -306,8 +378,9 @@ class PixService
         }
 
         $provedor = self::getProvedor();
-        $configPix = self::getConfig();
-        $chavePix = !empty($configPix['chave_pix']) ? $configPix['chave_pix'] : 'colegioml@hotmail.com';
+        $modoManual = self::isModoManual();
+        $dadosConta = self::obterDadosContaPix();
+        $chavePix = $dadosConta['chave_pix'];
         $agora = time();
         $gatewayPaymentId = null;
         $payloadResposta = null;
@@ -330,8 +403,8 @@ class PixService
             $qrCodeBase64 = (string)($mpResp['qr_code_base64'] ?? '');
             $payloadResposta = $mpResp['raw'] ?? null;
         } else {
-            $nomeRecebedor = 'COLEGIO MONTEIRO LOBATO';
-            $cidadeRecebedor = 'SAO PAULO';
+            $nomeRecebedor = $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO';
+            $cidadeRecebedor = $dadosConta['cidade'] ?: 'SAO PAULO';
             $payloadBrCode = self::montarPayloadBrCode($chavePix, $nomeRecebedor, $cidadeRecebedor, $valor, $txid, $descricao);
             $expiraTimestamp = $agora + $expiraEmSegundos;
         }
@@ -364,6 +437,7 @@ class PixService
         $cobrancaData = [
             'txid'               => $txid,
             'provedor'           => $provedor,
+            'modo_manual'        => $modoManual,
             'origem'             => CobrancaPix::ORIGEM_PDV_BALCAO,
             'gateway_payment_id' => $gatewayPaymentId,
             'responsavel_id'     => 0,
@@ -371,6 +445,8 @@ class PixService
             'valor'              => round($valor, 2),
             'descricao'          => $descricao,
             'chave_pix'          => $chavePix,
+            'pix_titular'        => $dadosConta['titular'],
+            'pix_banco'          => $dadosConta['banco'],
             'copia_e_cola'       => $payloadBrCode,
             'qr_code_svg'        => $qrCodeSvg,
             'qr_code_data_uri'   => $qrCodeDataUri,
@@ -388,6 +464,10 @@ class PixService
             'sucesso'            => true,
             'txid'               => $txid,
             'provedor'           => $provedor,
+            'modo_manual'        => $modoManual,
+            'chave_pix'          => $chavePix,
+            'pix_titular'        => $dadosConta['titular'],
+            'pix_banco'          => $dadosConta['banco'],
             'gateway_payment_id' => $gatewayPaymentId,
             'valor'              => round($valor, 2),
             'valor_formatado'    => 'R$ ' . number_format($valor, 2, ',', '.'),
@@ -477,7 +557,7 @@ class PixService
 
         $statusAtual = $cobrancaDb['status'] ?? ($cobrancaCache['status'] ?? 'pendente');
         $statusCache = $cobrancaCache['status'] ?? null;
-        if ($statusAtual === 'pendente' && in_array($statusCache, ['pago', 'cancelado', 'rejeitado', 'devolvido_med', 'expirado'], true)) {
+        if ($statusAtual === 'pendente' && in_array($statusCache, ['pago', 'aguardando_aprovacao', 'cancelado', 'rejeitado', 'devolvido_med', 'expirado'], true)) {
             $statusAtual = $statusCache;
             CobrancaPix::atualizarStatus($txid, $statusCache);
         }
@@ -496,6 +576,18 @@ class PixService
         }
 
         // 3. Verifica estados finais já conhecidos
+        if ($statusAtual === 'aguardando_aprovacao') {
+            self::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
+            return [
+                'status'            => 'aguardando_aprovacao',
+                'mensagem'          => 'Pagamento informado! A cantina conferirá no banco e liberará o saldo na carteira.',
+                'valor'             => $valor,
+                'informado_pago_em' => $cobrancaDb['informado_pago_em'] ?? ($cobrancaCache['informado_pago_em'] ?? null),
+                'tem_comprovante'   => !empty($cobrancaDb['comprovante_path']) || !empty($cobrancaCache['tem_comprovante']),
+                'modo_manual'       => self::isModoManual(),
+            ];
+        }
+
         if ($statusAtual === 'cancelado') {
             self::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
             return [
@@ -506,9 +598,13 @@ class PixService
 
         if ($statusAtual === 'rejeitado') {
             self::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
+            $motivoRej = $cobrancaDb['motivo_rejeicao'] ?? ($cobrancaCache['motivo_rejeicao'] ?? null);
             return [
-                'status'   => 'rejeitado',
-                'mensagem' => 'Pagamento Pix rejeitado pelo banco emissor.'
+                'status'          => 'rejeitado',
+                'motivo_rejeicao' => $motivoRej,
+                'mensagem'        => !empty($motivoRej)
+                    ? ('Recarga não aprovada: ' . $motivoRej)
+                    : 'Pagamento Pix rejeitado ou não localizado.',
             ];
         }
 
@@ -614,10 +710,13 @@ class PixService
         // 6. Cobrança continua pendente
         return [
             'status'            => 'pendente',
-            'mensagem'          => 'Aguardando confirmação de pagamento...',
+            'mensagem'          => self::isModoManual()
+                ? 'Realize o Pix e clique em "Já fiz o Pix" para enviar à cantina.'
+                : 'Aguardando confirmação de pagamento...',
             'valor'             => $valor,
             'restante_segundos' => max(0, $expiraTs - time()),
             'provedor'          => $provedor,
+            'modo_manual'       => self::isModoManual(),
         ];
     }
 
@@ -717,18 +816,23 @@ class PixService
         }
 
         // Reconstrói QR Code caso ausente em cache
+        $dadosConta = self::obterDadosContaPix();
         if (empty($cobranca['copia_e_cola'])) {
-            $configPix = self::getConfig();
-            $chavePix = !empty($configPix['chave_pix']) ? $configPix['chave_pix'] : 'colegioml@hotmail.com';
             $cobranca['copia_e_cola'] = self::montarPayloadBrCode(
-                $chavePix,
-                'COLEGIO MONTEIRO LOBATO',
-                'SAO PAULO',
+                $dadosConta['chave_pix'],
+                $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO',
+                $dadosConta['cidade'] ?: 'SAO PAULO',
                 (float)$cobranca['valor'],
                 $txid,
                 $cobranca['descricao'] ?? ''
             );
         }
+
+        $cobranca['modo_manual'] = self::isModoManual();
+        $cobranca['chave_pix'] = $cobranca['chave_pix'] ?? $dadosConta['chave_pix'];
+        $cobranca['pix_titular'] = $cobranca['pix_titular'] ?? $dadosConta['titular'];
+        $cobranca['pix_banco'] = $cobranca['pix_banco'] ?? $dadosConta['banco'];
+        $cobranca['pix_instrucoes'] = $cobranca['pix_instrucoes'] ?? $dadosConta['instrucoes'];
 
         if (empty($cobranca['qr_code_svg'])) {
             $cobranca['qr_code_svg'] = QrCodeService::svg($cobranca['copia_e_cola'], 260);

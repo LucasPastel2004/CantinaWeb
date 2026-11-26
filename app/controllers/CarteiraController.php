@@ -75,11 +75,17 @@ class CarteiraController extends Controller
             ];
         }
 
+        $contaFamiliarId = $responsavelModel->getContaFamiliarId($responsavelId);
+
         // Cobrança Pix ativa pendente (restaura no F5 se ainda válida e liquida se já paga)
         $pixAtivo = PixService::obterCobrancaPendenteResponsavel($responsavelId);
+        $modoManual = PixService::isModoManual();
+        $dadosPix = PixService::obterDadosContaPix();
+
         if ($pixAtivo) {
             $pixAtivo['is_dev'] = PixService::isModoSimulacaoPermitido();
             $pixAtivo['provedor'] = $pixAtivo['provedor'] ?? PixService::getProvedor();
+            $pixAtivo['modo_manual'] = $pixAtivo['modo_manual'] ?? $modoManual;
         }
 
         // Caso a verificação ativa tenha acabado de liquidar a cobrança pendente, atualiza saldo exibido
@@ -89,20 +95,31 @@ class CarteiraController extends Controller
             $resumo = TransacaoCarteira::obterResumoCarteira($responsavelId);
         }
 
+        // Histórico recente de solicitações Pix (para acompanhar aprovação manual e comprovantes)
+        $solicitacoesPix = CobrancaPix::listarRecentesPorResponsavel($contaFamiliarId, 10);
+        $qtdAguardandoAprovacao = count(array_filter(
+            $solicitacoesPix,
+            static fn(array $item): bool => ($item['status'] ?? '') === CobrancaPix::STATUS_AGUARDANDO_APROVACAO
+        ));
+
         $this->render('portal/carteira', [
-            'title'           => 'Carteira Familiar & Extrato — Cantina Web',
-            'activeMenu'      => 'carteira',
-            'user'            => $user,
-            'responsavelNome' => $user['nome'] ?? 'Responsável',
-            'saldoAtual'      => $resumo['saldo_atual'],
-            'resumo'          => $resumo,
-            'dependentes'     => $dependentes,
-            'extrato'         => $extrato,
-            'filtros'         => $filtros,
-            'pagina'          => $pagina,
-            'porPagina'       => $porPagina,
-            'jaFiltrado'      => $jaFiltrado,
-            'pixAtivo'        => $pixAtivo,
+            'title'                   => 'Carteira Familiar & Extrato — Cantina Web',
+            'activeMenu'              => 'carteira',
+            'user'                    => $user,
+            'responsavelNome'         => $user['nome'] ?? 'Responsável',
+            'saldoAtual'              => $resumo['saldo_atual'],
+            'resumo'                  => $resumo,
+            'dependentes'             => $dependentes,
+            'extrato'                 => $extrato,
+            'filtros'                 => $filtros,
+            'pagina'                  => $pagina,
+            'porPagina'               => $porPagina,
+            'jaFiltrado'              => $jaFiltrado,
+            'pixAtivo'                => $pixAtivo,
+            'modoManual'              => $modoManual,
+            'dadosPix'                => $dadosPix,
+            'solicitacoesPix'         => $solicitacoesPix,
+            'qtdAguardandoAprovacao'  => $qtdAguardandoAprovacao,
         ], 'portal');
     }
 
@@ -159,11 +176,17 @@ class CarteiraController extends Controller
 
             $isDev = PixService::isModoSimulacaoPermitido();
             $provedor = $cobranca['provedor'] ?? PixService::getProvedor();
+            $modoManual = $cobranca['modo_manual'] ?? PixService::isModoManual();
 
             $this->json([
                 'sucesso'            => true,
                 'txid'               => $cobranca['txid'],
                 'provedor'           => $provedor,
+                'modo_manual'        => $modoManual,
+                'chave_pix'          => $cobranca['chave_pix'] ?? '',
+                'pix_titular'        => $cobranca['pix_titular'] ?? '',
+                'pix_banco'          => $cobranca['pix_banco'] ?? '',
+                'pix_instrucoes'     => $cobranca['pix_instrucoes'] ?? '',
                 'valor'              => $cobranca['valor'],
                 'valor_formatado'    => $cobranca['valor_formatado'],
                 'copia_e_cola'       => $cobranca['copia_e_cola'],
@@ -310,6 +333,218 @@ class CarteiraController extends Controller
         Session::remove('_pix_ativo_txid_' . $contaFamiliarLogada);
 
         $this->json(['sucesso' => true, 'mensagem' => 'Cobrança cancelada com sucesso.'], 200);
+    }
+
+    /**
+     * Registra o aviso manual "Já fiz o Pix" com upload opcional de comprovante
+     * Rota: POST /portal/recarga/confirmar-manual
+     */
+    public function confirmarPixManual(): void
+    {
+        if (!defined('CANTINA_TEST_MODE') || !CANTINA_TEST_MODE) {
+            $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+            if (!Session::validateCsrfToken($token)) {
+                $this->json(['sucesso' => false, 'erro' => 'Token de segurança expirado. Atualize a página e tente novamente.'], 403);
+                return;
+            }
+        }
+
+        $user = Auth::user();
+        $responsavelId = (int)$user['id'];
+        $respModel = new Responsavel();
+        $contaFamiliarLogada = $respModel->getContaFamiliarId($responsavelId);
+
+        $txid = trim((string)($_POST['txid'] ?? ''));
+        if ($txid === '' || !preg_match('/^[A-Za-z0-9_-]{10,50}$/', $txid)) {
+            $this->json(['sucesso' => false, 'erro' => 'Identificador de cobrança Pix inválido.'], 422);
+            return;
+        }
+
+        $cobrancaDb = CobrancaPix::buscarPorTxid($txid);
+        if (!$cobrancaDb || ($cobrancaDb['origem'] ?? '') !== CobrancaPix::ORIGEM_PORTAL_RECARGA) {
+            $this->json(['sucesso' => false, 'erro' => 'Solicitação Pix não encontrada.'], 404);
+            return;
+        }
+
+        $donoFamilia = !empty($cobrancaDb['responsavel_id'])
+            ? $respModel->getContaFamiliarId((int)$cobrancaDb['responsavel_id'])
+            : 0;
+        if ($donoFamilia !== $contaFamiliarLogada) {
+            Auth::logSecurityEvent('acesso_negado_idor', $user['username'] ?? $user['cpf'] ?? null, [
+                'rota'           => '/portal/recarga/confirmar-manual',
+                'txid'           => $txid,
+                'responsavel_id' => $responsavelId,
+            ]);
+            $this->json(['sucesso' => false, 'erro' => 'Acesso negado a esta solicitação Pix.'], 403);
+            return;
+        }
+
+        $comprovanteInfo = null;
+        if (isset($_FILES['comprovante']) && ($_FILES['comprovante']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $comprovanteInfo = $this->processarUploadComprovanteManual($_FILES['comprovante']);
+            } catch (\InvalidArgumentException|\RuntimeException $upErr) {
+                $this->json(['sucesso' => false, 'erro' => $upErr->getMessage()], 422);
+                return;
+            }
+        }
+
+        $observacao = trim((string)($_POST['observacao_pagador'] ?? ''));
+
+        try {
+            $resultado = CobrancaPix::informarPagamentoManual(
+                $txid,
+                $contaFamiliarLogada,
+                $comprovanteInfo,
+                $observacao !== '' ? $observacao : null
+            );
+
+            Session::remove('_pix_ativo_txid_' . $responsavelId);
+            Session::remove('_pix_ativo_txid_' . $contaFamiliarLogada);
+
+            $this->json([
+                'sucesso'         => true,
+                'ja_pago'         => (bool)($resultado['ja_pago'] ?? false),
+                'status'          => $resultado['status'],
+                'txid'            => $txid,
+                'tem_comprovante' => (bool)($resultado['tem_comprovante'] ?? false),
+                'mensagem'        => $resultado['mensagem'],
+            ], 200);
+        } catch (\Throwable $e) {
+            $this->json(['sucesso' => false, 'erro' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Serve com segurança o comprovante privado enviado pelo próprio responsável
+     * Rota: GET /portal/recarga/comprovante/{txid}
+     */
+    public function verComprovante(array $params = []): void
+    {
+        $user = Auth::user();
+        $responsavelId = (int)$user['id'];
+        $respModel = new Responsavel();
+        $contaFamiliarLogada = $respModel->getContaFamiliarId($responsavelId);
+        $txid = trim((string)($params['txid'] ?? ''));
+
+        if ($txid === '' || !preg_match('/^[A-Za-z0-9_-]{10,50}$/', $txid)) {
+            if (!headers_sent()) {
+                http_response_code(400);
+            }
+            echo 'Solicitação inválida.';
+            return;
+        }
+
+        $cobrancaDb = CobrancaPix::buscarPorTxid($txid);
+        if (!$cobrancaDb || ($cobrancaDb['origem'] ?? '') !== CobrancaPix::ORIGEM_PORTAL_RECARGA) {
+            if (!headers_sent()) {
+                http_response_code(404);
+            }
+            echo 'Comprovante não encontrado.';
+            return;
+        }
+
+        $donoFamilia = !empty($cobrancaDb['responsavel_id'])
+            ? $respModel->getContaFamiliarId((int)$cobrancaDb['responsavel_id'])
+            : 0;
+        if ($donoFamilia !== $contaFamiliarLogada) {
+            Auth::logSecurityEvent('acesso_negado_idor', $user['username'] ?? $user['cpf'] ?? null, [
+                'rota'           => '/portal/recarga/comprovante/' . $txid,
+                'responsavel_id' => $responsavelId,
+            ]);
+            if (!headers_sent()) {
+                http_response_code(403);
+            }
+            echo 'Acesso negado.';
+            return;
+        }
+
+        $this->servirArquivoComprovantePrivado($cobrancaDb);
+    }
+
+    /**
+     * Valida e grava upload de comprovante Pix em storage/uploads/private/comprovantes_pix/
+     */
+    private function processarUploadComprovanteManual(array $file): array
+    {
+        $erro = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($erro !== UPLOAD_ERR_OK) {
+            if (in_array($erro, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                throw new \InvalidArgumentException('O comprovante excede o tamanho máximo permitido de 5 MB.');
+            }
+            throw new \InvalidArgumentException('Falha no envio do arquivo de comprovante. Tente novamente.');
+        }
+
+        $tamanho = (int)($file['size'] ?? 0);
+        if ($tamanho <= 0 || $tamanho > 5 * 1024 * 1024) {
+            throw new \InvalidArgumentException('O comprovante deve ter tamanho entre 1 byte e 5 MB.');
+        }
+
+        $tmpPath = (string)($file['tmp_name'] ?? '');
+        if ($tmpPath === '' || !is_file($tmpPath)) {
+            throw new \InvalidArgumentException('Arquivo temporário do comprovante inválido.');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mimeReal = $finfo ? (string)finfo_file($finfo, $tmpPath) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $mimesPermitidos = [
+            'image/jpeg'      => 'jpg',
+            'image/png'       => 'png',
+            'image/webp'      => 'webp',
+            'application/pdf' => 'pdf',
+        ];
+        if (!isset($mimesPermitidos[$mimeReal])) {
+            throw new \InvalidArgumentException('Formato inválido. Envie o comprovante em JPG, PNG, WebP ou PDF.');
+        }
+
+        if (str_starts_with($mimeReal, 'image/')) {
+            if (@getimagesize($tmpPath) === false) {
+                throw new \InvalidArgumentException('A imagem enviada está corrompida ou não é válida.');
+            }
+        } elseif ($mimeReal === 'application/pdf') {
+            $fp = @fopen($tmpPath, 'rb');
+            $cabecalho = $fp ? (string)fread($fp, 5) : '';
+            if ($fp) {
+                fclose($fp);
+            }
+            if ($cabecalho !== '%PDF-') {
+                throw new \InvalidArgumentException('O arquivo PDF enviado não possui assinatura válida.');
+            }
+        }
+
+        $destDir = __DIR__ . '/../../storage/uploads/private/comprovantes_pix';
+        if (!is_dir($destDir)) {
+            @mkdir($destDir, 0755, true);
+        }
+        $htaccess = $destDir . '/.htaccess';
+        if (!file_exists($htaccess)) {
+            @file_put_contents($htaccess, "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n");
+        }
+
+        $ext = $mimesPermitidos[$mimeReal];
+        $nomeArquivo = sprintf('pix_%s_%s.%s', date('YmdHis'), bin2hex(random_bytes(8)), $ext);
+        $destinoCompleto = $destDir . '/' . $nomeArquivo;
+
+        $isTestMode = defined('CANTINA_TEST_MODE') && CANTINA_TEST_MODE;
+        $movido = is_uploaded_file($tmpPath)
+            ? move_uploaded_file($tmpPath, $destinoCompleto)
+            : ($isTestMode ? copy($tmpPath, $destinoCompleto) : false);
+
+        if (!$movido) {
+            throw new \RuntimeException('Não foi possível salvar o comprovante no armazenamento privado.');
+        }
+
+        @chmod($destinoCompleto, 0640);
+
+        return [
+            'path'          => $nomeArquivo,
+            'nome_original' => basename((string)($file['name'] ?? $nomeArquivo)),
+            'mime'          => $mimeReal,
+        ];
     }
 
     /**

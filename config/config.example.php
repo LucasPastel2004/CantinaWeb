@@ -51,7 +51,7 @@ return [
     // Integrações Externas (Gateway Pix, E-mail e WhatsApp)
     'integracoes' => [
         'pix' => [
-            'provedor'         => 'mock', // 'mercado_pago', 'efi', 'mock'
+            'provedor'         => 'manual', // 'manual', 'mercado_pago', 'efi', 'mock'
             'access_token'     => '', // Token de acesso do Mercado Pago (APP_USR-...)
             'webhook_secret'   => 'SEU_WEBHOOK_SECRET', // Assinatura secreta de Webhooks do Mercado Pago
             'notification_url' => '', // Opcional; auto-detectado em HTTPS como APP_URL/webhook/pix

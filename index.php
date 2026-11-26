@@ -150,6 +150,12 @@ $router->post('/portal/recarga/cancelar', [\App\Controllers\CarteiraController::
 $router->post('/portal/recarga/cancelar/{txid}', [\App\Controllers\CarteiraController::class, 'cancelarPix'], [
     \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_RESPONSAVEL)
 ]);
+$router->post('/portal/recarga/confirmar-manual', [\App\Controllers\CarteiraController::class, 'confirmarPixManual'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_RESPONSAVEL)
+]);
+$router->get('/portal/recarga/comprovante/{txid}', [\App\Controllers\CarteiraController::class, 'verComprovante'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_RESPONSAVEL)
+]);
 $router->get('/portal/extrato', [\App\Controllers\PortalController::class, 'extrato'], [
     \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_RESPONSAVEL)
 ]);
@@ -626,6 +632,20 @@ $router->get('/relatorios/livro-caixa/imprimir', [\App\Controllers\RelatoriosCon
     \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
 ]);
 $router->get('/relatorios/livro-caixa/csv', [\App\Controllers\RelatoriosController::class, 'livroCaixaCsv'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+]);
+
+// 4.7. Conferência e Aprovação Manual de Recargas Pix (Nubank Direto - Taxa 0%)
+$router->get('/financeiro/recargas-pix', [\App\Controllers\RecargasPixController::class, 'index'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+]);
+$router->post('/financeiro/recargas-pix/aprovar', [\App\Controllers\RecargasPixController::class, 'aprovar'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+]);
+$router->post('/financeiro/recargas-pix/rejeitar', [\App\Controllers\RecargasPixController::class, 'rejeitar'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
+]);
+$router->get('/financeiro/recargas-pix/comprovante/{id}', [\App\Controllers\RecargasPixController::class, 'comprovante'], [
     \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_ADMINISTRADOR, \App\Core\RBAC::ROLE_OPERADOR])
 ]);
 

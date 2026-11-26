@@ -12,6 +12,11 @@ $baseUrl = $baseUrl ?? '';
 $csrfToken = \App\Core\Session::generateCsrfToken();
 $pixAtivo = $pixAtivo ?? null;
 $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
+$modoManual = $modoManual ?? \App\Services\PixService::isModoManual();
+$dadosPix = $dadosPix ?? \App\Services\PixService::obterDadosContaPix();
+$solicitacoesPix = $solicitacoesPix ?? [];
+$qtdAguardandoAprovacao = (int)($qtdAguardandoAprovacao ?? 0);
+$pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoManual) : $modoManual;
 ?>
 
 <div class="carteira-container">
@@ -121,15 +126,30 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
         </div>
     </div>
 
-    <!-- Seção de Recarga Pix Dinâmica -->
+    <!-- Seção de Recarga Pix -->
     <div class="card-enterprise p-3 p-md-4 mb-4" id="secao-recarga">
         <div class="border-bottom pb-3 mb-3 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
             <div>
-                <h2 class="card-title mb-1" style="font-size: 15px; font-weight: 600;">Recarga Imediata via Pix Dinâmico</h2>
+                <h2 class="card-title mb-1" style="font-size: 15px; font-weight: 600;">
+                    <?php if ($modoManual): ?>
+                        Recarga via Pix (<?php echo htmlspecialchars($dadosPix['banco'] ?? 'Nubank', ENT_QUOTES, 'UTF-8'); ?> — Conferência Manual)
+                    <?php else: ?>
+                        Recarga Imediata via Pix Dinâmico
+                    <?php endif; ?>
+                </h2>
                 <p class="text-secondary mb-0" style="font-size: 12px;">
-                    Crédito liberado no mesmo segundo da confirmação bancária, sem tarifas adicionais.
+                    <?php if ($modoManual): ?>
+                        Taxa zero: faça o Pix para a conta da escola e clique em <strong>"Já fiz o Pix"</strong> (com comprovante) para a cantina liberar o saldo.
+                    <?php else: ?>
+                        Crédito liberado no mesmo segundo da confirmação bancária, sem tarifas adicionais.
+                    <?php endif; ?>
                 </p>
             </div>
+            <?php if ($qtdAguardandoAprovacao > 0): ?>
+                <div class="font-tabular" style="font-size: 12px; color: #92400e; background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 10px; font-weight: 600;">
+                    ● <?php echo $qtdAguardandoAprovacao; ?> recarga(s) em análise pela cantina
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="row g-4 align-items-start">
@@ -213,10 +233,34 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
                         </div>
                         <!-- Cronômetro Digital de Validade -->
                         <div class="text-end">
-                            <span class="text-muted" style="font-size: 10px; text-transform: uppercase;">Expira em:</span>
+                            <span class="text-muted" style="font-size: 10px; text-transform: uppercase;">Validade:</span>
                             <div class="font-tabular fw-bold text-danger" id="pix-timer-display" style="font-size: 15px;">
                                 <?php echo $temPixAtivo ? sprintf('%02d:%02d', floor($pixAtivo['segundos_restantes'] / 60), $pixAtivo['segundos_restantes'] % 60) : '15:00'; ?>
                             </div>
+                        </div>
+                    </div>
+
+                    <?php
+                    $chaveAtiva = $temPixAtivo ? ($pixAtivo['chave_pix'] ?? ($dadosPix['chave_pix'] ?? 'colegioml@hotmail.com')) : ($dadosPix['chave_pix'] ?? 'colegioml@hotmail.com');
+                    $titularAtivo = $temPixAtivo ? ($pixAtivo['pix_titular'] ?? ($dadosPix['titular'] ?? 'Colégio Monteiro Lobato')) : ($dadosPix['titular'] ?? 'Colégio Monteiro Lobato');
+                    $bancoAtivo = $temPixAtivo ? ($pixAtivo['pix_banco'] ?? ($dadosPix['banco'] ?? 'Nubank')) : ($dadosPix['banco'] ?? 'Nubank');
+                    ?>
+                    <!-- Dados da Conta Recebedora -->
+                    <div class="p-2 px-3 rounded border bg-light mb-3" style="font-size: 12px;">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <div class="text-secondary" style="font-size: 11px;">
+                                    Banco: <strong id="pix-banco-display"><?php echo htmlspecialchars($bancoAtivo, ENT_QUOTES, 'UTF-8'); ?></strong> &bull;
+                                    Titular: <strong id="pix-titular-display"><?php echo htmlspecialchars($titularAtivo, ENT_QUOTES, 'UTF-8'); ?></strong>
+                                </div>
+                                <div class="mt-1">
+                                    Chave Pix: <code class="code-tag font-tabular" id="pix-chave-display"><?php echo htmlspecialchars($chaveAtiva, ENT_QUOTES, 'UTF-8'); ?></code>
+                                    <span class="text-success d-none ms-1" id="label-chave-copiada" style="font-size: 11px;">✓ Copiada!</span>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-enterprise btn-secondary btn-sm" onclick="copiarChavePixManual()" title="Copiar chave Pix">
+                                Copiar Chave
+                            </button>
                         </div>
                     </div>
 
@@ -250,8 +294,44 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
                         </div>
                     </div>
 
-                    <!-- Status de Polling em Tempo Real e Ações -->
-                    <div class="d-flex align-items-center justify-content-between p-2 rounded bg-light" style="font-size: 11px;">
+                    <!-- Passo 2: Confirmação Manual (Modo 100% Manual) -->
+                    <div id="bloco-pix-manual" class="<?php echo $pixAtivoEhManual ? '' : 'd-none'; ?> border-top pt-3 mt-2">
+                        <div class="mb-2" style="font-size: 12px; font-weight: 600; color: var(--text-primary, #0f172a);">
+                            Passo 2 &mdash; Confirmar Pix Realizado
+                        </div>
+                        <p class="text-secondary mb-2" style="font-size: 11.5px;">
+                            <?php echo htmlspecialchars($dadosPix['instrucoes'] ?? 'Após transferir pelo aplicativo do seu banco, anexe o comprovante (opcional) e clique no botão abaixo para avisar a cantina.', ENT_QUOTES, 'UTF-8'); ?>
+                        </p>
+
+                        <div class="mb-2">
+                            <label for="pix-comprovante-input" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: var(--text-secondary, #475569);">
+                                Anexar comprovante (opcional, recomendado &bull; JPG, PNG, WebP ou PDF até 5 MB)
+                            </label>
+                            <input type="file" id="pix-comprovante-input" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.pdf">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="pix-observacao-input" class="form-label mb-1" style="font-size: 11px; font-weight: 600; color: var(--text-secondary, #475569);">
+                                Nome de quem pagou ou observação (opcional)
+                            </label>
+                            <input type="text" id="pix-observacao-input" class="form-control form-control-sm" maxlength="255" placeholder="Ex.: Pix enviado da conta de Maria Silva">
+                        </div>
+
+                        <div id="pix-manual-error" class="alert alert-danger d-none mb-2" role="alert" style="font-size: 12px; padding: 8px 12px;"></div>
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <button type="button" id="btn-informar-pix-manual" class="btn btn-enterprise btn-primary" onclick="enviarConfirmacaoPixManual()">
+                                <span id="btn-manual-pix-text">Já fiz o Pix &mdash; Enviar para Aprovação</span>
+                                <span id="btn-manual-pix-spinner" class="spinner-border spinner-border-sm ms-2 d-none" role="status" aria-hidden="true"></span>
+                            </button>
+                            <button type="button" class="btn btn-enterprise btn-secondary btn-sm" onclick="cancelarPixAtual()" title="Cancelar esta solicitação Pix">
+                                Cancelar cobrança
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Status de Polling em Tempo Real e Ações (Modo Automático / Dev Mock) -->
+                    <div id="bloco-polling-automatico" class="<?php echo $pixAtivoEhManual ? 'd-none' : ''; ?> d-flex align-items-center justify-content-between p-2 rounded bg-light" style="font-size: 11px;">
                         <div class="d-flex align-items-center gap-2 text-muted">
                             <span class="spinner-grow spinner-grow-sm text-primary" role="status" aria-hidden="true" style="width: 10px; height: 10px;"></span>
                             <span id="pix-status-texto">Aguardando confirmação bancária...</span>
@@ -268,6 +348,31 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
                                 </button>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Painel de Aguardando Análise Manual -->
+                <div id="pix-resultado-analise" class="d-none border rounded p-4 bg-white text-center shadow-sm" style="border-color: #fde68a !important;">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 48px; height: 48px; background-color: #fffbeb; color: #92400e; border: 1px solid #fde68a;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="currentColor" class="bi bi-hourglass-split" viewBox="0 0 16 16">
+                            <path d="M2.5 15a.5.5 0 1 1 0-1h1v-1a4.5 4.5 0 0 1 2.557-4.06c.29-.139.443-.377.443-.59v-.7c0-.213-.154-.451-.443-.59A4.5 4.5 0 0 1 3.5 3V2h-1a.5.5 0 0 1 0-1h11a.5.5 0 0 1 0 1h-1v1a4.5 4.5 0 0 1-2.557 4.06c-.29.139-.443.377-.443.59v.7c0 .213.154.451.443.59A4.5 4.5 0 0 1 12.5 13v1h1a.5.5 0 0 1 0 1zm2-13v1c0 .537.12 1.045.337 1.5h6.326c.216-.455.337-.963.337-1.5V2zm3 6.35c0 .701-.478 1.236-1.011 1.492A3.5 3.5 0 0 0 4.5 13s.866-1.299 3-1.48zm1 0v3.17c2.134.181 3 1.48 3 1.48a3.5 3.5 0 0 0-1.989-3.158C8.978 9.586 8.5 9.052 8.5 8.351z"/>
+                        </svg>
+                    </div>
+                    <h3 class="fw-bold mb-1" style="font-size: 16px; color: #92400e;">Solicitação Enviada para Conferência!</h3>
+                    <p class="text-secondary mb-2" style="font-size: 13px;">
+                        Recebemos seu aviso de Pix no valor de <strong class="font-tabular" id="pix-analise-valor">R$ 0,00</strong>. A cantina conferirá o recebimento no banco e liberará o saldo na sua carteira familiar.
+                    </p>
+                    <div class="text-muted font-tabular mb-3" style="font-size: 11px;">
+                        Protocolo: <code class="code-tag" id="pix-analise-txid">—</code> &bull;
+                        <span id="pix-analise-comprovante-info">Sem comprovante anexado</span>
+                    </div>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-enterprise btn-primary btn-sm" onclick="reiniciarPainelPix()">
+                            Nova Recarga
+                        </button>
+                        <button type="button" class="btn btn-enterprise btn-secondary btn-sm" onclick="window.location.reload()">
+                            Atualizar Acompanhamento
+                        </button>
                     </div>
                 </div>
 
@@ -297,6 +402,96 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
             </div>
         </div>
     </div>
+
+    <!-- Acompanhamento de Solicitações Pix -->
+    <?php if (!empty($solicitacoesPix)): ?>
+    <div class="card-enterprise p-3 p-md-4 mb-4" id="secao-solicitacoes-pix">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-3 pb-2 border-bottom">
+            <div>
+                <h2 class="card-title mb-1" style="font-size: 15px; font-weight: 600;">Minhas Solicitações de Recarga Pix</h2>
+                <p class="text-secondary mb-0" style="font-size: 12px;">
+                    Acompanhe em tempo real o andamento das transferências enviadas para conferência da cantina.
+                </p>
+            </div>
+            <div class="text-muted font-tabular" style="font-size: 12px;">
+                Últimas <strong><?php echo count($solicitacoesPix); ?></strong> solicitações
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-enterprise table-data-grid mb-0">
+                <thead>
+                    <tr>
+                        <th class="cell-center" style="width: 140px;">Data &amp; Hora</th>
+                        <th class="cell-left">Código / Detalhes</th>
+                        <th class="cell-right" style="width: 120px;">Valor</th>
+                        <th class="cell-center" style="width: 130px;">Comprovante</th>
+                        <th class="cell-left" style="width: 220px;">Situação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($solicitacoesPix as $sol): ?>
+                        <?php
+                        $solStatus = (string)($sol['status'] ?? 'pendente');
+                        $solData = $sol['informado_pago_em'] ?? $sol['created_at'] ?? '';
+                        $solDataFmt = $solData ? date('d/m/Y H:i', strtotime($solData)) : '—';
+                        $statusMeta = [
+                            'aguardando_aprovacao' => ['rotulo' => 'Aguardando conferência', 'cor' => '#92400e'],
+                            'pago'                 => ['rotulo' => 'Aprovada e creditada', 'cor' => '#15803d'],
+                            'rejeitado'            => ['rotulo' => 'Não aprovada', 'cor' => '#b91c1c'],
+                            'pendente'             => ['rotulo' => 'Aguardando envio do Pix', 'cor' => '#475569'],
+                            'expirado'             => ['rotulo' => 'Expirada', 'cor' => '#64748b'],
+                            'cancelado'            => ['rotulo' => 'Cancelada', 'cor' => '#64748b'],
+                            'devolvido_med'        => ['rotulo' => 'Estorno MED', 'cor' => '#b91c1c'],
+                        ][$solStatus] ?? ['rotulo' => ucfirst($solStatus), 'cor' => '#475569'];
+                        ?>
+                        <tr>
+                            <td class="cell-center font-tabular" style="font-size: 12px;">
+                                <?php echo htmlspecialchars($solDataFmt, ENT_QUOTES, 'UTF-8'); ?>
+                            </td>
+                            <td class="cell-left" style="font-size: 12px;">
+                                <code class="code-tag font-tabular" style="font-size: 11px;">
+                                    <?php echo htmlspecialchars((string)$sol['txid'], ENT_QUOTES, 'UTF-8'); ?>
+                                </code>
+                                <?php if (!empty($sol['observacao_pagador'])): ?>
+                                    <div class="text-muted mt-1" style="font-size: 11px;">
+                                        <?php echo htmlspecialchars((string)$sol['observacao_pagador'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="cell-right font-tabular fw-semibold" style="font-size: 13px;">
+                                R$ <?php echo number_format((float)$sol['valor'], 2, ',', '.'); ?>
+                            </td>
+                            <td class="cell-center">
+                                <?php if (!empty($sol['comprovante_path'])): ?>
+                                    <a href="<?php echo $baseUrl; ?>/portal/recarga/comprovante/<?php echo urlencode((string)$sol['txid']); ?>" target="_blank" rel="noopener" class="btn btn-enterprise btn-secondary btn-xs">
+                                        Ver arquivo
+                                    </a>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 11px;">&mdash;</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="cell-left" style="font-size: 12px;">
+                                <span class="status-indicator" style="color: <?php echo $statusMeta['cor']; ?>;">
+                                    <span class="bullet">●</span> <?php echo htmlspecialchars($statusMeta['rotulo'], ENT_QUOTES, 'UTF-8'); ?>
+                                </span>
+                                <?php if ($solStatus === 'rejeitado' && !empty($sol['motivo_rejeicao'])): ?>
+                                    <div class="text-danger mt-1" style="font-size: 11px;">
+                                        Motivo: <?php echo htmlspecialchars((string)$sol['motivo_rejeicao'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </div>
+                                <?php elseif ($solStatus === 'pago' && !empty($sol['pago_em'])): ?>
+                                    <div class="text-muted font-tabular mt-1" style="font-size: 11px;">
+                                        Liberada em <?php echo date('d/m/Y H:i', strtotime((string)$sol['pago_em'])); ?>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Extrato Contábil Analítico da Carteira -->
     <div class="card-enterprise p-3 p-md-4 mb-4" id="secao-extrato">
@@ -485,13 +680,18 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
     let pixPollingInterval = null;
     let pixTimerInterval = null;
     let pixTempoRestante = 900; // 15 minutos
+    let pixModoManualAtual = <?php echo $modoManual ? 'true' : 'false'; ?>;
+    let pixValorFormatadoAtual = <?php echo json_encode($temPixAtivo ? ($pixAtivo['valor_formatado'] ?? 'R$ 0,00') : 'R$ 0,00'); ?>;
 
     document.addEventListener('DOMContentLoaded', function() {
         <?php if ($temPixAtivo): ?>
             pixTxidAtual = <?php echo json_encode($pixAtivo['txid']); ?>;
             pixTempoRestante = <?php echo (int)$pixAtivo['segundos_restantes']; ?>;
+            pixModoManualAtual = <?php echo $pixAtivoEhManual ? 'true' : 'false'; ?>;
             iniciarTimerPix();
-            iniciarPollingPix(pixTxidAtual);
+            if (!pixModoManualAtual) {
+                iniciarPollingPix(pixTxidAtual);
+            }
         <?php endif; ?>
     });
 
@@ -542,17 +742,52 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
             // Exibe o painel ativo com QR Code e Copia e Cola
             pixTxidAtual = data.txid;
             pixTempoRestante = data.expira_em_segundos || 900;
+            pixModoManualAtual = Boolean(data.modo_manual);
+            pixValorFormatadoAtual = data.valor_formatado || 'R$ 0,00';
 
             document.getElementById('pix-valor-display').textContent = data.valor_formatado;
             document.getElementById('pix-copia-cola-input').value = data.copia_e_cola;
             document.getElementById('pix-qrcode-container').innerHTML = data.qr_code_svg;
 
+            const elBanco = document.getElementById('pix-banco-display');
+            if (elBanco && data.pix_banco) elBanco.textContent = data.pix_banco;
+            const elTitular = document.getElementById('pix-titular-display');
+            if (elTitular && data.pix_titular) elTitular.textContent = data.pix_titular;
+            const elChave = document.getElementById('pix-chave-display');
+            if (elChave && data.chave_pix) elChave.textContent = data.chave_pix;
+
+            const compInput = document.getElementById('pix-comprovante-input');
+            if (compInput) compInput.value = '';
+            const obsInput = document.getElementById('pix-observacao-input');
+            if (obsInput) obsInput.value = '';
+            const manualErr = document.getElementById('pix-manual-error');
+            if (manualErr) {
+                manualErr.textContent = '';
+                manualErr.classList.add('d-none');
+            }
+
             document.getElementById('pix-resultado-vazio').classList.add('d-none');
             document.getElementById('pix-resultado-sucesso').classList.add('d-none');
+            const analisePanel = document.getElementById('pix-resultado-analise');
+            if (analisePanel) analisePanel.classList.add('d-none');
             document.getElementById('pix-resultado-ativo').classList.remove('d-none');
-            document.getElementById('pix-status-texto').textContent = 'Aguardando confirmação bancária...';
+
+            const blocoManual = document.getElementById('bloco-pix-manual');
+            const blocoPolling = document.getElementById('bloco-polling-automatico');
+            if (pixModoManualAtual) {
+                if (blocoManual) blocoManual.classList.remove('d-none');
+                if (blocoPolling) blocoPolling.classList.add('d-none');
+            } else {
+                if (blocoManual) blocoManual.classList.add('d-none');
+                if (blocoPolling) blocoPolling.classList.remove('d-none');
+                const statusTxt = document.getElementById('pix-status-texto');
+                if (statusTxt) statusTxt.textContent = 'Aguardando confirmação bancária...';
+            }
+
             const labelCopiado = document.getElementById('label-copiado');
             if (labelCopiado) labelCopiado.classList.add('d-none');
+            const labelChaveCopiada = document.getElementById('label-chave-copiada');
+            if (labelChaveCopiada) labelChaveCopiada.classList.add('d-none');
 
             // Habilita atalho dev se estiver em modo desenvolvimento
             const blocoDev = document.getElementById('bloco-simular-dev');
@@ -567,8 +802,12 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
             // Inicia o cronômetro digital
             iniciarTimerPix();
 
-            // Inicia o polling assíncrono para verificar pagamento
-            iniciarPollingPix(data.txid);
+            // Inicia o polling assíncrono apenas quando houver gateway automático
+            if (!pixModoManualAtual) {
+                iniciarPollingPix(data.txid);
+            } else if (pixPollingInterval) {
+                clearInterval(pixPollingInterval);
+            }
 
         } catch (err) {
             errorDiv.textContent = err.message || 'Erro ao gerar Pix. Tente novamente.';
@@ -742,8 +981,118 @@ $temPixAtivo = !empty($pixAtivo) && ($pixAtivo['segundos_restantes'] ?? 0) > 0;
         pixTxidAtual = null;
 
         document.getElementById('pix-resultado-sucesso').classList.add('d-none');
+        const analisePanel = document.getElementById('pix-resultado-analise');
+        if (analisePanel) analisePanel.classList.add('d-none');
         document.getElementById('pix-resultado-ativo').classList.add('d-none');
         document.getElementById('pix-resultado-vazio').classList.remove('d-none');
+    }
+
+    function copiarChavePixManual() {
+        const elChave = document.getElementById('pix-chave-display');
+        if (!elChave) return;
+        const chave = (elChave.textContent || '').trim();
+        if (!chave) return;
+
+        const marcarCopiada = () => {
+            const label = document.getElementById('label-chave-copiada');
+            if (label) {
+                label.classList.remove('d-none');
+                setTimeout(() => label.classList.add('d-none'), 3000);
+            }
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(chave).then(marcarCopiada).catch(() => {});
+        }
+    }
+
+    async function enviarConfirmacaoPixManual() {
+        if (!pixTxidAtual) return;
+
+        const btn = document.getElementById('btn-informar-pix-manual');
+        const btnText = document.getElementById('btn-manual-pix-text');
+        const btnSpinner = document.getElementById('btn-manual-pix-spinner');
+        const errorDiv = document.getElementById('pix-manual-error');
+        const compInput = document.getElementById('pix-comprovante-input');
+        const obsInput = document.getElementById('pix-observacao-input');
+        const csrfToken = document.getElementById('pix-csrf-token')?.value || '';
+
+        if (errorDiv) {
+            errorDiv.classList.add('d-none');
+            errorDiv.textContent = '';
+        }
+
+        const arquivo = compInput && compInput.files && compInput.files[0] ? compInput.files[0] : null;
+        if (arquivo && arquivo.size > 5 * 1024 * 1024) {
+            if (errorDiv) {
+                errorDiv.textContent = 'O arquivo selecionado ultrapassa 5 MB.';
+                errorDiv.classList.remove('d-none');
+            }
+            return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (btnText) btnText.textContent = 'Enviando aviso...';
+        if (btnSpinner) btnSpinner.classList.remove('d-none');
+
+        try {
+            const formData = new FormData();
+            formData.append('csrf_token', csrfToken);
+            formData.append('txid', pixTxidAtual);
+            if (obsInput && obsInput.value.trim() !== '') {
+                formData.append('observacao_pagador', obsInput.value.trim());
+            }
+            if (arquivo) {
+                formData.append('comprovante', arquivo);
+            }
+
+            const res = await fetch('<?php echo $baseUrl; ?>/portal/recarga/confirmar-manual', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+
+            const data = await res.json();
+            if (!res.ok || !data.sucesso) {
+                throw new Error(data.erro || 'Não foi possível registrar o envio do comprovante.');
+            }
+
+            if (pixTimerInterval) clearInterval(pixTimerInterval);
+            if (pixPollingInterval) clearInterval(pixPollingInterval);
+
+            if (data.ja_pago) {
+                window.location.reload();
+                return;
+            }
+
+            document.getElementById('pix-resultado-ativo').classList.add('d-none');
+            const analisePanel = document.getElementById('pix-resultado-analise');
+            if (analisePanel) {
+                const elVal = document.getElementById('pix-analise-valor');
+                if (elVal) elVal.textContent = pixValorFormatadoAtual || document.getElementById('pix-valor-display')?.textContent || 'R$ 0,00';
+                const elTx = document.getElementById('pix-analise-txid');
+                if (elTx) elTx.textContent = data.txid || pixTxidAtual;
+                const elCompInfo = document.getElementById('pix-analise-comprovante-info');
+                if (elCompInfo) {
+                    elCompInfo.textContent = data.tem_comprovante ? 'Comprovante anexado com sucesso' : 'Sem comprovante anexado';
+                }
+                analisePanel.classList.remove('d-none');
+            }
+
+            pixTxidAtual = null;
+        } catch (err) {
+            if (errorDiv) {
+                errorDiv.textContent = err.message || 'Falha ao enviar confirmação manual.';
+                errorDiv.classList.remove('d-none');
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+            if (btnText) btnText.innerHTML = 'Já fiz o Pix &mdash; Enviar para Aprovação';
+            if (btnSpinner) btnSpinner.classList.add('d-none');
+        }
     }
 
     async function cancelarPixAtual() {

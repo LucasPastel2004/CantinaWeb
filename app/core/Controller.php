@@ -419,4 +419,36 @@ abstract class Controller
         $dt = \DateTime::createFromFormat('Y-m-d', $date);
         return ($dt !== false && $dt->format('Y-m-d') === $date) ? $date : $fallback;
     }
+
+    /**
+     * Entrega um arquivo de comprovante armazenado na área privada com headers seguros
+     */
+    protected function servirArquivoComprovantePrivado(array $cobrancaDb): void
+    {
+        if (!class_exists(\App\Models\CobrancaPix::class)) {
+            require_once __DIR__ . '/../models/CobrancaPix.php';
+        }
+
+        $arquivo = \App\Models\CobrancaPix::resolverArquivoComprovante($cobrancaDb);
+        if (!$arquivo) {
+            if (!headers_sent()) {
+                http_response_code(404);
+            }
+            echo 'Arquivo de comprovante não encontrado.';
+            return;
+        }
+
+        if (!headers_sent()) {
+            header('Content-Type: ' . $arquivo['mime']);
+            header('Content-Length: ' . $arquivo['tamanho']);
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, max-age=300');
+            header('Content-Disposition: inline; filename="' . $arquivo['nome_download'] . '"');
+        }
+
+        readfile($arquivo['caminho']);
+        if (!defined('CANTINA_TEST_MODE') || !CANTINA_TEST_MODE) {
+            exit;
+        }
+    }
 }

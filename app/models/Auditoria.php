@@ -32,6 +32,8 @@ class Auditoria extends Model
     public const ACAO_FECHAMENTO_CAIXA      = 'fechamento_caixa';
     public const ACAO_RECARGA_DINHEIRO_BALCAO = 'recarga_dinheiro_balcao';
     public const ACAO_RECARGA_PIX_BALCAO     = 'recarga_pix_balcao';
+    public const ACAO_APROVACAO_PIX_MANUAL   = 'aprovacao_pix_manual';
+    public const ACAO_REJEICAO_PIX_MANUAL    = 'rejeicao_pix_manual';
 
     /**
      * Registra uma ação na trilha de auditoria

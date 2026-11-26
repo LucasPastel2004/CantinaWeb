@@ -1009,6 +1009,7 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
         </div>
         <div class="modal-body-custom">
             <div class="font-12 text-secondary mb-2">Apresente o QR Code abaixo ao cliente:</div>
+            <div id="pixContaInfo" class="font-11 text-secondary mb-2 d-none"></div>
             <div class="p-2 border rounded bg-white d-inline-block mb-2">
                 <img id="pixQrCodeImg" src="" alt="QR Code Pix" width="200" height="200" style="object-fit: contain;">
             </div>
@@ -2070,32 +2071,58 @@ function abrirModalPixBalcao(valor) {
         }
 
         pdvPixTxidAtual = data.txid;
-        pdvPixProvedor = data.provedor || 'mock';
+        pdvPixProvedor = data.provedor || 'manual';
+        const pdvPixModoManual = Boolean(data.modo_manual);
         pdvPixSegundosRestantes = parseInt(data.expira_em_segundos, 10) || 900;
 
         document.getElementById('pixQrCodeImg').src = data.qr_code_uri;
         document.getElementById('pixValorDisplay').innerText = `R$ ${data.valor_formatado}`;
         document.getElementById('pixBrcodeInput').value = data.brcode;
 
+        const infoEl = document.getElementById('pixContaInfo');
+        if (infoEl) {
+            if (data.chave_pix) {
+                const bancoTxt = data.pix_banco || 'Nubank';
+                infoEl.innerText = `${bancoTxt} • Chave: ${data.chave_pix}`;
+                infoEl.classList.remove('d-none');
+            } else {
+                infoEl.innerText = '';
+                infoEl.classList.add('d-none');
+            }
+        }
+
         const spinEl = document.getElementById('pixStatusSpinner');
         const msgEl = document.getElementById('pixStatusMsg');
-        if (spinEl) spinEl.classList.remove('d-none');
-        if (msgEl) {
-            msgEl.innerText = 'Aguardando liquidação bancária...';
-            msgEl.style.color = '';
-            msgEl.style.fontWeight = '';
+        if (pdvPixModoManual) {
+            if (spinEl) spinEl.classList.add('d-none');
+            if (msgEl) {
+                msgEl.innerText = 'Confira o recebimento no aplicativo do banco e clique em Confirmar Recebimento Pix.';
+                msgEl.style.color = '#475569';
+                msgEl.style.fontWeight = '600';
+            }
+        } else {
+            if (spinEl) spinEl.classList.remove('d-none');
+            if (msgEl) {
+                msgEl.innerText = 'Aguardando liquidação bancária...';
+                msgEl.style.color = '';
+                msgEl.style.fontWeight = '';
+            }
         }
 
         const btnConfirmar = document.getElementById('btnConfirmarPixBalcao');
         if (btnConfirmar) {
-            btnConfirmar.innerText = pdvPixProvedor === 'mercado_pago'
-                ? 'Confirmar Manualmente (Contingência)'
-                : 'Confirmar e Finalizar Venda';
+            if (pdvPixModoManual) {
+                btnConfirmar.innerText = 'Confirmar Recebimento Pix';
+            } else {
+                btnConfirmar.innerText = pdvPixProvedor === 'mercado_pago'
+                    ? 'Confirmar Manualmente (Contingência)'
+                    : 'Confirmar e Finalizar Venda';
+            }
         }
 
         abrirModal('modalPixBalcao');
         iniciarTimerPixPdv();
-        if (pdvPixTxidAtual) {
+        if (pdvPixTxidAtual && !pdvPixModoManual) {
             iniciarPollingPixPdv(pdvPixTxidAtual);
         }
     });

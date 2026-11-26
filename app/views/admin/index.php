@@ -113,6 +113,20 @@ $dataExtenso = "{$diaSemanaStr}, {$diaStr} de {$mesStr} de {$anoStr}";
         </p>
     </div>
 
+    <?php $recargasPixPendentes = (int)($recargasPixPendentes ?? 0); ?>
+    <?php if ($recargasPixPendentes > 0): ?>
+    <div class="card-enterprise p-3 mb-4 d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2" style="background-color: #fffbeb; border-color: #fde68a; border-left: 3px solid #d97706;">
+        <div style="font-size: 13px; color: #78350f;">
+            <strong class="font-tabular"><?php echo $recargasPixPendentes; ?></strong>
+            <?php echo $recargasPixPendentes === 1 ? 'recarga Pix do Portal da Família aguarda' : 'recargas Pix do Portal da Família aguardam'; ?>
+            conferência no aplicativo do banco para liberação de saldo.
+        </div>
+        <a href="<?php echo $baseUrl; ?>/financeiro/recargas-pix" class="btn btn-enterprise btn-secondary btn-sm flex-shrink-0">
+            Conferir Recargas Pix
+        </a>
+    </div>
+    <?php endif; ?>
+
     <!-- Seção Principal: Os 4 Pilares da Operação da Cantina -->
     <div class="row g-3 mb-4">
         

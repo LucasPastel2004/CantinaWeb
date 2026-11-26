@@ -28,6 +28,7 @@ class RBAC
         'login_painel_cantina'        => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
         'recarga_pix_online'          => [self::ROLE_RESPONSAVEL],
         'recarga_balcao_dinheiro'     => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
+        'aprovacao_recarga_pix_manual'=> [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
         'agendamento_semanal'         => [self::ROLE_RESPONSAVEL],
         'edicao_cancelamento_corte'   => [self::ROLE_RESPONSAVEL],
         'gestao_restricoes'           => [self::ROLE_RESPONSAVEL, self::ROLE_ADMINISTRADOR],

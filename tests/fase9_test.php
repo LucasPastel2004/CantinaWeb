@@ -447,6 +447,11 @@ class Fase9Test
     {
         echo "10. Testando Controller de Simulação de Pagamento Pix (CarteiraController):\n";
 
+        PixService::setConfigOverride([
+            'app' => ['env' => 'development'],
+            'integracoes' => ['pix' => ['provedor' => 'mock']],
+        ]);
+
         $resp = Responsavel::fetchOne("SELECT * FROM responsaveis WHERE saldo_atual >= 0 LIMIT 1");
         \App\Core\Auth::loginResponsavel($resp);
 
@@ -490,6 +495,7 @@ class Fase9Test
      */
     private function executarLimpeza(): void
     {
+        PixService::setConfigOverride(null);
         $pdo = Responsavel::getPdo();
 
         // 1. Limpa transações criadas

@@ -163,6 +163,62 @@ $csrfField = $csrf_field ?? '';
             </div>
         </div>
 
+        <!-- Bloco 3: Conta Pix de Recebimento Manual -->
+        <div class="col-12">
+            <div class="card-enterprise">
+                <div class="card-enterprise-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span class="font-weight-bold text-dark">Conta Pix de Recebimento Manual (Nubank / Banco da Escola)</span>
+                    <span class="text-microcopy text-secondary">Exibida no Portal da Família e codificada no QR Code BR Code (taxa 0%)</span>
+                </div>
+                <div class="card-enterprise-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-5">
+                            <label for="pix_chave" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.02em;">
+                                Chave Pix Recebedora
+                            </label>
+                            <input type="text" class="form-control form-control-sm font-tabular" id="pix_chave" name="pix_chave"
+                                   value="<?php echo htmlspecialchars((string)($configuracoes['pix_chave'] ?? 'colegioml@hotmail.com'), ENT_QUOTES, 'UTF-8'); ?>"
+                                   maxlength="140" placeholder="E-mail, CNPJ, telefone ou chave aleatória">
+                            <span class="text-muted" style="font-size: 11px;">Chave oficial vinculada à conta da escola (ex.: e-mail ou CNPJ no Nubank).</span>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-2">
+                            <label for="pix_banco" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.02em;">
+                                Instituição / Banco
+                            </label>
+                            <input type="text" class="form-control form-control-sm" id="pix_banco" name="pix_banco"
+                                   value="<?php echo htmlspecialchars((string)($configuracoes['pix_banco'] ?? 'Nubank'), ENT_QUOTES, 'UTF-8'); ?>"
+                                   maxlength="60" placeholder="Ex.: Nubank">
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-3">
+                            <label for="pix_titular" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.02em;">
+                                Titular / Recebedor no QR
+                            </label>
+                            <input type="text" class="form-control form-control-sm" id="pix_titular" name="pix_titular"
+                                   value="<?php echo htmlspecialchars((string)($configuracoes['pix_titular'] ?? 'Colégio Monteiro Lobato'), ENT_QUOTES, 'UTF-8'); ?>"
+                                   maxlength="100">
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <label for="pix_cidade" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.02em;">
+                                Cidade (BR Code)
+                            </label>
+                            <input type="text" class="form-control form-control-sm" id="pix_cidade" name="pix_cidade"
+                                   value="<?php echo htmlspecialchars((string)($configuracoes['pix_cidade'] ?? 'São Paulo'), ENT_QUOTES, 'UTF-8'); ?>"
+                                   maxlength="60">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="pix_instrucoes" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.02em;">
+                            Instruções exibidas aos Pais no Portal da Família
+                        </label>
+                        <input type="text" class="form-control form-control-sm" id="pix_instrucoes" name="pix_instrucoes"
+                               value="<?php echo htmlspecialchars((string)($configuracoes['pix_instrucoes'] ?? 'Realize o Pix no aplicativo do seu banco usando o QR Code ou a chave abaixo. Em seguida, clique em "Já fiz o Pix" e anexe o comprovante para agilizar a liberação do saldo pela cantina.'), ENT_QUOTES, 'UTF-8'); ?>"
+                               maxlength="255">
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Botão de Ação -->
         <div class="col-12 text-end">
             <button type="submit" class="btn btn-enterprise btn-primary">

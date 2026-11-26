@@ -152,6 +152,39 @@ HTML;
     }
 
     /**
+     * Envia notificação de recarga Pix manual não aprovada com o motivo informado pela escola
+     */
+    public function sendRecargaRejeitada(string $email, float $valor, string $motivo, string $nome = ''): bool
+    {
+        $primeiroNome = htmlspecialchars(!empty($nome) ? explode(' ', trim($nome))[0] : 'Responsável', ENT_QUOTES, 'UTF-8');
+        $valorFmt = number_format($valor, 2, ',', '.');
+        $motivoEscapado = htmlspecialchars(trim($motivo), ENT_QUOTES, 'UTF-8');
+        $assunto = "Recarga Pix Não Localizada — Cantina Web";
+
+        $conteudoHtml = <<<HTML
+        <p style="font-size: 15px; color: #1e293b; margin-bottom: 16px;">
+            Olá, <strong>{$primeiroNome}</strong>!
+        </p>
+        <p style="font-size: 14px; color: #475569; line-height: 1.6; margin-bottom: 20px;">
+            A equipe da cantina analisou a sua solicitação de recarga Pix no valor de <strong style="color: #0f172a;">R$ {$valorFmt}</strong>, porém não foi possível aprová-la neste momento pelo seguinte motivo:
+        </p>
+        <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 16px 20px; margin-bottom: 24px;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #b91c1c; margin-bottom: 4px;">
+                Motivo Informado pela Cantina
+            </div>
+            <div style="font-size: 14px; color: #7f1d1d; line-height: 1.5;">
+                {$motivoEscapado}
+            </div>
+        </div>
+        <p style="font-size: 13px; color: #64748b; line-height: 1.5; margin-bottom: 0;">
+            Caso o pagamento já tenha sido concluído no aplicativo do seu banco, acesse o <strong>Portal da Família &rarr; Carteira</strong> para enviar uma nova solicitação com o comprovante ou procure o atendimento da escola.
+        </p>
+HTML;
+
+        return $this->sendEmail($email, $assunto, $this->buildTemplate($assunto, $conteudoHtml), null, 'recarga_rejeitada');
+    }
+
+    /**
      * Envia alerta preventivo de saldo baixo na carteira familiar
      */
     public function sendAlertaSaldoBaixo(string $email, float $saldoAtual, string $nome = ''): bool

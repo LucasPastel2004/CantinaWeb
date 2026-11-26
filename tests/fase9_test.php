@@ -2,7 +2,7 @@
 /**
  * Cantina Web — Colégio Monteiro Lobato
  * Bateria de Testes Automatizados — Fase 9
- * Carteira Digital Familiar, Gateway Pix Dinâmico, Transações e Webhooks
+ * Carteira Digital Familiar, Pix Manual (BR Code EMVCo) e Transações
  * 
  * Execução via Docker:
  * docker compose exec app php tests/fase9_test.php
@@ -52,7 +52,7 @@ class Fase9Test
             $this->testarTravaSaldoNegativo();
             $this->testarResumoCarteiraEAlertaSaldoBaixo();
             $this->testarExtratoAnaliticoEPaginacao();
-            $this->testarWebhookIdempotenciaELiquidacao();
+            $this->testarAprovacaoManualIdempotenciaELiquidacao();
             $this->testarNotificacaoWhatsAppRecarga();
             $this->testarFormatacaoMonetariaESeguranca();
             $this->testarSimulacaoPagamentoAction();
@@ -316,53 +316,35 @@ class Fase9Test
     }
 
     /**
-     * 7. Testando Webhook Bancário e Garantia de Idempotência
+     * 7. Testando Fluxo de Pix Manual e Garantia de Idempotência na Liquidação
      */
-    private function testarWebhookIdempotenciaELiquidacao(): void
+    private function testarAprovacaoManualIdempotenciaELiquidacao(): void
     {
-        echo "7. Testando Webhook Bancário Pix e Idempotência Estrita:\n";
+        echo "7. Testando Fluxo de Pix Manual e Idempotência Estrita:\n";
 
         $cpfTeste = '444' . sprintf('%06d', random_int(100000, 999999)) . '44';
         $respData = Responsavel::localizarOuCriarPorCpf([
             'cpf'      => $cpfTeste,
-            'nome'     => 'Titular Webhook Teste',
+            'nome'     => 'Titular Pix Manual Teste',
             'whatsapp' => '(11) 97777-6666'
         ]);
         $respId = $respData['id'];
         $this->cleanups['responsaveis'][] = $respId;
 
-        // 1. Gera uma cobrança Pix real pelo serviço
-        $cobranca = PixService::gerarCobrancaPix($respId, 45.00, 'Recarga via Webhook Teste');
+        // 1. Gera uma cobrança Pix pelo serviço em modo manual
+        $cobranca = PixService::gerarCobrancaPix($respId, 45.00, 'Recarga Pix Manual Teste');
         $txid = $cobranca['txid'];
+        $this->assert(!empty($txid) && !empty($cobranca['copia_e_cola']), "Cobrança Pix Manual gerada com txid e Copia e Cola");
 
-        // 2. Simula payload de Webhook do gateway (Padrão BACEN)
-        $payloadWebhook = json_encode([
-            'pix' => [
-                [
-                    'txid'        => $txid,
-                    'valor'       => '45.00',
-                    'endToEndId'  => 'E' . date('YmdHis') . 'ABC123456',
-                    'horario'     => date('Y-m-d\TH:i:s\Z')
-                ]
-            ]
-        ]);
-
-        // Simula a recepção do Webhook chamando o processamento do controller
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $parsed = PixService::parseWebhookPayload($payloadWebhook);
-        $this->assert($parsed !== null, "Payload do webhook decodificado e normalizado com sucesso");
-        $this->assert($parsed['txid'] === $txid, "Identificou txid correto no payload");
-        $this->assert($parsed['valor'] === 45.00, "Identificou valor correto no payload");
-
-        // Executa a liquidação simulando a primeira chamada do Webhook
         $cobrancaCache = PixService::obterCobrancaCache($txid);
-        $this->assert($cobrancaCache['status'] === 'pendente', "Cobrança estava pendente no cache");
+        $this->assert(($cobrancaCache['status'] ?? '') === 'pendente', "Cobrança estava pendente no cache");
 
+        // 2. Liquidação manual (crédito único com referência txid)
         $transacao = TransacaoCarteira::creditar(
             $respId,
-            $parsed['valor'],
+            45.00,
             TransacaoCarteira::TIPO_RECARGA_PIX,
-            "Recarga Pix Online - Ref: {$txid}",
+            "Recarga Pix Manual Confirmada - Ref: {$txid}",
             $txid
         );
         $this->cleanups['transacoes_carteira'][] = $transacao['id'];
@@ -371,13 +353,12 @@ class Fase9Test
         PixService::salvarCobrancaCache($txid, $cobrancaCache);
 
         $saldoAposLiquidacao = Responsavel::consultarSaldo($respId);
-        $this->assert($saldoAposLiquidacao === 45.00, "Primeira notificação do webhook creditou R$ 45,00 na carteira");
+        $this->assert($saldoAposLiquidacao === 45.00, "Aprovação manual creditou R$ 45,00 na carteira");
 
-        // 3. Simula SEGUNDA chamada idêntica do Webhook com o mesmo txid (Idempotência)
+        // 3. Garantia de idempotência: busca por referência impede dupla liquidação
         $jaExiste = TransacaoCarteira::buscarPorReferencia($txid);
         $this->assert($jaExiste !== null, "Idempotência: localizou transação anterior já existente com a referência");
 
-        // Se já existe, o webhook NÃO credita novamente
         $saldoFinal = Responsavel::consultarSaldo($respId);
         $this->assert($saldoFinal === 45.00, "Idempotência garantida: saldo permaneceu inalterado em R$ 45,00 sem duplicação de crédito");
 
@@ -507,6 +488,7 @@ class Fase9Test
         // 2. Limpa responsáveis criados
         if (!empty($this->cleanups['responsaveis'])) {
             $ids = implode(',', array_map('intval', $this->cleanups['responsaveis']));
+            $pdo->exec("DELETE FROM cobrancas_pix WHERE responsavel_id IN ({$ids})");
             $pdo->exec("DELETE FROM transacoes_carteira WHERE responsavel_id IN ({$ids})");
             $pdo->exec("DELETE FROM responsaveis WHERE id IN ({$ids})");
         }

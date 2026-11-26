@@ -80,7 +80,7 @@ class Fase16Test
         try {
             $this->prepararCenario();
 
-            $this->testarPixServiceDeteccaoEParseDevolucao();
+            $this->testarFluxoManualSemWebhookMed();
             $this->testarEstornoMedComSaldoSuficiente();
             $this->testarEstornoMedComSaldoNegativoEBloqueio();
             $this->testarIdempotenciaEstornoMed();
@@ -160,66 +160,38 @@ class Fase16Test
         $this->assert($this->adminId > 0 && $this->responsavelId > 0 && $this->alunoId > 0, 'Cenário de teste (Admin, Responsável, Aluno, Turma) preparado com sucesso.');
     }
 
-    private function testarPixServiceDeteccaoEParseDevolucao(): void
+    private function testarFluxoManualSemWebhookMed(): void
     {
-        echo "\n2. Testando PixService — Detecção e Extração de Webhooks de Devolução MED...\n";
+        echo "\n2. Testando Remoção de Webhooks MED e Fluxo Manual Administrativo...\n";
 
-        // 1. Webhook de Pix Comum (sem devoluções)
-        $payloadPixNormal = json_encode([
-            'pix' => [
-                [
-                    'endToEndId' => 'E00000000202609240001',
-                    'txid' => 'TXIDNORMAL123456789',
-                    'valor' => '50.00',
-                    'horario' => '2026-09-24T10:00:00Z'
-                ]
-            ]
-        ]);
-        $this->assert(!$this->pixService->isPayloadDevolucao($payloadPixNormal), 'PixService identifica corretamente que webhook de recarga comum NÃO é devolução.');
+        $this->assert(!method_exists(PixService::class, 'isPayloadDevolucao'), 'PixService não possui mais método legado isPayloadDevolucao.');
+        $this->assert(!method_exists(PixService::class, 'parseWebhookDevolucaoPayload'), 'PixService não possui mais método legado parseWebhookDevolucaoPayload.');
+        $this->assert(!method_exists(PixService::class, 'validarWebhook'), 'PixService não possui mais método legado validarWebhook.');
+        $this->assert(!method_exists(PixService::class, 'parseWebhookPayload'), 'PixService não possui mais método legado parseWebhookPayload.');
+        $this->assert(!file_exists(__DIR__ . '/../app/controllers/' . 'Webhook' . 'Controller.php'), 'Controlador legado de recepção externa foi removido.');
+        $this->assert(!file_exists(__DIR__ . '/../app/services/' . 'Mercado' . 'PagoService.php'), 'Serviço legado de integração externa foi removido.');
 
-        // 2. Webhook BACEN / Efí com array devolucoes
-        $rtrId = 'D00000000202609240001ABC';
-        $payloadDevolucaoBacen = json_encode([
-            'pix' => [
-                [
-                    'endToEndId' => 'E00000000202609240001',
-                    'txid' => 'TXIDMED123456789',
-                    'valor' => '100.00',
-                    'devolucoes' => [
-                        [
-                            'id' => $rtrId,
-                            'rtrId' => $rtrId,
-                            'valor' => '30.00',
-                            'motivo' => 'Mecanismo Especial de Devolucao - Fraude Detectada',
-                            'status' => 'DEVOLVIDO',
-                            'horario' => [
-                                'solicitacao' => '2026-09-24T10:30:00Z'
-                            ]
-                        ]
-                    ]
-                ]
-            ]
-        ]);
+        $rtrManual = 'MED-MANUAL-' . uniqid();
+        $resManual = TransacaoCarteira::processarEstornoMed(
+            $this->responsavelId,
+            10.00,
+            $rtrManual,
+            'Estorno manual administrativo de teste (sem webhook)',
+            $this->adminId,
+            false
+        );
 
-        $this->assert($this->pixService->isPayloadDevolucao($payloadDevolucaoBacen), 'PixService identifica payload BACEN com array `devolucoes` como devolução MED.');
+        $this->assert(($resManual['sucesso'] ?? false) === true, 'Estorno MED manual registrado pelo administrador com sucesso.');
+        $this->assert((float)($resManual['saldo_resultante'] ?? 0) === 90.00, 'Saldo atualizado para R$ 90,00 após estorno manual de R$ 10,00.');
 
-        $dadosParsed = $this->pixService->parseWebhookDevolucaoPayload($payloadDevolucaoBacen);
-        $this->assert(!empty($dadosParsed), 'PixService realiza parse de devolução BACEN com sucesso.');
-        $this->assert(($dadosParsed['rtrId'] ?? '') === $rtrId, 'rtrId extraído com precisão: ' . ($dadosParsed['rtrId'] ?? ''));
-        $this->assert((float)($dadosParsed['valor'] ?? 0) === 30.00, 'Valor da devolução extraído com precisão (R$ 30,00).');
-        $this->assert(str_contains($dadosParsed['motivo'] ?? '', 'Mecanismo Especial'), 'Motivo da devolução identificado corretamente.');
+        $stmtAudit = $this->pdo->prepare("SELECT operador_id, acao, justificativa FROM logs_auditoria WHERE acao = 'estorno_med' AND registro_id = :id LIMIT 1");
+        $stmtAudit->execute(['id' => (int)($resManual['id'] ?? 0)]);
+        $audit = $stmtAudit->fetch(\PDO::FETCH_ASSOC);
+        $this->assert(!empty($audit) && (int)$audit['operador_id'] === $this->adminId, 'Auditoria do estorno manual vinculada corretamente ao operador administrador.');
 
-        // 3. Webhook REST genérico de devolução
-        $payloadDevolucaoRest = json_encode([
-            'evento' => 'pix.devolucao.concluida',
-            'rtrId' => 'D999999999999999',
-            'endToEndId' => 'E999999999999999',
-            'valor' => 45.50,
-            'motivo' => 'Contestação Bancária Solicitada pelo Titular'
-        ]);
-        $this->assert($this->pixService->isPayloadDevolucao($payloadDevolucaoRest), 'PixService identifica payload formato REST genérico como devolução.');
-        $parsedRest = $this->pixService->parseWebhookDevolucaoPayload($payloadDevolucaoRest);
-        $this->assert((float)($parsedRest['valor'] ?? 0) === 45.50, 'Valor de devolução formato REST extraído corretamente.');
+        // Restaura saldo inicial de R$ 100,00 para manter os cenários subsequentes determinísticos
+        $this->pdo->prepare("DELETE FROM transacoes_carteira WHERE id = :id")->execute(['id' => (int)($resManual['id'] ?? 0)]);
+        $this->pdo->prepare("UPDATE responsaveis SET saldo_atual = 100.00, bloqueado_med = 0 WHERE id = :id")->execute(['id' => $this->responsavelId]);
     }
 
     private function testarEstornoMedComSaldoSuficiente(): void
@@ -293,12 +265,12 @@ class Fase16Test
         // Confere auditoria em logs_seguranca
         $stmtSeg = $this->pdo->prepare("
             SELECT evento, detalhes_json FROM logs_seguranca 
-            WHERE evento = 'webhook_med_recebido'
+            WHERE evento = 'estorno_med_registrado'
             ORDER BY id DESC LIMIT 1
         ");
         $stmtSeg->execute();
         $seg = $stmtSeg->fetch(\PDO::FETCH_ASSOC);
-        $this->assert(!empty($seg), 'Trilha de auditoria [webhook_med_recebido] gravada com sucesso em logs_seguranca.');
+        $this->assert(!empty($seg), 'Trilha de auditoria [estorno_med_registrado] gravada com sucesso em logs_seguranca.');
     }
 
     private function testarIdempotenciaEstornoMed(): void
@@ -323,7 +295,7 @@ class Fase16Test
         $stmtResp = $this->pdo->prepare("SELECT saldo_atual FROM responsaveis WHERE id = :id");
         $stmtResp->execute(['id' => $this->responsavelId]);
         $saldoDb = (float)$stmtResp->fetchColumn();
-        $this->assert($saldoDb === -45.00, 'Saldo no banco inalterado após reenvio do mesmo webhook: -R$ ' . $saldoDb);
+        $this->assert($saldoDb === -45.00, 'Saldo no banco inalterado após reprocessamento idempotente do mesmo estorno MED: -R$ ' . $saldoDb);
     }
 
     private function testarBloqueioDeAgendamentoParaContaBloqueadaMed(): void

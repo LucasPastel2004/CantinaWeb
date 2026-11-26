@@ -2111,13 +2111,9 @@ function abrirModalPixBalcao(valor) {
 
         const btnConfirmar = document.getElementById('btnConfirmarPixBalcao');
         if (btnConfirmar) {
-            if (pdvPixModoManual) {
-                btnConfirmar.innerText = 'Confirmar Recebimento Pix';
-            } else {
-                btnConfirmar.innerText = pdvPixProvedor === 'mercado_pago'
-                    ? 'Confirmar Manualmente (Contingência)'
-                    : 'Confirmar e Finalizar Venda';
-            }
+            btnConfirmar.innerText = pdvPixModoManual
+                ? 'Confirmar Recebimento Pix'
+                : 'Confirmar e Finalizar Venda';
         }
 
         abrirModal('modalPixBalcao');
@@ -2136,25 +2132,6 @@ function copiarPixBrcode() {
 }
 
 async function confirmarVendaPixAposPagamento() {
-    if (pdvPixConfirmado || pdvPixProvedor !== 'mercado_pago') {
-        fecharModal('modalPixBalcao');
-        submeterVendaServidor(0.0);
-        return;
-    }
-
-    const confirmado = typeof window.confirmarAcao === 'function'
-        ? await window.confirmarAcao({
-            titulo: 'Confirmar Pagamento Manual',
-            mensagem: 'O banco ainda não enviou a confirmação automática deste Pix. Confirme no aplicativo ou extrato da cantina antes de liberar a venda por contingência. Deseja finalizar assim mesmo?',
-            tipo: 'warning',
-            textoConfirmar: 'Sim, Confirmado'
-        })
-        : false;
-
-    if (!confirmado) {
-        return;
-    }
-
     pdvPixConfirmacaoManual = true;
     fecharModal('modalPixBalcao');
     submeterVendaServidor(0.0);

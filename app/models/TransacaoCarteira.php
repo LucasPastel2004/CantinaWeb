@@ -294,7 +294,7 @@ class TransacaoCarteira extends Model
 
     /**
      * Localiza uma transação pelo seu identificador de referência externo (ex: txid do Pix)
-     * Essencial para garantir a idempotência no recebimento de webhooks bancários
+     * Essencial para garantir a idempotência na liquidação de recargas e estornos
      */
     public static function buscarPorReferencia(string $referenciaId): ?array
     {
@@ -593,7 +593,7 @@ class TransacaoCarteira extends Model
                 "INSERT INTO logs_seguranca (evento, cpf_ou_usuario, detalhes_json, ip_origem, created_at)
                  VALUES (:evento, :cpf, :detalhes, :ip, NOW())",
                 [
-                    'evento'   => 'webhook_med_recebido',
+                    'evento'   => 'estorno_med_registrado',
                     'cpf'      => $resp['cpf'] ?? 'DESCONHECIDO',
                     'detalhes' => json_encode([
                         'responsavel_id'   => $responsavelId,

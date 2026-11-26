@@ -93,12 +93,6 @@ $router->post('/recuperar-senha/redefinir', [\App\Controllers\AuthController::cl
 
 $router->get('/termos', [\App\Controllers\AuthController::class, 'termos']);
 
-// 0.1. Integrações Externas e Webhooks Bancários (Público de Servidor para Servidor - Fase 9 e Fase 16)
-$router->post('/webhook/pix', [\App\Controllers\WebhookController::class, 'pix']);
-$router->get('/webhook/pix', [\App\Controllers\WebhookController::class, 'pix']);
-$router->post('/webhook/pix/devolucao', [\App\Controllers\WebhookController::class, 'devolucao']);
-$router->post('/webhook/pix/med', [\App\Controllers\WebhookController::class, 'devolucao']);
-
 // Rotas Protegidas por Perfil (RBAC)
 // 1. Portal da Família: Acesso exclusivo do perfil 'responsavel'
 $router->get('/portal', [\App\Controllers\PortalController::class, 'index'], [

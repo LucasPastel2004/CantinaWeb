@@ -599,7 +599,7 @@ class CarteiraController extends Controller
         }
 
         try {
-            // Liquida simulando o webhook do banco
+            // Liquida simulando a confirmação do pagamento em ambiente dev (mock)
             $transacao = TransacaoCarteira::creditar(
                 $responsavelId,
                 (float)$cobranca['valor'],

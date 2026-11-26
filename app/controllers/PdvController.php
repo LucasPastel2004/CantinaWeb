@@ -205,22 +205,6 @@ class PdvController extends Controller
         $pixTxid = trim((string)($_POST['pix_txid'] ?? ''));
         $confirmacaoManual = ($_POST['pix_confirmacao_manual'] ?? '') === '1';
 
-        if ($formaPagamento === VendaBalcao::FORMA_PIX_BALCAO && PixService::getProvedor() === 'mercado_pago') {
-            if ($pixTxid !== '' && !$confirmacaoManual) {
-                $statusPix = PixService::consultarStatus($pixTxid);
-                if (($statusPix['status'] ?? '') !== 'pago') {
-                    $msg = 'Pagamento Pix ainda não foi confirmado pelo banco. Aguarde a confirmação automática ou utilize a confirmação manual em caso de contingência.';
-                    if ($isAjax) {
-                        $this->json(['sucesso' => false, 'mensagem' => $msg], 400);
-                        return;
-                    }
-                    Session::setFlash('danger', $msg);
-                    $this->redirect('/operacional/pdv');
-                    return;
-                }
-            }
-        }
-
         try {
             $venda = VendaBalcao::criarVenda([
                 'tipo_venda'              => $tipoVenda,

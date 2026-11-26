@@ -1,11 +1,11 @@
 <?php
 /**
  * Cantina Web — Colégio Monteiro Lobato
- * Adaptador de Integração: Gateway Pix Dinâmico e BR Code
+ * Adaptador de Pagamento: Pix Manual e BR Code EMVCo
  * 
- * Implementação do padrão oficial de Pix Dinâmico / BR Code (Banco Central / EMVCo),
+ * Implementação do padrão oficial de BR Code EMVCo estático (Banco Central),
  * geração de QR Code nativo, código Copia e Cola, controle de expiração (15 minutos)
- * e validação de Webhooks bancários.
+ * e fluxo de aprovação financeira manual pela equipe da cantina.
  * 
  * Conforme docs/FSD.md e docs/DESIGN.md
  */
@@ -31,9 +31,6 @@ if (!class_exists(Responsavel::class)) {
 if (!class_exists(TransacaoCarteira::class)) {
     require_once __DIR__ . '/../models/TransacaoCarteira.php';
 }
-if (!class_exists(MercadoPagoService::class)) {
-    require_once __DIR__ . '/MercadoPagoService.php';
-}
 if (!class_exists(QrCodeService::class)) {
     require_once __DIR__ . '/QrCodeService.php';
 }
@@ -50,8 +47,6 @@ class PixService
     {
         self::$fullConfigOverride = $config;
         self::$config = null;
-
-        MercadoPagoService::setConfigOverride($config);
     }
 
     /**
@@ -92,7 +87,7 @@ class PixService
     }
 
     /**
-     * Retorna o provedor Pix ativo ('manual', 'mercado_pago', 'efi', 'mock')
+     * Retorna o provedor Pix ativo ('manual' em produção ou 'mock' para testes locais)
      */
     public static function getProvedor(): string
     {
@@ -114,7 +109,7 @@ class PixService
             return true;
         }
 
-        return $appEnv === 'production' && !in_array($provedor, ['mercado_pago', 'efi'], true);
+        return $appEnv === 'production';
     }
 
     /**
@@ -232,48 +227,15 @@ class PixService
         $agora = time();
         $gatewayPaymentId = null;
         $payloadResposta = null;
-        $qrCodeBase64 = '';
 
-        if ($provedor === 'mercado_pago') {
-            $respDb = null;
-            if (empty($dadosResponsavel['cpf']) || empty($dadosResponsavel['email']) || empty($dadosResponsavel['nome'])) {
-                try {
-                    $respDb = Responsavel::buscarPorId($responsavelId);
-                } catch (\Throwable $e) {
-                    $respDb = null;
-                }
-            }
-
-            $mpResp = MercadoPagoService::criarPagamentoPix([
-                'txid'               => $txid,
-                'responsavel_id'     => $contaFamiliarId,
-                'valor'              => $valor,
-                'descricao'          => $descricao,
-                'expira_em_segundos' => 1800,
-                'payer_nome'         => $dadosResponsavel['nome'] ?? ($respDb['nome'] ?? 'Titular'),
-                'payer_cpf'          => $dadosResponsavel['cpf'] ?? ($respDb['cpf'] ?? ''),
-                'payer_email'        => $dadosResponsavel['email'] ?? ($respDb['email'] ?? ''),
-            ]);
-
-            $payloadBrCode = $mpResp['copia_e_cola'];
-            $gatewayPaymentId = $mpResp['gateway_payment_id'];
-            $expiraEmSegundos = (int)$mpResp['expira_em_segundos'];
-            $expiraTimestamp = (int)$mpResp['expira_em'];
-            $qrCodeBase64 = (string)($mpResp['qr_code_base64'] ?? '');
-            $payloadResposta = $mpResp['raw'] ?? null;
-        } else {
-            $nomeRecebedor = $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO';
-            $cidadeRecebedor = $dadosConta['cidade'] ?: 'SAO PAULO';
-            $payloadBrCode = self::montarPayloadBrCode($chavePix, $nomeRecebedor, $cidadeRecebedor, $valor, $txid, $descricao);
-            $expiraEmSegundos = 15 * 60;
-            $expiraTimestamp = $agora + $expiraEmSegundos;
-        }
+        $nomeRecebedor = $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO';
+        $cidadeRecebedor = $dadosConta['cidade'] ?: 'SAO PAULO';
+        $payloadBrCode = self::montarPayloadBrCode($chavePix, $nomeRecebedor, $cidadeRecebedor, $valor, $txid, $descricao);
+        $expiraEmSegundos = 15 * 60;
+        $expiraTimestamp = $agora + $expiraEmSegundos;
 
         $qrCodeSvg = QrCodeService::svg($payloadBrCode, 260);
         $qrCodeDataUri = QrCodeService::dataUri($payloadBrCode, 260);
-        if (empty($qrCodeDataUri) && $qrCodeBase64 !== '') {
-            $qrCodeDataUri = 'data:image/png;base64,' . $qrCodeBase64;
-        }
 
         try {
             CobrancaPix::registrar([
@@ -384,36 +346,14 @@ class PixService
         $agora = time();
         $gatewayPaymentId = null;
         $payloadResposta = null;
-        $qrCodeBase64 = '';
 
-        if ($provedor === 'mercado_pago') {
-            $mpResp = MercadoPagoService::criarPagamentoPix([
-                'txid'               => $txid,
-                'valor'              => $valor,
-                'descricao'          => $descricao,
-                'expira_em_segundos' => max(1800, $expiraEmSegundos),
-                'payer_email'        => 'cliente.pdv@cantinawebmonteirolobato.com.br',
-                'payer_nome'         => 'Cliente Balcão Cantina',
-            ]);
-
-            $payloadBrCode = $mpResp['copia_e_cola'];
-            $gatewayPaymentId = $mpResp['gateway_payment_id'];
-            $expiraEmSegundos = (int)$mpResp['expira_em_segundos'];
-            $expiraTimestamp = (int)$mpResp['expira_em'];
-            $qrCodeBase64 = (string)($mpResp['qr_code_base64'] ?? '');
-            $payloadResposta = $mpResp['raw'] ?? null;
-        } else {
-            $nomeRecebedor = $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO';
-            $cidadeRecebedor = $dadosConta['cidade'] ?: 'SAO PAULO';
-            $payloadBrCode = self::montarPayloadBrCode($chavePix, $nomeRecebedor, $cidadeRecebedor, $valor, $txid, $descricao);
-            $expiraTimestamp = $agora + $expiraEmSegundos;
-        }
+        $nomeRecebedor = $dadosConta['titular'] ?: 'COLEGIO MONTEIRO LOBATO';
+        $cidadeRecebedor = $dadosConta['cidade'] ?: 'SAO PAULO';
+        $payloadBrCode = self::montarPayloadBrCode($chavePix, $nomeRecebedor, $cidadeRecebedor, $valor, $txid, $descricao);
+        $expiraTimestamp = $agora + $expiraEmSegundos;
 
         $qrCodeSvg = QrCodeService::svg($payloadBrCode, 260);
         $qrCodeDataUri = QrCodeService::dataUri($payloadBrCode, 260);
-        if (empty($qrCodeDataUri) && $qrCodeBase64 !== '') {
-            $qrCodeDataUri = 'data:image/png;base64,' . $qrCodeBase64;
-        }
 
         try {
             CobrancaPix::registrar([
@@ -564,7 +504,6 @@ class PixService
 
         $origem = $cobrancaDb['origem'] ?? ($cobrancaCache['origem'] ?? CobrancaPix::ORIGEM_PORTAL_RECARGA);
         $provedor = $cobrancaDb['provedor'] ?? ($cobrancaCache['provedor'] ?? self::getProvedor());
-        $gatewayPaymentId = $cobrancaDb['gateway_payment_id'] ?? ($cobrancaCache['gateway_payment_id'] ?? null);
         $valor = (float)($cobrancaDb['valor'] ?? ($cobrancaCache['valor'] ?? 0.0));
         $respId = (int)($cobrancaDb['responsavel_id'] ?? ($cobrancaCache['responsavel_id'] ?? 0));
         $dbExpiraTs = !empty($cobrancaDb['expira_em']) ? (int)strtotime((string)$cobrancaDb['expira_em']) : 0;
@@ -631,68 +570,7 @@ class PixService
             ];
         }
 
-        // 4. Consulta ativa em tempo real no Mercado Pago quando pendente
-        if ($statusAtual === 'pendente' && $provedor === 'mercado_pago' && !empty($gatewayPaymentId)) {
-            try {
-                $mp = MercadoPagoService::consultarPagamento((string)$gatewayPaymentId);
-                if ($mp['status'] === 'pago') {
-                    $liq = CobrancaPix::liquidarPagamentoConfirmado(
-                        $txid,
-                        (float)$mp['valor'],
-                        $mp['end_to_end_id'],
-                        $mp['raw'],
-                        $respId > 0 ? $respId : null
-                    );
-
-                    self::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
-                    $msgPago = $origem === CobrancaPix::ORIGEM_PDV_BALCAO
-                        ? 'Pagamento Pix confirmado pelo banco!'
-                        : 'Pagamento confirmado e creditado na carteira familiar!';
-
-                    return [
-                        'status'       => 'pago',
-                        'mensagem'     => $msgPago,
-                        'valor'        => (float)$liq['valor'],
-                        'liquidado_em' => date('Y-m-d H:i:s'),
-                        'transacao_id' => (int)($liq['transacao']['id'] ?? 0)
-                    ];
-                }
-
-                if (in_array($mp['status'], ['cancelado', 'rejeitado'], true)) {
-                    CobrancaPix::atualizarStatus($txid, $mp['status'], ['payload_resposta_json' => $mp['raw']]);
-                    if ($cobrancaCache) {
-                        $cobrancaCache['status'] = $mp['status'];
-                        self::salvarCobrancaCache($txid, $cobrancaCache);
-                    }
-                    self::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
-
-                    return [
-                        'status'   => $mp['status'],
-                        'mensagem' => $mp['status'] === 'rejeitado'
-                            ? 'Pagamento Pix rejeitado pelo banco emissor.'
-                            : 'Cobrança cancelada no gateway de pagamento.'
-                    ];
-                }
-
-                if ($mp['status'] === 'devolvido_med') {
-                    CobrancaPix::atualizarStatus($txid, 'devolvido_med', ['payload_resposta_json' => $mp['raw']]);
-                    if ($cobrancaCache) {
-                        $cobrancaCache['status'] = 'devolvido_med';
-                        self::salvarCobrancaCache($txid, $cobrancaCache);
-                    }
-                    self::limparPendenciaSessaoEPonteiro($respId > 0 ? $respId : null);
-
-                    return [
-                        'status'   => 'devolvido_med',
-                        'mensagem' => 'Pagamento devolvido ou contestado (MED).'
-                    ];
-                }
-            } catch (\Throwable $e) {
-                error_log('[PIX_POLLING_MP_ERROR] ' . $e->getMessage());
-            }
-        }
-
-        // 5. Verifica expiração
+        // 4. Verifica expiração
         if ($expiraTs > 0 && time() > $expiraTs) {
             CobrancaPix::atualizarStatus($txid, CobrancaPix::STATUS_EXPIRADO);
             if ($cobrancaCache) {
@@ -707,7 +585,7 @@ class PixService
             ];
         }
 
-        // 6. Cobrança continua pendente
+        // 5. Cobrança continua pendente
         return [
             'status'            => 'pendente',
             'mensagem'          => self::isModoManual()
@@ -888,17 +766,6 @@ class PixService
             }
         }
 
-        $provedor = $cobrancaDb['provedor'] ?? ($cobrancaCache['provedor'] ?? self::getProvedor());
-        $gatewayPaymentId = $cobrancaDb['gateway_payment_id'] ?? ($cobrancaCache['gateway_payment_id'] ?? null);
-
-        if ($provedor === 'mercado_pago' && !empty($gatewayPaymentId)) {
-            try {
-                MercadoPagoService::cancelarPagamento((string)$gatewayPaymentId);
-            } catch (\Throwable $e) {
-                error_log('[PIX_CANCEL_MP_ERROR] ' . $e->getMessage());
-            }
-        }
-
         CobrancaPix::atualizarStatus($txid, CobrancaPix::STATUS_CANCELADO);
 
         if ($cobrancaCache) {
@@ -951,221 +818,6 @@ class PixService
             unset($_SESSION['_pix_ativo_txid']);
         }
     }
-
-    /**
-     * Valida a autenticidade da requisição do Webhook bancário
-     * 
-     * @param array $headers Cabeçalhos HTTP da requisição
-     * @param string $rawBody Corpo bruto da requisição
-     * @param string|null $queryToken Token opcional passado via query string
-     * @return bool True se autenticado, False caso contrário
-     */
-    public static function validarWebhook(array $headers, string $rawBody, ?string $queryToken = null): bool
-    {
-        $fullConfig = self::getFullConfig();
-        $appEnv = $fullConfig['app']['env'] ?? 'development';
-        $config = self::getConfig();
-        $expectedSecret = (string)($config['webhook_secret'] ?? '');
-
-        // Em ambiente de produção: PROIBIDO bypass e PROIBIDO secret vazio ou padrão de exemplo
-        if ($appEnv === 'production') {
-            if (empty($expectedSecret) || $expectedSecret === 'SEU_WEBHOOK_SECRET' || ($config['provedor'] ?? '') === 'mock') {
-                return false;
-            }
-        } else {
-            // Em ambiente de desenvolvimento local: permite testes com provedor mock ou sem secret configurado
-            if (empty($expectedSecret) || $expectedSecret === 'SEU_WEBHOOK_SECRET' || ($config['provedor'] ?? '') === 'mock') {
-                return true;
-            }
-        }
-
-        // Normaliza chaves de cabeçalho para minúsculas
-        $headers = array_change_key_case($headers, CASE_LOWER);
-
-        // 1. Checagem via Header X-Webhook-Secret ou X-Webhook-Token
-        $receivedHeader = $headers['x-webhook-secret'] ?? $headers['x-webhook-token'] ?? $headers['authorization'] ?? null;
-        if (!empty($receivedHeader)) {
-            $receivedHeader = str_replace('Bearer ', '', $receivedHeader);
-            if (hash_equals($expectedSecret, trim($receivedHeader))) {
-                return true;
-            }
-        }
-
-        // 2. Checagem via query param
-        if (!empty($queryToken) && hash_equals($expectedSecret, trim($queryToken))) {
-            return true;
-        }
-
-        // 3. Checagem via HMAC SHA-256 no header X-Signature caso o gateway suporte
-        $signature = $headers['x-signature'] ?? null;
-        if (!empty($signature)) {
-            $expectedSignature = hash_hmac('sha256', $rawBody, $expectedSecret);
-            if (hash_equals($expectedSignature, trim($signature))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Extrai e normaliza os dados de pagamento do payload de Webhook
-     * 
-     * @param string $rawBody Corpo JSON da notificação
-     * @return array|null Array com txid, valor, endToEndId ou null se inválido
-     */
-    public static function parseWebhookPayload(string $rawBody): ?array
-    {
-        $data = json_decode($rawBody, true);
-        if (!is_array($data)) {
-            return null;
-        }
-
-        // Formato Padrão BACEN / Efí (pix array com txid e endToEndId)
-        if (isset($data['pix'][0])) {
-            $pixItem = $data['pix'][0];
-            return [
-                'txid'          => $pixItem['txid'] ?? '',
-                'valor'         => (float)($pixItem['valor'] ?? 0.0),
-                'end_to_end_id' => $pixItem['endToEndId'] ?? '',
-                'horario'       => $pixItem['horario'] ?? date('Y-m-d H:i:s'),
-                'status'        => 'CONCLUIDA'
-            ];
-        }
-
-        // Formato Genérico Direto (ex: { "txid": "...", "valor": 50.00, "endToEndId": "..." })
-        if (isset($data['txid'])) {
-            return [
-                'txid'          => (string)$data['txid'],
-                'valor'         => (float)($data['valor'] ?? 0.0),
-                'end_to_end_id' => (string)($data['endToEndId'] ?? $data['end_to_end_id'] ?? ('E' . date('YmdHis'))),
-                'horario'       => $data['horario'] ?? date('Y-m-d H:i:s'),
-                'status'        => strtoupper($data['status'] ?? 'CONCLUIDA')
-            ];
-        }
-
-        return null;
-    }
-
-    /**
-     * Verifica se o corpo da notificação de webhook corresponde a uma devolução ou estorno MED
-     * 
-     * @param string $rawBody Corpo JSON da notificação
-     * @return bool True se for devolução/MED
-     */
-    public static function isPayloadDevolucao(string $rawBody): bool
-    {
-        $data = json_decode($rawBody, true);
-        if (!is_array($data)) {
-            return false;
-        }
-
-        // 1. Array de devoluções dentro do padrão BACEN pix[0]['devolucoes']
-        if (isset($data['pix'][0]['devolucoes']) && !empty($data['pix'][0]['devolucoes'])) {
-            return true;
-        }
-
-        // 2. Chave explícita devolucao ou devolucoes no primeiro nível
-        if (!empty($data['devolucao']) || !empty($data['devolucoes'])) {
-            return true;
-        }
-
-        // 3. Evento ou natureza tipificada como devolução ou MED
-        $evento = strtolower((string)($data['evento'] ?? $data['tipo_evento'] ?? $data['natureza'] ?? ''));
-        if (str_contains($evento, 'devolucao') || str_contains($evento, 'med') || str_contains($evento, 'estorno')) {
-            return true;
-        }
-
-        // 4. Identificador de devolução rtrId no payload
-        if (!empty($data['rtrId']) || !empty($data['rtr_id'])) {
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Extrai e normaliza os dados de devolução/estorno MED do payload de Webhook
-     * 
-     * @param string $rawBody Corpo JSON da notificação
-     * @return array|null Array com txid, rtr_id, valor, motivo, end_to_end_id ou null
-     */
-    public static function parseWebhookDevolucaoPayload(string $rawBody): ?array
-    {
-        $data = json_decode($rawBody, true);
-        if (!is_array($data)) {
-            return null;
-        }
-
-        // Formato 1: Padrão BACEN / Efí (pix[0]['devolucoes'][0])
-        if (isset($data['pix'][0])) {
-            $pixItem = $data['pix'][0];
-            $txid = $pixItem['txid'] ?? '';
-            $e2e = $pixItem['endToEndId'] ?? '';
-
-            if (isset($pixItem['devolucoes'][0])) {
-                $dev = $pixItem['devolucoes'][0];
-                $rtrId = (string)($dev['rtrId'] ?? $dev['id'] ?? ('RTR' . date('YmdHis')));
-                $horarioRaw = $dev['horario'] ?? $pixItem['horario'] ?? date('Y-m-d H:i:s');
-                $horarioStr = is_array($horarioRaw) ? ($horarioRaw['liquidacao'] ?? $horarioRaw['solicitacao'] ?? date('Y-m-d H:i:s')) : (string)$horarioRaw;
-
-                return [
-                    'txid'          => $txid,
-                    'end_to_end_id' => $e2e,
-                    'rtr_id'        => $rtrId,
-                    'rtrId'         => $rtrId,
-                    'valor'         => (float)($dev['valor'] ?? $pixItem['valor'] ?? 0.0),
-                    'motivo'        => (string)($dev['motivo'] ?? 'Mecanismo Especial de Devolução (MED) - Banco Central'),
-                    'status'        => strtoupper((string)($dev['status'] ?? 'DEVOLVIDO')),
-                    'horario'       => $horarioStr
-                ];
-            }
-        }
-
-        // Formato 2: Chave 'devolucao' aninhada
-        if (isset($data['devolucao']) && is_array($data['devolucao'])) {
-            $dev = $data['devolucao'];
-            $rtrId = (string)($dev['rtrId'] ?? $dev['rtr_id'] ?? $dev['id'] ?? $data['rtrId'] ?? ('RTR' . date('YmdHis')));
-            $horarioRaw = $dev['horario'] ?? date('Y-m-d H:i:s');
-            $horarioStr = is_array($horarioRaw) ? ($horarioRaw['liquidacao'] ?? $horarioRaw['solicitacao'] ?? date('Y-m-d H:i:s')) : (string)$horarioRaw;
-
-            return [
-                'txid'          => (string)($data['txid'] ?? $dev['txid'] ?? ''),
-                'end_to_end_id' => (string)($data['endToEndId'] ?? $data['end_to_end_id'] ?? $dev['endToEndId'] ?? ''),
-                'rtr_id'        => $rtrId,
-                'rtrId'         => $rtrId,
-                'valor'         => (float)($dev['valor'] ?? $data['valor'] ?? 0.0),
-                'motivo'        => (string)($dev['motivo'] ?? $data['motivo'] ?? 'Contestação Bancária MED'),
-                'status'        => strtoupper((string)($dev['status'] ?? 'DEVOLVIDO')),
-                'horario'       => $horarioStr,
-                'cpf'           => $data['cpf'] ?? null,
-                'responsavel_id'=> $data['responsavel_id'] ?? null
-            ];
-        }
-
-        // Formato 3: Payload plano de devolução/MED
-        if (isset($data['rtrId']) || isset($data['rtr_id']) || (isset($data['evento']) && str_contains(strtolower($data['evento']), 'med'))) {
-            $rtrId = (string)($data['rtrId'] ?? $data['rtr_id'] ?? ('RTR' . date('YmdHis')));
-            $horarioRaw = $data['horario'] ?? date('Y-m-d H:i:s');
-            $horarioStr = is_array($horarioRaw) ? ($horarioRaw['liquidacao'] ?? $horarioRaw['solicitacao'] ?? date('Y-m-d H:i:s')) : (string)$horarioRaw;
-
-            return [
-                'txid'          => (string)($data['txid'] ?? $data['original_txid'] ?? ''),
-                'end_to_end_id' => (string)($data['endToEndId'] ?? $data['end_to_end_id'] ?? ''),
-                'rtr_id'        => $rtrId,
-                'rtrId'         => $rtrId,
-                'valor'         => (float)($data['valor'] ?? 0.0),
-                'motivo'        => (string)($data['motivo'] ?? 'Contestação Bancária / Fraude MED'),
-                'status'        => strtoupper((string)($data['status'] ?? 'DEVOLVIDO')),
-                'horario'       => $horarioStr,
-                'cpf'           => $data['cpf'] ?? null,
-                'responsavel_id'=> $data['responsavel_id'] ?? null
-            ];
-        }
-
-        return null;
-    }
-
 
     /**
      * Localiza os dados de uma cobrança no cache temporário (disco com fallback em sessão)

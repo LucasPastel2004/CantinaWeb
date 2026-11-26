@@ -3,9 +3,9 @@
  * Cantina Web — Colégio Monteiro Lobato
  * Modelo de Domínio: Cobranças Pix (Portal da Família e PDV Balcão)
  *
- * Responsável pela persistência de cobranças Pix dinâmicas, mapeamento
- * entre txid interno e gateway_payment_id (Mercado Pago), e liquidação
- * contábil atômica com bloqueio pessimista (FOR UPDATE) e idempotência.
+ * Responsável pela persistência de cobranças Pix manuais, fila de conferência
+ * bancária (Nubank / conta configurada) e liquidação contábil atômica com
+ * bloqueio pessimista (FOR UPDATE) e idempotência estrita.
  */
 
 namespace App\Models;
@@ -198,7 +198,7 @@ class CobrancaPix extends Model
     }
 
     /**
-     * Localiza uma cobrança pelo ID do pagamento no gateway externo (ex: Mercado Pago)
+     * Localiza uma cobrança pelo identificador externo opcional (legado)
      */
     public static function buscarPorGatewayPaymentId(string $gatewayPaymentId): ?array
     {
@@ -1160,9 +1160,9 @@ class CobrancaPix extends Model
     }
 
     /**
-     * Liquida atomicamente uma cobrança Pix confirmada pelo banco/gateway.
+     * Liquida atomicamente uma cobrança Pix confirmada.
      * Garante idempotência estrita via SELECT ... FOR UPDATE mesmo sob
-     * concorrência entre Webhook e Polling em tempo real.
+     * concorrência entre aprovação financeira e consulta simultânea.
      */
     public static function liquidarPagamentoConfirmado(
         string $txid,

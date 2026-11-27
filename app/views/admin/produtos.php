@@ -357,10 +357,13 @@ $csrfToken = $csrf_token ?? '';
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-sm-6">
-                            <label for="prod_estoque_atual" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
-                                Estoque Físico Atual (Unidades)
+                            <label for="prod_estoque_atual" id="lbl_prod_estoque_atual" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                                Estoque Inicial (Unidades)
                             </label>
                             <input type="number" class="form-control form-control-sm font-tabular" id="prod_estoque_atual" name="estoque_atual" value="0" min="0">
+                            <div id="prod_estoque_hint" class="text-muted mt-1 d-none" style="font-size: 11px;">
+                                Saldo controlado pelo módulo de <a href="<?php echo $baseUrl; ?>/estoque" class="text-primary">Estoque</a> (Entradas e Perdas auditadas).
+                            </div>
                         </div>
                         <div class="col-12 col-sm-6">
                             <label for="prod_estoque_minimo" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
@@ -448,7 +451,12 @@ function abrirModalProduto() {
     document.getElementById('prod_turno').value = 'ambos';
     document.getElementById('prod_status_pausa').value = 'ativo';
     document.getElementById('prod_fracionado_grande').checked = false;
-    document.getElementById('prod_estoque_atual').value = '0';
+    var inpEstoque = document.getElementById('prod_estoque_atual');
+    inpEstoque.value = '0';
+    inpEstoque.readOnly = false;
+    inpEstoque.style.backgroundColor = '';
+    document.getElementById('lbl_prod_estoque_atual').innerText = 'Estoque Inicial (Unidades)';
+    document.getElementById('prod_estoque_hint').classList.add('d-none');
     document.getElementById('prod_estoque_minimo').value = '5';
     document.getElementById('prod_foto').value = '';
     
@@ -479,7 +487,12 @@ function editarProduto(prod) {
     document.getElementById('prod_turno').value = prod.turno_disponibilidade;
     document.getElementById('prod_status_pausa').value = prod.status_pausa;
     document.getElementById('prod_fracionado_grande').checked = (parseInt(prod.fracionado_salgado_grande, 10) === 1);
-    document.getElementById('prod_estoque_atual').value = prod.estoque_atual;
+    var inpEstoque = document.getElementById('prod_estoque_atual');
+    inpEstoque.value = prod.estoque_atual;
+    inpEstoque.readOnly = true;
+    inpEstoque.style.backgroundColor = '#f1f5f9';
+    document.getElementById('lbl_prod_estoque_atual').innerText = 'Estoque Físico Atual (Somente Leitura)';
+    document.getElementById('prod_estoque_hint').classList.remove('d-none');
     document.getElementById('prod_estoque_minimo').value = prod.estoque_minimo;
     document.getElementById('prod_foto').value = '';
 

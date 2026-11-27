@@ -54,136 +54,39 @@ class VendaBalcao extends Model
             throw new \InvalidArgumentException('A cesta de compras do PDV não pode estar vazia.');
         }
 
-        // Validação da Sessão de Caixa
-        $sessao = SessaoCaixa::buscarPorId($sessaoCaixaId);
-        if (!$sessao || $sessao['status'] !== SessaoCaixa::STATUS_ABERTO) {
-            throw new \DomainException('A sessão de caixa informada não existe ou já está fechada. Abra o caixa antes de operar o PDV.');
-        }
-
         $tipoVenda = $dadosVenda['tipo_venda'] ?? self::TIPO_AVULSO_ALUNO;
         $formaPagamento = $dadosVenda['forma_pagamento'] ?? self::FORMA_DINHEIRO;
         $alunoId = !empty($dadosVenda['aluno_id']) ? (int)$dadosVenda['aluno_id'] : null;
         $colaboradorId = !empty($dadosVenda['colaborador_id']) ? (int)$dadosVenda['colaborador_id'] : null;
 
-        if ($colaboradorId) {
-            $colaborador = Colaborador::buscarPorId($colaboradorId);
-            if (!$colaborador || (int)$colaborador['ativo'] !== 1) {
-                throw new \DomainException('Colaborador não localizado ou inativo.');
-            }
-            if ($tipoVenda !== self::TIPO_DESCONTO_FOLHA) {
-                $tipoVenda = self::TIPO_AVULSO_COLABORADOR;
-            }
-        }
-
         if ($formaPagamento === self::FORMA_DESCONTO_FOLHA) {
             throw new \DomainException('A opção de pagamento em folha não está mais disponível no sistema.');
         }
 
-        $responsavelId = null;
-        $aluno = null;
-        $resp = null;
-        if ($formaPagamento === self::FORMA_SALDO) {
-            if (!$alunoId) {
-                throw new \InvalidArgumentException('Para pagamentos com saldo da carteira, é obrigatório selecionar o aluno.');
-            }
-            $aluno = Aluno::buscarPorId($alunoId);
-            if (!$aluno) {
-                throw new \DomainException('Aluno não localizado.');
-            }
-            $responsavelId = (int)($aluno['responsavel_id'] ?? 0);
-            if (!$responsavelId) {
-                throw new \DomainException("O aluno '{$aluno['nome']}' não possui responsável financeiro cadastrado.");
-            }
-            $resp = Responsavel::buscarPorId($responsavelId);
-            if (!$resp) {
-                throw new \DomainException('Responsável financeiro da família não localizado.');
-            }
-            if ((int)($resp['bloqueado_med'] ?? 0) === 1) {
-                throw new \DomainException('Conta suspensa preventivamente devido a pendência financeira ou estorno Pix (MED). Operação bloqueada.');
-            }
+        if ($formaPagamento === self::FORMA_SALDO && !$alunoId) {
+            throw new \InvalidArgumentException('Para pagamentos com saldo da carteira, é obrigatório selecionar o aluno.');
         }
 
-        // Cálculo do valor total e validação dos itens
-        $valorTotal = 0.0;
-        $itensNormalizados = [];
-
+        // Agrega itens e valida quantidades antes de abrir a transação
+        $itensSolicitados = [];
+        $quantidadesPorProduto = [];
         foreach ($itens as $item) {
             $prodId = (int)($item['produto_id'] ?? 0);
             $qtd = (int)($item['quantidade'] ?? 0);
-            $precoUnit = (float)($item['preco_unitario'] ?? 0.0);
+            $precoUnitInformado = (float)($item['preco_unitario'] ?? 0.0);
 
             if ($prodId <= 0 || $qtd <= 0) {
                 throw new \InvalidArgumentException('Item inválido na cesta de compras.');
             }
 
-            $produto = Produto::buscarPorId($prodId);
-            if (!$produto) {
-                throw new \DomainException("Produto ID #{$prodId} não localizado.");
-            }
-
-            if ($produto['status_pausa'] === 'pausado') {
-                throw new \DomainException("O produto '{$produto['descricao']}' está pausado no cardápio.");
-            }
-
-            // Checagem de saldo físico em estoque
-            $estoqueAtual = (int)$produto['estoque_atual'];
-            if ($estoqueAtual < $qtd) {
-                throw new \DomainException(sprintf(
-                    "Estoque insuficiente para '%s'. Solicitado: %d un, Disponível em estoque: %d un.",
-                    $produto['descricao'],
-                    $qtd,
-                    max(0, $estoqueAtual)
-                ));
-            }
-
-            if ($precoUnit <= 0) {
-                $precoUnit = (float)($produto['preco_venda'] ?? 0.0);
-            }
-            if ($precoUnit <= 0) {
-                throw new \InvalidArgumentException("Preço unitário inválido para o produto '{$produto['descricao']}'.");
-            }
-
-            $subtotal = round($qtd * $precoUnit, 2);
-            $valorTotal = round($valorTotal + $subtotal, 2);
-
-            $itensNormalizados[] = [
+            $itensSolicitados[] = [
                 'produto_id'     => $prodId,
-                'descricao'      => $produto['descricao'],
                 'quantidade'     => $qtd,
-                'preco_unitario' => $precoUnit,
-                'subtotal'       => $subtotal
+                'preco_unitario' => $precoUnitInformado,
             ];
+            $quantidadesPorProduto[$prodId] = ($quantidadesPorProduto[$prodId] ?? 0) + $qtd;
         }
-
-        if ($formaPagamento === self::FORMA_SALDO) {
-            $saldoDisponivel = (float)($resp['saldo_atual'] ?? 0.0);
-            if ($saldoDisponivel < $valorTotal) {
-                throw new \DomainException(sprintf(
-                    "Saldo insuficiente na carteira familiar. Saldo disponível: R$ %s. Total da venda: R$ %s.",
-                    number_format($saldoDisponivel, 2, ',', '.'),
-                    number_format($valorTotal, 2, ',', '.')
-                ));
-            }
-        }
-
-        // Tratamento financeiro de troco para dinheiro
-        $valorRecebido = null;
-        $troco = null;
-
-        if ($formaPagamento === self::FORMA_DINHEIRO) {
-            $valorRecebido = (float)($dadosVenda['valor_dinheiro_recebido'] ?? $valorTotal);
-            $valorRecebido = round($valorRecebido, 2);
-
-            if ($valorRecebido < $valorTotal) {
-                throw new \DomainException(sprintf(
-                    "Valor recebido (R$ %s) é insuficiente para cobrir o total da venda (R$ %s).",
-                    number_format($valorRecebido, 2, ',', '.'),
-                    number_format($valorTotal, 2, ',', '.')
-                ));
-            }
-
-            $troco = round($valorRecebido - $valorTotal, 2);
-        }
+        ksort($quantidadesPorProduto);
 
         $pdo = self::getPdo();
         $iniciouTransacao = false;
@@ -193,7 +96,163 @@ class VendaBalcao extends Model
         }
 
         try {
-            // 1. Inserir cabeçalho da venda em vendas_balcao
+            // 1. Valida sessão de caixa aberta com bloqueio pessimista
+            $stmtSessao = $pdo->prepare("SELECT id, status, turno FROM sessoes_caixa WHERE id = :id FOR UPDATE");
+            $stmtSessao->execute(['id' => $sessaoCaixaId]);
+            $sessao = $stmtSessao->fetch(\PDO::FETCH_ASSOC);
+            if (!$sessao || $sessao['status'] !== SessaoCaixa::STATUS_ABERTO) {
+                throw new \DomainException('A sessão de caixa informada não existe ou já está fechada. Abra o caixa antes de operar o PDV.');
+            }
+
+            // 2. Valida colaborador (quando informado)
+            if ($colaboradorId) {
+                $colaborador = Colaborador::buscarPorId($colaboradorId);
+                if (!$colaborador || (int)$colaborador['ativo'] !== 1) {
+                    throw new \DomainException('Colaborador não localizado ou inativo.');
+                }
+                if ($tipoVenda !== self::TIPO_DESCONTO_FOLHA) {
+                    $tipoVenda = self::TIPO_AVULSO_COLABORADOR;
+                }
+            }
+
+            // 3. Bloqueia produtos em ordem determinística e valida estoque livre (estoque_atual - estoque_reservado)
+            $produtosLockados = [];
+            $stmtProdLock = $pdo->prepare("
+                SELECT id, descricao, preco_venda, estoque_atual, estoque_reservado, status_pausa
+                FROM produtos
+                WHERE id = :id AND deleted_at IS NULL
+                FOR UPDATE
+            ");
+            foreach ($quantidadesPorProduto as $prodId => $qtdTotalProduto) {
+                $stmtProdLock->execute(['id' => $prodId]);
+                $produto = $stmtProdLock->fetch(\PDO::FETCH_ASSOC);
+
+                if (!$produto) {
+                    throw new \DomainException("Produto ID #{$prodId} não localizado.");
+                }
+
+                if ($produto['status_pausa'] === 'pausado') {
+                    throw new \DomainException("O produto '{$produto['descricao']}' está pausado no cardápio.");
+                }
+
+                $estoqueAtual = (int)$produto['estoque_atual'];
+                $estoqueReservado = (int)($produto['estoque_reservado'] ?? 0);
+                $estoqueLivre = max(0, $estoqueAtual - $estoqueReservado);
+
+                if ($estoqueLivre < $qtdTotalProduto) {
+                    $detalheReserva = $estoqueReservado > 0
+                        ? " ({$estoqueAtual} un física(s), sendo {$estoqueReservado} un reservada(s) para encomendas)"
+                        : "";
+                    throw new \DomainException(sprintf(
+                        "Estoque insuficiente para '%s'. Solicitado: %d un, Disponível para balcão: %d un%s.",
+                        $produto['descricao'],
+                        $qtdTotalProduto,
+                        $estoqueLivre,
+                        $detalheReserva
+                    ));
+                }
+
+                $produtosLockados[$prodId] = $produto;
+            }
+
+            // 4. Normaliza itens e calcula o total da venda usando dados lockados
+            $valorTotal = 0.0;
+            $itensNormalizados = [];
+            foreach ($itensSolicitados as $itemSol) {
+                $prodId = $itemSol['produto_id'];
+                $qtd = $itemSol['quantidade'];
+                $produto = $produtosLockados[$prodId];
+                $precoUnit = $itemSol['preco_unitario'] > 0
+                    ? $itemSol['preco_unitario']
+                    : (float)($produto['preco_venda'] ?? 0.0);
+
+                if ($precoUnit <= 0) {
+                    throw new \InvalidArgumentException("Preço unitário inválido para o produto '{$produto['descricao']}'.");
+                }
+
+                $subtotal = round($qtd * $precoUnit, 2);
+                $valorTotal = round($valorTotal + $subtotal, 2);
+
+                $itensNormalizados[] = [
+                    'produto_id'     => $prodId,
+                    'descricao'      => $produto['descricao'],
+                    'quantidade'     => $qtd,
+                    'preco_unitario' => $precoUnit,
+                    'subtotal'       => $subtotal
+                ];
+            }
+
+            // 5. Valida aluno, responsável titular e saldo familiar com lock FOR UPDATE
+            $responsavelId = null;
+            $contaFamiliarId = null;
+            $aluno = null;
+            if ($formaPagamento === self::FORMA_SALDO) {
+                if (!class_exists(Aluno::class)) {
+                    require_once __DIR__ . '/Aluno.php';
+                }
+                if (!class_exists(Responsavel::class)) {
+                    require_once __DIR__ . '/Responsavel.php';
+                }
+                if (!class_exists(TransacaoCarteira::class)) {
+                    require_once __DIR__ . '/TransacaoCarteira.php';
+                }
+
+                $aluno = Aluno::buscarPorId($alunoId);
+                if (!$aluno) {
+                    throw new \DomainException('Aluno não localizado.');
+                }
+                $responsavelId = (int)($aluno['responsavel_id'] ?? 0);
+                if (!$responsavelId) {
+                    throw new \DomainException("O aluno '{$aluno['nome']}' não possui responsável financeiro cadastrado.");
+                }
+
+                $contaFamiliarId = (new Responsavel())->getContaFamiliarId($responsavelId);
+                $stmtRespLock = $pdo->prepare("
+                    SELECT id, saldo_atual, bloqueado_med, nome
+                    FROM responsaveis
+                    WHERE id = :id
+                    FOR UPDATE
+                ");
+                $stmtRespLock->execute(['id' => $contaFamiliarId]);
+                $resp = $stmtRespLock->fetch(\PDO::FETCH_ASSOC);
+
+                if (!$resp) {
+                    throw new \DomainException('Responsável financeiro da família não localizado.');
+                }
+                if ((int)($resp['bloqueado_med'] ?? 0) === 1) {
+                    throw new \DomainException('Conta suspensa preventivamente devido a pendência financeira ou estorno Pix (MED). Operação bloqueada.');
+                }
+
+                $saldoDisponivel = (float)($resp['saldo_atual'] ?? 0.0);
+                if ($saldoDisponivel < $valorTotal) {
+                    throw new \DomainException(sprintf(
+                        "Saldo insuficiente na carteira familiar. Saldo disponível: R$ %s. Total da venda: R$ %s.",
+                        number_format($saldoDisponivel, 2, ',', '.'),
+                        number_format($valorTotal, 2, ',', '.')
+                    ));
+                }
+            }
+
+            // 6. Tratamento financeiro de troco para dinheiro
+            $valorRecebido = null;
+            $troco = null;
+
+            if ($formaPagamento === self::FORMA_DINHEIRO) {
+                $valorRecebido = (float)($dadosVenda['valor_dinheiro_recebido'] ?? $valorTotal);
+                $valorRecebido = round($valorRecebido, 2);
+
+                if ($valorRecebido < $valorTotal) {
+                    throw new \DomainException(sprintf(
+                        "Valor recebido (R$ %s) é insuficiente para cobrir o total da venda (R$ %s).",
+                        number_format($valorRecebido, 2, ',', '.'),
+                        number_format($valorTotal, 2, ',', '.')
+                    ));
+                }
+
+                $troco = round($valorRecebido - $valorTotal, 2);
+            }
+
+            // 7. Inserir cabeçalho da venda em vendas_balcao
             $stmtVenda = $pdo->prepare("
                 INSERT INTO vendas_balcao (
                     sessao_caixa_id, operador_id, tipo_venda, aluno_id, colaborador_id,
@@ -220,7 +279,7 @@ class VendaBalcao extends Model
 
             $vendaId = (int)$pdo->lastInsertId();
 
-            // 2. Inserir itens em itens_venda_balcao, baixar estoque físico e registrar movimentação
+            // 8. Inserir itens em itens_venda_balcao, baixar estoque físico e registrar movimentação
             $stmtItem = $pdo->prepare("
                 INSERT INTO itens_venda_balcao (
                     venda_balcao_id, produto_id, quantidade, preco_unitario, subtotal
@@ -246,7 +305,6 @@ class VendaBalcao extends Model
             ");
 
             foreach ($itensNormalizados as $item) {
-                // Insere item
                 $stmtItem->execute([
                     'venda_id'       => $vendaId,
                     'produto_id'     => $item['produto_id'],
@@ -255,13 +313,11 @@ class VendaBalcao extends Model
                     'subtotal'       => $item['subtotal']
                 ]);
 
-                // Baixa física no estoque
                 $stmtBaixaEstoque->execute([
                     'quantidade' => $item['quantidade'],
                     'produto_id' => $item['produto_id']
                 ]);
 
-                // Movimentação rastreável de estoque
                 $stmtMovEstoque->execute([
                     'produto_id'    => $item['produto_id'],
                     'quantidade'    => $item['quantidade'],
@@ -270,10 +326,10 @@ class VendaBalcao extends Model
                 ]);
             }
 
-            // 3. Se forma de pagamento for saldo, debita atomicamente da carteira familiar
-            if ($formaPagamento === self::FORMA_SALDO && $alunoId && $responsavelId) {
+            // 9. Se forma de pagamento for saldo, debita atomicamente da carteira familiar
+            if ($formaPagamento === self::FORMA_SALDO && $alunoId && $contaFamiliarId) {
                 TransacaoCarteira::debitar(
-                    $responsavelId,
+                    $contaFamiliarId,
                     $valorTotal,
                     TransacaoCarteira::TIPO_DEBITO_BALCAO,
                     "Compra no Balcão (PDV) #{$vendaId} - Aluno: {$aluno['nome']}",
@@ -283,13 +339,12 @@ class VendaBalcao extends Model
                 );
             }
 
-            // 4. Atualizar totalizadores na sessão de caixa correspondente
+            // 10. Atualizar totalizadores na sessão de caixa correspondente
             if ($formaPagamento === self::FORMA_DINHEIRO) {
                 SessaoCaixa::incrementarTotais($sessaoCaixaId, $valorTotal, 0.0, 0.0);
             } elseif ($formaPagamento === self::FORMA_PIX_BALCAO) {
                 SessaoCaixa::incrementarTotais($sessaoCaixaId, 0.0, $valorTotal, 0.0);
             }
-            // Para 'saldo' ou 'desconto_folha', o montante não afeta a gaveta física/Pix da sessão de caixa corrente
 
             if ($iniciouTransacao) {
                 $pdo->commit();
@@ -589,6 +644,7 @@ class VendaBalcao extends Model
             $ehVendaHoje = ($dataVenda === date('Y-m-d'));
 
             if ($ehVendaHoje && !$produtoConsumido) {
+                $stmtLockProd = $pdo->prepare("SELECT id FROM produtos WHERE id = :produto_id FOR UPDATE");
                 $stmtEstoque = $pdo->prepare("
                     UPDATE produtos
                     SET estoque_atual = estoque_atual + :qtd,
@@ -610,6 +666,8 @@ class VendaBalcao extends Model
                     $prodId = (int)$item['produto_id'];
                     $qtd = (int)$item['quantidade'];
 
+                    $stmtLockProd->execute(['produto_id' => $prodId]);
+
                     // Devolve ao saldo físico do dia
                     $stmtEstoque->execute([
                         'qtd'        => $qtd,
@@ -625,7 +683,28 @@ class VendaBalcao extends Model
                     ]);
                 }
             } else {
-                // Passou do dia da venda OU produto já consumido hoje: não adiciona ao estoque físico atual e registra como perda de estoque
+                // Passou do dia da venda OU produto já consumido hoje: não adiciona ao estoque físico atual.
+                // Para não duplicar saídas nos relatórios, reclassifica a saida_venda_avulsa original para saida_perda quando existir.
+                $stmtBuscaSaidaOrigem = $pdo->prepare("
+                    SELECT id, quantidade
+                    FROM estoque_movimentacoes
+                    WHERE produto_id = :produto_id
+                      AND tipo_movimentacao = 'saida_venda_avulsa'
+                      AND justificativa = :just_origem
+                    ORDER BY id DESC
+                    LIMIT 1
+                    FOR UPDATE
+                ");
+
+                $stmtReclassificarSaida = $pdo->prepare("
+                    UPDATE estoque_movimentacoes
+                    SET tipo_movimentacao = 'saida_perda',
+                        motivo_perda = 'sobra_producao',
+                        operador_id = :operador_id,
+                        justificativa = :justificativa
+                    WHERE id = :mov_id
+                ");
+
                 $stmtPerdaEstoque = $pdo->prepare("
                     INSERT INTO estoque_movimentacoes (
                         produto_id, tipo_movimentacao, quantidade, motivo_perda,
@@ -644,13 +723,28 @@ class VendaBalcao extends Model
                 foreach ($itens as $item) {
                     $prodId = (int)$item['produto_id'];
                     $qtd = (int)$item['quantidade'];
+                    $justificativaPerda = "Perda por estorno da Venda #{$vendaId} ({$dataVendaFmt}): {$motivoPerdaTexto}. Motivo: {$motivoLimpo}";
 
-                    $stmtPerdaEstoque->execute([
-                        'produto_id'    => $prodId,
-                        'quantidade'    => $qtd,
-                        'operador_id'   => $operadorId,
-                        'justificativa' => "Perda por estorno da Venda #{$vendaId} ({$dataVendaFmt}): {$motivoPerdaTexto}. Motivo: {$motivoLimpo}"
+                    $stmtBuscaSaidaOrigem->execute([
+                        'produto_id'  => $prodId,
+                        'just_origem' => "Venda no PDV de Balcão #{$vendaId}"
                     ]);
+                    $movOrigem = $stmtBuscaSaidaOrigem->fetch(\PDO::FETCH_ASSOC);
+
+                    if ($movOrigem && (int)$movOrigem['quantidade'] === $qtd) {
+                        $stmtReclassificarSaida->execute([
+                            'operador_id'   => $operadorId,
+                            'justificativa' => $justificativaPerda,
+                            'mov_id'        => (int)$movOrigem['id']
+                        ]);
+                    } else {
+                        $stmtPerdaEstoque->execute([
+                            'produto_id'    => $prodId,
+                            'quantidade'    => $qtd,
+                            'operador_id'   => $operadorId,
+                            'justificativa' => $justificativaPerda
+                        ]);
+                    }
                 }
             }
 

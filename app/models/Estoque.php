@@ -241,9 +241,14 @@ class Estoque extends Model
             }
 
             $estoqueAtual = (int)$produto['estoque_atual'];
-            if ($quantidade > $estoqueAtual) {
+            $estoqueReservado = (int)($produto['estoque_reservado'] ?? 0);
+            $estoqueLivre = max(0, $estoqueAtual - $estoqueReservado);
+            if ($quantidade > $estoqueLivre) {
+                $detalheReserva = $estoqueReservado > 0
+                    ? " ({$estoqueAtual} un física(s), sendo {$estoqueReservado} un reservada(s) para pedidos online)"
+                    : "";
                 throw new \DomainException(
-                    "Quantidade de perda ({$quantidade} un) excede o saldo físico atual em estoque ({$estoqueAtual} un) de '{$produto['descricao']}'."
+                    "Quantidade de perda ({$quantidade} un) excede o saldo livre disponível em estoque ({$estoqueLivre} un{$detalheReserva}) de '{$produto['descricao']}'."
                 );
             }
 

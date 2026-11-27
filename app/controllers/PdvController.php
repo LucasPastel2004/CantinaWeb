@@ -394,6 +394,17 @@ class PdvController extends Controller
             $a['saldo_atual'] = $saldoNum;
             $a['saldo_atual_formatado'] = number_format($saldoNum, 2, ',', '.');
             $a['restricoes_nomes'] = $a['alergenos_resumo'] ?? '';
+
+            $idsCsv = (string)($a['alergenos_ids_csv'] ?? '');
+            $restricaoIds = [];
+            if ($idsCsv !== '') {
+                $restricaoIds = array_values(array_unique(array_filter(
+                    array_map('intval', explode(',', $idsCsv)),
+                    static fn(int $id): bool => $id > 0
+                )));
+            }
+            $a['restricao_ids'] = $restricaoIds;
+            $a['alergenos_ids'] = $restricaoIds;
         }
         unset($a);
 

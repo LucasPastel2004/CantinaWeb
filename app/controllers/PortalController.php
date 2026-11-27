@@ -593,8 +593,8 @@ class PortalController extends Controller
             return;
         }
 
-        if ($pedido['status'] === Pedido::STATUS_CANCELADO || $pedido['status'] === Pedido::STATUS_ENTREGUE) {
-            Session::setFlash('warning', 'Este pedido não pode ser editado pois já foi finalizado ou cancelado.');
+        if (!in_array($pedido['status'], [Pedido::STATUS_AGENDADO, Pedido::STATUS_EDITADO], true)) {
+            Session::setFlash('warning', 'Este pedido não pode ser editado pois já foi finalizado, cancelado ou estornado.');
             $this->redirect('/portal/pedidos');
             return;
         }

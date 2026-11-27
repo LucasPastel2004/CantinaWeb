@@ -419,10 +419,12 @@ class AdminController extends Controller
             'tipo'                      => in_array($tipo, ['salgado_diario', 'industrializado_continuo']) ? $tipo : 'salgado_diario',
             'fracionado_salgado_grande' => $fracionadoSalgadoGrande,
             'turno_disponibilidade'     => in_array($turnoDisponibilidade, ['matutino', 'vespertino', 'ambos']) ? $turnoDisponibilidade : 'ambos',
-            'estoque_atual'             => max(0, $estoqueAtual),
             'estoque_minimo'            => max(0, $estoqueMinimo),
             'status_pausa'              => ($statusPausa === 'pausado') ? 'pausado' : 'ativo'
         ];
+        if ($id <= 0) {
+            $dados['estoque_atual'] = max(0, $estoqueAtual);
+        }
 
         // Processa upload de imagem opcional do produto
         $fotoUrl = $this->uploadImagem('foto', 'prod');

@@ -641,6 +641,84 @@ class Ticket extends Model
     }
 
     /**
+     * Calcula o valor total já estornado via tickets no balcão para um pedido
+     */
+    public static function calcularValorEstornadoPorPedido(int $pedidoId, ?\PDO $pdo = null): float
+    {
+        $pdo = $pdo ?? self::getPdo();
+        $stmt = $pdo->prepare("
+            SELECT ip.id AS item_pedido_id,
+                   ip.quantidade,
+                   ip.preco_unitario,
+                   ip.subtotal,
+                   prod.preco_venda AS produto_preco_venda,
+                   COUNT(t.id) AS total_vias,
+                   SUM(CASE WHEN t.status = 'estornado' THEN 1 ELSE 0 END) AS vias_estornadas
+            FROM itens_pedido ip
+            INNER JOIN produtos prod ON prod.id = ip.produto_id
+            LEFT JOIN tickets t ON t.item_pedido_id = ip.id
+            WHERE ip.pedido_id = :pedido_id
+            GROUP BY ip.id, ip.quantidade, ip.preco_unitario, ip.subtotal, prod.preco_venda
+        ");
+        $stmt->execute(['pedido_id' => $pedidoId]);
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $totalEstornado = 0.00;
+        foreach ($rows as $row) {
+            $viasEstornadas = (int)($row['vias_estornadas'] ?? 0);
+            if ($viasEstornadas <= 0) {
+                continue;
+            }
+            $totalVias = max(1, (int)($row['total_vias'] ?? 1));
+            $precoUnit = (float)$row['preco_unitario'] > 0
+                ? (float)$row['preco_unitario']
+                : (float)($row['produto_preco_venda'] ?? 0.0);
+            $qtdPorTicket = ($totalVias > 1) ? 1 : max(1, (int)$row['quantidade']);
+            $estornadoItem = round($viasEstornadas * $qtdPorTicket * $precoUnit, 2);
+            $subtotalItem = (float)$row['subtotal'] > 0
+                ? (float)$row['subtotal']
+                : round((int)$row['quantidade'] * $precoUnit, 2);
+            $totalEstornado = round($totalEstornado + min($subtotalItem, $estornadoItem), 2);
+        }
+
+        return round($totalEstornado, 2);
+    }
+
+    /**
+     * Retorna o mapa [item_pedido_id => quantidade já estornada via tickets] de um pedido
+     */
+    public static function obterQuantidadesEstornadasPorPedido(int $pedidoId, ?\PDO $pdo = null): array
+    {
+        $pdo = $pdo ?? self::getPdo();
+        $stmt = $pdo->prepare("
+            SELECT ip.id AS item_pedido_id,
+                   ip.quantidade,
+                   COUNT(t.id) AS total_vias,
+                   SUM(CASE WHEN t.status = 'estornado' THEN 1 ELSE 0 END) AS vias_estornadas
+            FROM itens_pedido ip
+            LEFT JOIN tickets t ON t.item_pedido_id = ip.id
+            WHERE ip.pedido_id = :pedido_id
+            GROUP BY ip.id, ip.quantidade
+        ");
+        $stmt->execute(['pedido_id' => $pedidoId]);
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $mapa = [];
+        foreach ($rows as $row) {
+            $viasEstornadas = (int)($row['vias_estornadas'] ?? 0);
+            if ($viasEstornadas <= 0) {
+                continue;
+            }
+            $totalVias = max(1, (int)($row['total_vias'] ?? 1));
+            $qtdItem = max(0, (int)$row['quantidade']);
+            $qtdPorTicket = ($totalVias > 1) ? 1 : max(1, $qtdItem);
+            $mapa[(int)$row['item_pedido_id']] = min($qtdItem, $viasEstornadas * $qtdPorTicket);
+        }
+
+        return $mapa;
+    }
+
+    /**
      * Executa o estorno de balcão de um ticket físico com devolução imediata do valor à carteira familiar
      * 
      * @param int $ticketId
@@ -669,33 +747,7 @@ class Ticket extends Model
             throw new \InvalidArgumentException('A justificativa do estorno deve conter no mínimo 5 caracteres.');
         }
 
-        $ticket = self::buscarPorId($ticketId);
-        if (!$ticket) {
-            throw new \DomainException('Ticket não localizado no sistema.');
-        }
-
-        if ($ticket['ticket_status'] === self::STATUS_CANCELADO) {
-            throw new \DomainException('Este ticket já pertence a um pedido cancelado.');
-        }
-
-        if ($ticket['ticket_status'] === self::STATUS_ESTORNADO) {
-            throw new \DomainException('Este ticket já foi estornado anteriormente no balcão.');
-        }
-
-        // Verifica quantas vias individuais foram emitidas para este item_pedido_id:
-        // Se houver múltiplas vias (1 via por unidade comprada), estorna o valor unitário de 1 via.
-        // Se houver apenas 1 ticket representando o item inteiro, estorna o subtotal do item.
-        $rowCountVias = self::fetchOne(
-            "SELECT COUNT(*) AS total FROM tickets WHERE item_pedido_id = :item_id",
-            ['item_id' => (int)$ticket['item_pedido_id']]
-        );
-        $totalViasItem = max(1, (int)($rowCountVias['total'] ?? 1));
-        $qtdPorTicket = ($totalViasItem > 1) ? 1 : max(1, (int)$ticket['item_quantidade']);
-
-        $valorEstorno = round($qtdPorTicket * (float)$ticket['item_preco_unitario'], 2);
-        if ($valorEstorno <= 0) {
-            $valorEstorno = (float)$ticket['produto_preco_venda'];
-        }
+        $operadorId = self::validarUsuarioId($operadorId, true);
 
         $pdo = self::getPdo();
         $iniciouTransacao = false;
@@ -705,6 +757,66 @@ class Ticket extends Model
         }
 
         try {
+            // Ordem canônica de locks: pedido pai -> ticket -> produto -> responsável
+            $stmtPedidoLock = $pdo->prepare("
+                SELECT p.id, p.codigo_pedido, p.status, p.valor_total, p.responsavel_id, p.aluno_id, p.data_consumo
+                FROM pedidos p
+                INNER JOIN tickets t ON t.pedido_id = p.id
+                WHERE t.id = :ticket_id
+                FOR UPDATE
+            ");
+            $stmtPedidoLock->execute(['ticket_id' => $ticketId]);
+            $pedido = $stmtPedidoLock->fetch(\PDO::FETCH_ASSOC);
+
+            if (!$pedido) {
+                throw new \DomainException('Ticket não localizado no sistema.');
+            }
+
+            $stmtTicketLock = $pdo->prepare("
+                SELECT t.id AS ticket_id, t.pedido_id, t.item_pedido_id, t.codigo_ticket, t.status AS ticket_status,
+                       ip.quantidade AS item_quantidade, ip.preco_unitario AS item_preco_unitario, ip.produto_id,
+                       prod.descricao AS produto_descricao, prod.tipo AS produto_tipo, prod.preco_venda AS produto_preco_venda,
+                       a.id AS aluno_id, a.nome AS aluno_nome, p.responsavel_id
+                FROM tickets t
+                INNER JOIN pedidos p ON p.id = t.pedido_id
+                INNER JOIN itens_pedido ip ON ip.id = t.item_pedido_id
+                INNER JOIN produtos prod ON prod.id = ip.produto_id
+                INNER JOIN alunos a ON a.id = p.aluno_id
+                WHERE t.id = :id
+                FOR UPDATE
+            ");
+            $stmtTicketLock->execute(['id' => $ticketId]);
+            $ticket = $stmtTicketLock->fetch(\PDO::FETCH_ASSOC);
+
+            if (!$ticket) {
+                throw new \DomainException('Ticket não localizado no sistema.');
+            }
+
+            if ($ticket['ticket_status'] === self::STATUS_CANCELADO || $pedido['status'] === 'cancelado') {
+                throw new \DomainException('Este ticket já pertence a um pedido cancelado.');
+            }
+
+            if ($ticket['ticket_status'] === self::STATUS_ESTORNADO || $pedido['status'] === 'estornado') {
+                throw new \DomainException('Este ticket já foi estornado anteriormente no balcão.');
+            }
+
+            // Calcula o valor proporcional do ticket dentro da transação com locks ativos
+            $stmtCountVias = $pdo->prepare("SELECT COUNT(*) AS total FROM tickets WHERE item_pedido_id = :item_id");
+            $stmtCountVias->execute(['item_id' => (int)$ticket['item_pedido_id']]);
+            $totalViasItem = max(1, (int)$stmtCountVias->fetchColumn());
+            $qtdPorTicket = ($totalViasItem > 1) ? 1 : max(1, (int)$ticket['item_quantidade']);
+
+            $precoUnit = (float)$ticket['item_preco_unitario'] > 0
+                ? (float)$ticket['item_preco_unitario']
+                : (float)$ticket['produto_preco_venda'];
+            $valorEstorno = round($qtdPorTicket * $precoUnit, 2);
+
+            $jaEstornadoPedido = self::calcularValorEstornadoPorPedido((int)$pedido['id'], $pdo);
+            $restantePedido = max(0.00, round((float)$pedido['valor_total'] - $jaEstornadoPedido, 2));
+            $valorEstorno = min($valorEstorno, $restantePedido);
+
+            $motivoFormatado = mb_substr($motivoLimpo . ': ' . $justificativaLimpa, 0, 255);
+
             // 1. Atualiza status do ticket para estornado
             $stmt = $pdo->prepare("
                 UPDATE tickets
@@ -714,29 +826,81 @@ class Ticket extends Model
                 WHERE id = :id
             ");
             $stmt->execute([
-                'motivo' => mb_substr($motivoLimpo . ': ' . $justificativaLimpa, 0, 255),
+                'motivo' => $motivoFormatado,
                 'id'     => $ticketId
             ]);
 
-            // 2. Devolve crédito de 100% integral na carteira familiar
-            $descricaoTransacao = sprintf(
-                "Estorno de balcão - Ticket: %s - Produto: %s (Motivo: %s)",
-                $ticket['codigo_ticket'],
-                $ticket['produto_descricao'],
-                $motivoLimpo
-            );
+            // 2. Libera reserva de estoque de industrializados ainda não entregues/vencidos
+            if (
+                $ticket['produto_tipo'] === 'industrializado_continuo'
+                && $pedido['data_consumo'] >= date('Y-m-d')
+                && $pedido['status'] !== 'entregue'
+            ) {
+                $stmtProdLock = $pdo->prepare("SELECT id FROM produtos WHERE id = :pid FOR UPDATE");
+                $stmtProdLock->execute(['pid' => (int)$ticket['produto_id']]);
 
-            $transacao = TransacaoCarteira::creditar(
-                (int)$ticket['responsavel_id'],
-                $valorEstorno,
-                TransacaoCarteira::TIPO_ESTORNO_BALCAO,
-                $descricaoTransacao,
-                $ticket['codigo_ticket'],
-                (int)$ticket['aluno_id'],
-                $operadorId
-            );
+                $stmtLibera = $pdo->prepare("
+                    UPDATE produtos
+                    SET estoque_reservado = GREATEST(0, estoque_reservado - :qtd),
+                        updated_at = NOW()
+                    WHERE id = :pid
+                ");
+                $stmtLibera->execute([
+                    'qtd' => $qtdPorTicket,
+                    'pid' => (int)$ticket['produto_id']
+                ]);
+            }
 
-            // 3. Registra na trilha compulsória de auditoria
+            // 3. Se não restarem tickets ativos/impressos no pedido, marca o pedido pai como estornado
+            $stmtRestantes = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM tickets
+                WHERE pedido_id = :pedido_id
+                  AND status IN ('ativo', 'impresso')
+            ");
+            $stmtRestantes->execute(['pedido_id' => (int)$pedido['id']]);
+            $ticketsRestantes = (int)$stmtRestantes->fetchColumn();
+
+            if ($ticketsRestantes === 0) {
+                $stmtUpPedido = $pdo->prepare("
+                    UPDATE pedidos
+                    SET status = 'estornado',
+                        estornado_em = NOW(),
+                        estornado_por = :op_id,
+                        motivo_estorno = :motivo,
+                        updated_at = NOW()
+                    WHERE id = :pedido_id
+                      AND status NOT IN ('cancelado', 'estornado')
+                ");
+                $stmtUpPedido->execute([
+                    'op_id'     => $operadorId,
+                    'motivo'    => $motivoFormatado,
+                    'pedido_id' => (int)$pedido['id']
+                ]);
+            }
+
+            // 4. Devolve crédito na carteira familiar
+            $transacao = null;
+            if ($valorEstorno > 0) {
+                $descricaoTransacao = sprintf(
+                    "Estorno de balcão - Ticket: %s - Produto: %s (Motivo: %s)",
+                    $ticket['codigo_ticket'],
+                    $ticket['produto_descricao'],
+                    $motivoLimpo
+                );
+
+                $transacao = TransacaoCarteira::creditar(
+                    (int)$ticket['responsavel_id'],
+                    $valorEstorno,
+                    TransacaoCarteira::TIPO_ESTORNO_BALCAO,
+                    $descricaoTransacao,
+                    $ticket['codigo_ticket'],
+                    (int)$ticket['aluno_id'],
+                    $operadorId
+                );
+            }
+
+            // 5. Registra na trilha compulsória de auditoria
             Auditoria::registrar(
                 $operadorId,
                 Auditoria::ACAO_ESTORNO_BALCAO,

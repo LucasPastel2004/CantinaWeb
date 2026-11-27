@@ -721,10 +721,13 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                 <?php foreach ($produtos as $prod): ?>
                     <?php 
                     $esgotado = (bool)$prod['esgotado'];
-                    $estoque = (int)$prod['estoque_atual'];
+                    $estoque = isset($prod['estoque_disponivel'])
+                        ? (int)$prod['estoque_disponivel']
+                        : max(0, (int)$prod['estoque_atual'] - (int)($prod['estoque_reservado'] ?? 0));
                     $precoFormatado = number_format((float)$prod['preco_venda'], 2, ',', '.');
                     $descProdutoLimpa = $prod['descricao'];
                     $alergenosNomesLimpos = $prod['alergenos_nomes'] ?? '';
+                    $alergenosJson = json_encode($prod['alergenos'] ?? [], JSON_UNESCAPED_UNICODE);
                     ?>
                     <div class="pdv-prod-card <?php echo $esgotado ? 'disabled' : ''; ?>"
                          data-id="<?php echo (int)$prod['id']; ?>"
@@ -735,6 +738,7 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                          data-estoque="<?php echo $estoque; ?>"
                          data-alergenos="<?php echo htmlspecialchars($prod['alergenos_ids'] ? implode(',', $prod['alergenos_ids']) : '', ENT_QUOTES, 'UTF-8'); ?>"
                          data-alergenos-nomes="<?php echo htmlspecialchars($alergenosNomesLimpos, ENT_QUOTES, 'UTF-8'); ?>"
+                         data-alergenos-json="<?php echo htmlspecialchars($alergenosJson !== false ? $alergenosJson : '[]', ENT_QUOTES, 'UTF-8'); ?>"
                          onclick="adicionarAoCarrinho(<?php echo (int)$prod['id']; ?>)">
                         
                         <div class="prod-thumb-box">
@@ -1269,7 +1273,22 @@ function adicionarAoCarrinho(prodId) {
     const preco = parseFloat(card.getAttribute('data-preco'));
     const estoque = parseInt(card.getAttribute('data-estoque'), 10);
     const alergenos = card.getAttribute('data-alergenos') || '';
+    const alergenoIds = alergenos
+        .split(',')
+        .map(v => parseInt(v, 10))
+        .filter(v => Number.isInteger(v) && v > 0);
+    let alergenosLista = [];
+    try {
+        const brutoJson = card.getAttribute('data-alergenos-json') || '[]';
+        const parsed = JSON.parse(brutoJson);
+        if (Array.isArray(parsed)) {
+            alergenosLista = parsed;
+        }
+    } catch (e) {
+        alergenosLista = [];
+    }
 
+    let itemAdicionado = null;
     const index = carrinho.findIndex(it => it.produto_id === prodId);
     if (index >= 0) {
         if (carrinho[index].quantidade + 1 > estoque) {
@@ -1277,23 +1296,27 @@ function adicionarAoCarrinho(prodId) {
             return;
         }
         carrinho[index].quantidade += 1;
+        itemAdicionado = carrinho[index];
     } else {
         if (estoque < 1) {
             window.alertaAcao({ titulo: 'Produto Esgotado', mensagem: 'Item sem saldo disponível no momento.', tipo: 'warning' });
             return;
         }
-        carrinho.push({
+        itemAdicionado = {
             produto_id: prodId,
             descricao: nome,
             preco_unitario: preco,
             quantidade: 1,
             estoque_max: estoque,
-            alergenos: alergenos
-        });
+            alergenos: alergenos,
+            alergeno_ids: alergenoIds,
+            alergenos_lista: alergenosLista
+        };
+        carrinho.push(itemAdicionado);
     }
 
     renderizarCarrinho();
-    verificarAlergenosComAluno();
+    verificarAlergenosComAluno(itemAdicionado);
 }
 
 function alterarQuantidadeItem(prodId, delta) {
@@ -1742,8 +1765,11 @@ function buscarAlunosLive(termo) {
     }, 250);
 }
 
+let _avisoRestricaoLivreAlunoId = null;
+
 function selecionarAluno(aluno) {
     alunoSelecionado = aluno;
+    _avisoRestricaoLivreAlunoId = null;
     document.getElementById('listaSugestoesAluno')?.classList.add('d-none');
     const buscaInp = document.getElementById('buscaAlunoPdv');
     if (buscaInp) buscaInp.value = aluno.nome;
@@ -1782,6 +1808,7 @@ function limparSelecaoAluno() {
     clearTimeout(timerBuscaAluno);
     reqSeqAluno++;
     _ultimosAlunosPdv = [];
+    _avisoRestricaoLivreAlunoId = null;
     alunoSelecionado = null;
     const buscaInp = document.getElementById('buscaAlunoPdv');
     if (buscaInp) buscaInp.value = '';
@@ -1795,22 +1822,56 @@ function limparSelecaoAluno() {
     if (buscaInp) buscaInp.focus();
 }
 
-function verificarAlergenosComAluno() {
+function verificarAlergenosComAluno(itemFoco = null) {
     if (!alunoSelecionado) return;
-    const restricoes = (alunoSelecionado.restricoes_nomes || alunoSelecionado.alergenos_resumo || '').trim();
-    if (!restricoes) return;
 
-    let conflito = [];
+    const itensParaAnalise = itemFoco ? [itemFoco] : carrinho;
+    if (!Array.isArray(itensParaAnalise) || itensParaAnalise.length === 0) return;
 
-    carrinho.forEach(it => {
-        const prodAlerg = (it.alergenos || '').split(',').filter(Boolean);
-        if (prodAlerg.length > 0) {
-            conflito.push(it.descricao);
+    const brutoIds = Array.isArray(alunoSelecionado.restricao_ids)
+        ? alunoSelecionado.restricao_ids
+        : (Array.isArray(alunoSelecionado.alergenos_ids) ? alunoSelecionado.alergenos_ids : []);
+    const restricaoIds = new Set(
+        brutoIds.map(v => parseInt(v, 10)).filter(v => Number.isInteger(v) && v > 0)
+    );
+    const restricoesTexto = (alunoSelecionado.restricoes_nomes || alunoSelecionado.alergenos_resumo || '').trim();
+
+    if (restricaoIds.size > 0) {
+        const conflitosCriticos = [];
+
+        itensParaAnalise.forEach(it => {
+            const prodIds = Array.isArray(it.alergeno_ids)
+                ? it.alergeno_ids.map(v => parseInt(v, 10)).filter(v => Number.isInteger(v) && v > 0)
+                : (it.alergenos || '').split(',').map(v => parseInt(v, 10)).filter(v => Number.isInteger(v) && v > 0);
+
+            const idsConflito = prodIds.filter(id => restricaoIds.has(id));
+            if (idsConflito.length > 0) {
+                const listaNomes = Array.isArray(it.alergenos_lista) ? it.alergenos_lista : [];
+                const nomesConflito = idsConflito.map(id => {
+                    const encontrado = listaNomes.find(a => parseInt(a.id, 10) === id);
+                    return encontrado && encontrado.nome ? encontrado.nome : `Alérgeno #${id}`;
+                });
+                conflitosCriticos.push(`${it.descricao} (${nomesConflito.join(', ')})`);
+            }
+        });
+
+        if (conflitosCriticos.length > 0) {
+            window.alertaAcao({
+                titulo: 'Alerta Crítico de Alergia',
+                mensagem: `Atenção: o aluno ${alunoSelecionado.nome} possui restrição alimentar conflitante com item(ns) do pedido: ${conflitosCriticos.join('; ')}.`,
+                tipo: 'danger'
+            });
         }
-    });
+        return;
+    }
 
-    if (conflito.length > 0) {
-        window.alertaAcao({ titulo: 'Alerta de Alergia', mensagem: `O aluno ${alunoSelecionado.nome} possui restrições alimentares registradas (${restricoes})! Itens no pedido com possíveis alérgenos: ${conflito.join(', ')}`, tipo: 'warning' });
+    if (restricoesTexto !== '' && _avisoRestricaoLivreAlunoId !== alunoSelecionado.id) {
+        _avisoRestricaoLivreAlunoId = alunoSelecionado.id;
+        window.alertaAcao({
+            titulo: 'Aviso de Restrição Alimentar (Conferência Manual)',
+            mensagem: `O aluno ${alunoSelecionado.nome} possui restrição textual registrada (${restricoesTexto}) sem vínculo estruturado por ingrediente. Confira os itens antes de concluir.`,
+            tipo: 'info'
+        });
     }
 }
 

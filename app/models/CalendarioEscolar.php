@@ -399,13 +399,17 @@ class CalendarioEscolar extends Model
                 'usuario_id_up'  => $calUserId
             ]);
 
-            // 2. Busca todos os pedidos ativos para esta data
-            $stmtPed = $pdo->prepare("SELECT id, responsavel_id, valor_total, status 
+            // 2. Busca apenas pedidos ainda ativos para esta data (nunca estornados ou já entregues)
+            $stmtPed = $pdo->prepare("SELECT id, responsavel_id, aluno_id, valor_total, status 
                                       FROM pedidos 
-                                      WHERE data_consumo = :data AND status != 'cancelado' 
+                                      WHERE data_consumo = :data AND status IN ('agendado', 'editado') 
                                       FOR UPDATE");
             $stmtPed->execute(['data' => $data]);
             $pedidos = $stmtPed->fetchAll(\PDO::FETCH_ASSOC);
+
+            if (!class_exists(Ticket::class)) {
+                require_once __DIR__ . '/Ticket.php';
+            }
 
             $pedidosCancelados = 0;
             $totalEstornado = 0.00;
@@ -413,31 +417,43 @@ class CalendarioEscolar extends Model
             foreach ($pedidos as $ped) {
                 $pedidoId = (int)$ped['id'];
                 $responsavelId = (int)$ped['responsavel_id'];
+                $alunoId = (int)$ped['aluno_id'];
                 $valorTotal = (float)$ped['valor_total'];
 
-                // 2.1. Libera reserva de estoque para industrializados
-                $stmtItens = $pdo->prepare("SELECT ip.produto_id, ip.quantidade, p.tipo as produto_tipo
+                $stmtLockTickets = $pdo->prepare("SELECT id, status FROM tickets WHERE pedido_id = :pedido_id FOR UPDATE");
+                $stmtLockTickets->execute(['pedido_id' => $pedidoId]);
+
+                $valorJaEstornadoTickets = Ticket::calcularValorEstornadoPorPedido($pedidoId, $pdo);
+                $qtdsJaEstornadas = Ticket::obterQuantidadesEstornadasPorPedido($pedidoId, $pdo);
+
+                // 2.1. Libera reserva de estoque para industrializados ainda não liberados
+                $stmtItens = $pdo->prepare("SELECT ip.id AS item_pedido_id, ip.produto_id, ip.quantidade, p.tipo as produto_tipo
                                             FROM itens_pedido ip
                                             JOIN produtos p ON p.id = ip.produto_id
-                                            WHERE ip.pedido_id = :pedido_id");
+                                            WHERE ip.pedido_id = :pedido_id
+                                            ORDER BY ip.produto_id ASC");
                 $stmtItens->execute(['pedido_id' => $pedidoId]);
                 $itens = $stmtItens->fetchAll(\PDO::FETCH_ASSOC);
 
                 foreach ($itens as $item) {
-                    if ($item['produto_tipo'] === 'industrializado_continuo') {
+                    $qtdRestante = max(0, (int)$item['quantidade'] - (int)($qtdsJaEstornadas[(int)$item['item_pedido_id']] ?? 0));
+                    if ($qtdRestante > 0 && $item['produto_tipo'] === 'industrializado_continuo') {
+                        $stmtLockProd = $pdo->prepare("SELECT id FROM produtos WHERE id = :prod_id FOR UPDATE");
+                        $stmtLockProd->execute(['prod_id' => (int)$item['produto_id']]);
+
                         $stmtEstoque = $pdo->prepare("UPDATE produtos 
                                                       SET estoque_reservado = GREATEST(0, estoque_reservado - :qtd) 
                                                       WHERE id = :prod_id");
                         $stmtEstoque->execute([
-                            'qtd'     => (int)$item['quantidade'],
+                            'qtd'     => $qtdRestante,
                             'prod_id' => (int)$item['produto_id']
                         ]);
                     }
                 }
 
-                // 2.2. Cancela os tickets térmicos associados
+                // 2.2. Cancela apenas os tickets térmicos pendentes associados
                 $stmtTickets = $pdo->prepare("UPDATE tickets SET status = 'cancelado' 
-                                              WHERE pedido_id = :pedido_id AND status != 'cancelado'");
+                                              WHERE pedido_id = :pedido_id AND status IN ('ativo', 'impresso')");
                 $stmtTickets->execute(['pedido_id' => $pedidoId]);
 
                 // 2.3. Atualiza status do pedido para cancelado
@@ -445,17 +461,19 @@ class CalendarioEscolar extends Model
                                            WHERE id = :pedido_id");
                 $stmtCanc->execute(['pedido_id' => $pedidoId]);
 
-                // 2.4. Estorno financeiro de 100% para a carteira familiar
-                if ($valorTotal > 0) {
+                // 2.4. Estorno financeiro líquido para a carteira familiar (descontando tickets já estornados)
+                $valorEstornoLiquido = max(0.00, round($valorTotal - $valorJaEstornadoTickets, 2));
+                if ($valorEstornoLiquido > 0) {
                     TransacaoCarteira::creditar(
                         responsavelId: $responsavelId,
-                        valor: $valorTotal,
+                        valor: $valorEstornoLiquido,
                         tipo: TransacaoCarteira::TIPO_ESTORNO_CANCELAMENTO,
                         descricao: "Estorno emergencial - Suspensão letiva em " . date('d/m/Y', strtotime($data)) . " ({$motivo})",
                         referenciaId: "emergencial_pedido_{$pedidoId}",
+                        alunoId: $alunoId,
                         operadorId: $usuarioId
                     );
-                    $totalEstornado += $valorTotal;
+                    $totalEstornado = round($totalEstornado + $valorEstornoLiquido, 2);
                 }
 
                 // 2.5. Trilha de auditoria por pedido

@@ -38,7 +38,12 @@ class Aluno extends Model
                            FROM aluno_restricoes ar
                            INNER JOIN restricoes_alimentares ra ON ra.id = ar.restricao_id
                            WHERE ar.aluno_id = a.id
-                       ) AS alergenos_resumo
+                       ) AS alergenos_resumo,
+                       (
+                           SELECT GROUP_CONCAT(ar.restricao_id ORDER BY ar.restricao_id SEPARATOR ',')
+                           FROM aluno_restricoes ar
+                           WHERE ar.aluno_id = a.id
+                       ) AS alergenos_ids_csv
                 FROM alunos a
                 INNER JOIN turmas t ON t.id = a.turma_id
                 INNER JOIN responsaveis r ON r.id = a.responsavel_id
@@ -162,7 +167,12 @@ class Aluno extends Model
                            FROM aluno_restricoes ar
                            INNER JOIN restricoes_alimentares ra ON ra.id = ar.restricao_id
                            WHERE ar.aluno_id = a.id
-                       ) AS alergenos_resumo
+                       ) AS alergenos_resumo,
+                       (
+                           SELECT GROUP_CONCAT(ar.restricao_id ORDER BY ar.restricao_id SEPARATOR ',')
+                           FROM aluno_restricoes ar
+                           WHERE ar.aluno_id = a.id
+                       ) AS alergenos_ids_csv
                 FROM alunos a
                 INNER JOIN turmas t ON t.id = a.turma_id
                 INNER JOIN responsaveis r ON r.id = a.responsavel_id
@@ -211,7 +221,12 @@ class Aluno extends Model
                            FROM aluno_restricoes ar
                            INNER JOIN restricoes_alimentares ra ON ra.id = ar.restricao_id
                            WHERE ar.aluno_id = a.id
-                       ) AS alergenos_resumo
+                       ) AS alergenos_resumo,
+                       (
+                           SELECT GROUP_CONCAT(ar.restricao_id ORDER BY ar.restricao_id SEPARATOR ',')
+                           FROM aluno_restricoes ar
+                           WHERE ar.aluno_id = a.id
+                       ) AS alergenos_ids_csv
                 FROM alunos a
                 INNER JOIN turmas t ON t.id = a.turma_id
                 WHERE a.responsavel_id = :responsavel_id";

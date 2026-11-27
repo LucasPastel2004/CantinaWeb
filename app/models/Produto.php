@@ -353,7 +353,6 @@ class Produto extends Model
             'tipo = :tipo',
             'fracionado_salgado_grande = :fracionado_salgado_grande',
             'turno_disponibilidade = :turno_disponibilidade',
-            'estoque_atual = :estoque_atual',
             'estoque_minimo = :estoque_minimo',
             'status_pausa = :status_pausa',
             'updated_by = :updated_by',
@@ -369,7 +368,6 @@ class Produto extends Model
             'tipo'                      => $dados['tipo'] ?? 'salgado_diario',
             'fracionado_salgado_grande' => !empty($dados['fracionado_salgado_grande']) ? 1 : 0,
             'turno_disponibilidade'     => $dados['turno_disponibilidade'] ?? 'ambos',
-            'estoque_atual'             => (int)($dados['estoque_atual'] ?? 0),
             'estoque_minimo'            => (int)($dados['estoque_minimo'] ?? 5),
             'status_pausa'              => $dados['status_pausa'] ?? 'ativo',
             'updated_by'                => $usuarioId,
@@ -606,7 +604,10 @@ class Produto extends Model
         foreach ($produtos as &$prod) {
             $prodId = (int)$prod['id'];
             $estoqueAtual = (int)$prod['estoque_atual'];
-            $prod['esgotado'] = ($estoqueAtual <= 0) || ($prod['status_pausa'] === 'pausado');
+            $estoqueReservado = (int)($prod['estoque_reservado'] ?? 0);
+            $estoqueDisponivel = max(0, $estoqueAtual - $estoqueReservado);
+            $prod['estoque_disponivel'] = $estoqueDisponivel;
+            $prod['esgotado'] = ($estoqueDisponivel <= 0) || ($prod['status_pausa'] === 'pausado');
 
             $prod['alergenos'] = $mapaAlergenos[$prodId] ?? [];
             $prod['alergenos_ids'] = array_map(fn($a) => (int)$a['id'], $prod['alergenos']);

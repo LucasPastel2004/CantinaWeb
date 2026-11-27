@@ -585,8 +585,16 @@ class Pedido extends Model
                 throw new \DomainException('Este pedido já se encontra cancelado.');
             }
 
+            if ($pedido['status'] === self::STATUS_ESTORNADO) {
+                throw new \DomainException('Este pedido já foi estornado pela cantina e não pode ser cancelado.');
+            }
+
             if ($pedido['status'] === self::STATUS_ENTREGUE) {
                 throw new \DomainException('Não é possível cancelar um pedido que já foi entregue.');
+            }
+
+            if (!in_array($pedido['status'], [self::STATUS_AGENDADO, self::STATUS_EDITADO], true)) {
+                throw new \DomainException('Este pedido não pode ser cancelado no status atual.');
             }
 
             // 2. Validação estrita de corte (RN-02)
@@ -598,6 +606,14 @@ class Pedido extends Model
                     "Cancelamento bloqueado: o horário de corte do turno ({$horaCorte}) já foi atingido."
                 );
             }
+
+            if (!class_exists(Ticket::class)) {
+                require_once __DIR__ . '/Ticket.php';
+            }
+            $stmtLockTickets = $pdo->prepare("SELECT id FROM tickets WHERE pedido_id = :pedido_id FOR UPDATE");
+            $stmtLockTickets->execute(['pedido_id' => $pedidoId]);
+            $valorJaEstornadoTickets = Ticket::calcularValorEstornadoPorPedido($pedidoId, $pdo);
+            $qtdsJaEstornadas = Ticket::obterQuantidadesEstornadasPorPedido($pedidoId, $pdo);
 
             // 3. Atualiza status do pedido e audita o autor do cancelamento
             $stmtUpPedido = $pdo->prepare("
@@ -611,48 +627,55 @@ class Pedido extends Model
                 'id'       => $pedidoId
             ]);
 
-            // 4. Cancela os tickets vinculados
+            // 4. Cancela apenas os tickets pendentes vinculados (preserva tickets já estornados)
             $stmtUpTickets = $pdo->prepare("
                 UPDATE tickets 
                 SET status = 'cancelado' 
-                WHERE pedido_id = :pedido_id AND status != 'estornado'
+                WHERE pedido_id = :pedido_id AND status IN ('ativo', 'impresso')
             ");
             $stmtUpTickets->execute(['pedido_id' => $pedidoId]);
 
-            // 5. Libera as reservas de estoque de produtos industrializados (RN-12)
+            // 5. Libera as reservas de estoque de produtos industrializados ainda não liberadas (RN-12)
             $stmtItens = $pdo->prepare("
-                SELECT ip.quantidade, p.id AS produto_id, p.tipo 
+                SELECT ip.id AS item_pedido_id, ip.quantidade, p.id AS produto_id, p.tipo 
                 FROM itens_pedido ip
                 INNER JOIN produtos p ON p.id = ip.produto_id
                 WHERE ip.pedido_id = :pedido_id
+                ORDER BY p.id ASC
             ");
             $stmtItens->execute(['pedido_id' => $pedidoId]);
             $itens = $stmtItens->fetchAll(\PDO::FETCH_ASSOC);
 
             foreach ($itens as $it) {
-                if ($it['tipo'] === 'industrializado_continuo') {
+                $qtdRestante = max(0, (int)$it['quantidade'] - (int)($qtdsJaEstornadas[(int)$it['item_pedido_id']] ?? 0));
+                if ($qtdRestante > 0 && $it['tipo'] === 'industrializado_continuo') {
+                    $stmtLockProd = $pdo->prepare("SELECT id FROM produtos WHERE id = :id FOR UPDATE");
+                    $stmtLockProd->execute(['id' => (int)$it['produto_id']]);
+
                     $stmtLiberar = $pdo->prepare("
                         UPDATE produtos 
                         SET estoque_reservado = GREATEST(0, estoque_reservado - :qtd), updated_at = NOW() 
                         WHERE id = :id
                     ");
                     $stmtLiberar->execute([
-                        'qtd' => (int)$it['quantidade'],
+                        'qtd' => $qtdRestante,
                         'id'  => (int)$it['produto_id']
                     ]);
                 }
             }
 
-            // 6. Estorno integral de 100% na carteira familiar (RN-03)
-            $valorEstorno = (float)$pedido['valor_total'];
-            TransacaoCarteira::creditar(
-                $contaFamiliarId,
-                $valorEstorno,
-                TransacaoCarteira::TIPO_ESTORNO_CANCELAMENTO,
-                "Estorno integral por cancelamento do pedido #{$pedido['codigo_pedido']}",
-                $pedido['codigo_pedido'],
-                (int)$pedido['aluno_id']
-            );
+            // 6. Estorno líquido na carteira familiar descontando eventuais tickets já estornados (RN-03)
+            $valorEstorno = max(0.00, round((float)$pedido['valor_total'] - $valorJaEstornadoTickets, 2));
+            if ($valorEstorno > 0) {
+                TransacaoCarteira::creditar(
+                    $contaFamiliarId,
+                    $valorEstorno,
+                    TransacaoCarteira::TIPO_ESTORNO_CANCELAMENTO,
+                    "Estorno integral por cancelamento do pedido #{$pedido['codigo_pedido']}",
+                    $pedido['codigo_pedido'],
+                    (int)$pedido['aluno_id']
+                );
+            }
 
             if ($iniciouTransacao) {
                 $pdo->commit();
@@ -730,8 +753,27 @@ class Pedido extends Model
                 throw new \DomainException('Não é possível editar um pedido cancelado.');
             }
 
+            if ($pedido['status'] === self::STATUS_ESTORNADO) {
+                throw new \DomainException('Não é possível editar um pedido já estornado pela cantina.');
+            }
+
             if ($pedido['status'] === self::STATUS_ENTREGUE) {
                 throw new \DomainException('Não é possível editar um pedido já entregue.');
+            }
+
+            if (!in_array($pedido['status'], [self::STATUS_AGENDADO, self::STATUS_EDITADO], true)) {
+                throw new \DomainException('Este pedido não pode ser editado no status atual.');
+            }
+
+            // Bloqueia edição caso algum ticket individual já tenha sido estornado no balcão
+            $stmtTktEst = $pdo->prepare("
+                SELECT COUNT(*) FROM tickets
+                WHERE pedido_id = :pedido_id AND status = 'estornado'
+                FOR UPDATE
+            ");
+            $stmtTktEst->execute(['pedido_id' => $pedidoId]);
+            if ((int)$stmtTktEst->fetchColumn() > 0) {
+                throw new \DomainException('Não é possível editar um pedido que já possui item estornado no balcão.');
             }
 
             // 2. Valida trava de corte operacional (RN-02)
@@ -1749,6 +1791,20 @@ class Pedido extends Model
                 throw new \DomainException("O pedido #{$pedido['codigo_pedido']} já se encontra cancelado ou estornado.");
             }
 
+            if (!class_exists(Ticket::class)) {
+                require_once __DIR__ . '/Ticket.php';
+            }
+
+            // Trava os tickets do pedido antes de calcular valores já estornados no balcão
+            $stmtLockTickets = $pdo->prepare("SELECT id, item_pedido_id, status FROM tickets WHERE pedido_id = :pedido_id FOR UPDATE");
+            $stmtLockTickets->execute(['pedido_id' => $pedidoId]);
+
+            $valorJaEstornadoTickets = Ticket::calcularValorEstornadoPorPedido($pedidoId, $pdo);
+            $qtdsJaEstornadas = Ticket::obterQuantidadesEstornadasPorPedido($pedidoId, $pdo);
+            $valorTotalPedido = (float)$pedido['valor_total'];
+            $valorLiquidoEstorno = max(0.00, round($valorTotalPedido - $valorJaEstornadoTickets, 2));
+            $statusAnteriorPedido = (string)$pedido['status'];
+
             // 2. Atualiza status do pedido
             $stmtUpPedido = $pdo->prepare("
                 UPDATE pedidos
@@ -1766,60 +1822,82 @@ class Pedido extends Model
                 'id'     => $pedidoId
             ]);
 
-            // 3. Estorno integral de 100% creditado na carteira familiar
-            $valorTotal = (float)$pedido['valor_total'];
+            // 3. Estorno líquido creditado na carteira familiar (abate eventuais tickets já estornados no balcão)
             $descricaoTransacao = sprintf(
                 "Estorno da cantina - Pedido: %s - Aluno: %s (Motivo: %s)",
                 $pedido['codigo_pedido'],
                 $pedido['aluno_nome'],
                 $motivoLimpo
             );
+            if ($valorJaEstornadoTickets > 0 && $valorLiquidoEstorno > 0) {
+                $descricaoTransacao .= sprintf(
+                    " [Saldo remanescente; R$ %s já estornado via ticket]",
+                    number_format($valorJaEstornadoTickets, 2, ',', '.')
+                );
+            }
 
-            TransacaoCarteira::creditar(
-                (int)$pedido['responsavel_id'],
-                $valorTotal,
-                TransacaoCarteira::TIPO_ESTORNO_BALCAO,
-                $descricaoTransacao,
-                $pedido['codigo_pedido'],
-                (int)$pedido['aluno_id'],
-                $operadorId
-            );
+            if ($valorLiquidoEstorno > 0) {
+                TransacaoCarteira::creditar(
+                    (int)$pedido['responsavel_id'],
+                    $valorLiquidoEstorno,
+                    TransacaoCarteira::TIPO_ESTORNO_BALCAO,
+                    $descricaoTransacao,
+                    $pedido['codigo_pedido'],
+                    (int)$pedido['aluno_id'],
+                    $operadorId
+                );
+            }
 
-            // 4. Invalida tickets térmicos vinculados
+            // 4. Invalida apenas tickets térmicos pendentes (preserva os já estornados no balcão)
             $stmtTickets = $pdo->prepare("
                 UPDATE tickets
-                SET status = 'estornado',
+                SET status = 'cancelado',
                     estornado_em = NOW(),
                     motivo_estorno = :motivo
                 WHERE pedido_id = :pedido_id
-                  AND status != 'cancelado'
+                  AND status IN ('ativo', 'impresso')
             ");
             $stmtTickets->execute([
                 'motivo'    => mb_substr("Estorno operacional: " . $motivoLimpo, 0, 255),
                 'pedido_id' => $pedidoId
             ]);
 
-            // 5. Tratamento de estoque
-            // Regra de Negócio: Pedidos de datas anteriores já foram consumidos/descartados.
-            // Um salgado ou lanche de 15 dias atrás não pode voltar ao estoque físico atual.
-            // Pedidos futuros liberam reserva; pedidos já consumidos ou de datas passadas mantêm o estoque físico intacto.
+            // 5. Tratamento de estoque sem inflar estoque_atual e sem duplicar saída de perda
             $stmtItens = $pdo->prepare("
                 SELECT ip.*, prod.tipo, prod.descricao AS produto_descricao, prod.estoque_reservado
                 FROM itens_pedido ip
                 INNER JOIN produtos prod ON prod.id = ip.produto_id
                 WHERE ip.pedido_id = :pedido_id
+                ORDER BY ip.produto_id ASC
             ");
             $stmtItens->execute(['pedido_id' => $pedidoId]);
             $itens = $stmtItens->fetchAll(\PDO::FETCH_ASSOC);
 
             $ehConsumoHoje = ($pedido['data_consumo'] === date('Y-m-d'));
             $ehConsumoFuturo = ($pedido['data_consumo'] > date('Y-m-d'));
+            $itemJaConsumidoOuPassado = (
+                $pedido['data_consumo'] < date('Y-m-d')
+                || $produtoConsumido
+                || $statusAnteriorPedido === self::STATUS_ENTREGUE
+            );
 
             foreach ($itens as $item) {
+                $itemPedidoId = (int)$item['id'];
                 $prodId = (int)$item['produto_id'];
-                $qtd = (int)$item['quantidade'];
+                $qtdTotalItem = (int)$item['quantidade'];
+                $qtdJaEstornadaItem = (int)($qtdsJaEstornadas[$itemPedidoId] ?? 0);
+                $qtdRestanteItem = max(0, $qtdTotalItem - $qtdJaEstornadaItem);
 
-                // Se era industrializado e tinha reserva para hoje ou consumo futuro, libera a reserva
+                if ($qtdRestanteItem <= 0) {
+                    continue;
+                }
+
+                // Lock pessimista do produto
+                $stmtLockProd = $pdo->prepare("SELECT id, estoque_atual, estoque_reservado FROM produtos WHERE id = :prod_id FOR UPDATE");
+                $stmtLockProd->execute(['prod_id' => $prodId]);
+
+                // Se era industrializado e tinha reserva para hoje ou consumo futuro, apenas libera a reserva
+                // (Pedido online nunca decrementou estoque_atual; não se soma estoque_atual aqui para não inflar saldo físico)
                 if ($item['tipo'] === 'industrializado_continuo' && ($ehConsumoHoje || $ehConsumoFuturo)) {
                     $stmtLiberaReserva = $pdo->prepare("
                         UPDATE produtos
@@ -1828,42 +1906,42 @@ class Pedido extends Model
                         WHERE id = :prod_id
                     ");
                     $stmtLiberaReserva->execute([
-                        'qtd'     => $qtd,
+                        'qtd'     => $qtdRestanteItem,
                         'prod_id' => $prodId
                     ]);
                 }
 
-                // Devolução ao estoque físico: APENAS no próprio dia de hoje E se o produto NÃO foi consumido ainda (antes do aluno pegar)
-                if ($ehConsumoHoje && !$produtoConsumido && $pedido['status'] !== self::STATUS_ENTREGUE && $item['tipo'] === 'industrializado_continuo') {
-                    $stmtDevolveFisico = $pdo->prepare("
-                        UPDATE produtos
-                        SET estoque_atual = estoque_atual + :qtd,
-                            updated_at = NOW()
-                        WHERE id = :prod_id
+                // Se já foi consumido hoje, entregue ou pertence a data passada:
+                // evita dupla contabilização de saída ajustando eventual saida_encomenda liquidada antes de lançar saida_perda
+                if ($itemJaConsumidoOuPassado) {
+                    $prefLiquidacao = "Liquidação Demanda Encomenda - {$pedido['data_consumo']} - {$pedido['turno_consumo']}%";
+                    $stmtBuscaSaidaEncomenda = $pdo->prepare("
+                        SELECT id, quantidade
+                        FROM estoque_movimentacoes
+                        WHERE produto_id = :prod_id
+                          AND tipo_movimentacao = 'saida_encomenda'
+                          AND justificativa LIKE :pref_liq
+                        ORDER BY id DESC
+                        LIMIT 1
+                        FOR UPDATE
                     ");
-                    $stmtDevolveFisico->execute([
-                        'qtd'     => $qtd,
-                        'prod_id' => $prodId
+                    $stmtBuscaSaidaEncomenda->execute([
+                        'prod_id'  => $prodId,
+                        'pref_liq' => $prefLiquidacao
                     ]);
+                    $movEncomenda = $stmtBuscaSaidaEncomenda->fetch(\PDO::FETCH_ASSOC);
 
-                    $stmtMov = $pdo->prepare("
-                        INSERT INTO estoque_movimentacoes (
-                            produto_id, tipo_movimentacao, quantidade, motivo_perda,
-                            nota_fiscal_id, operador_id, justificativa, created_at
-                        ) VALUES (
-                            :prod_id, 'entrada_estorno', :qtd, NULL,
-                            NULL, :op_id, :just, NOW()
-                        )
-                    ");
-                    $stmtMov->execute([
-                        'prod_id' => $prodId,
-                        'qtd'     => $qtd,
-                        'op_id'   => $operadorId,
-                        'just'    => "Reintegração por estorno do Pedido #{$pedido['codigo_pedido']} (não consumido hoje): {$motivoLimpo}"
-                    ]);
-                } elseif ($pedido['data_consumo'] < date('Y-m-d') || $produtoConsumido || $pedido['status'] === self::STATUS_ENTREGUE) {
-                    // Passou do dia do pedido OU produto já consumido hoje: não adiciona ao estoque físico atual
-                    // e registra o item como perda de estoque
+                    if ($movEncomenda) {
+                        $qtdMovEnc = (int)$movEncomenda['quantidade'];
+                        if ($qtdMovEnc > $qtdRestanteItem) {
+                            $stmtUpdMov = $pdo->prepare("UPDATE estoque_movimentacoes SET quantidade = quantidade - :qtd WHERE id = :mov_id");
+                            $stmtUpdMov->execute(['qtd' => $qtdRestanteItem, 'mov_id' => (int)$movEncomenda['id']]);
+                        } else {
+                            $stmtDelMov = $pdo->prepare("DELETE FROM estoque_movimentacoes WHERE id = :mov_id");
+                            $stmtDelMov->execute(['mov_id' => (int)$movEncomenda['id']]);
+                        }
+                    }
+
                     $stmtPerda = $pdo->prepare("
                         INSERT INTO estoque_movimentacoes (
                             produto_id, tipo_movimentacao, quantidade, motivo_perda,
@@ -1879,7 +1957,7 @@ class Pedido extends Model
 
                     $stmtPerda->execute([
                         'prod_id' => $prodId,
-                        'qtd'     => $qtd,
+                        'qtd'     => $qtdRestanteItem,
                         'op_id'   => $operadorId,
                         'just'    => "Perda por estorno do Pedido #{$pedido['codigo_pedido']} (" . date('d/m/Y', strtotime($pedido['data_consumo'])) . "): {$motivoPerdaTexto}. Motivo: {$motivoLimpo}"
                     ]);
@@ -1889,7 +1967,9 @@ class Pedido extends Model
             // 6. Trilha obrigatória de auditoria (logs_auditoria)
             $obsEstoqueRetroativo = ($pedido['data_consumo'] < date('Y-m-d'))
                 ? " [Estorno financeiro retroativo: estoque físico mantido sem reintegração por decurso de prazo/consumo prévio]"
-                : ($produtoConsumido ? " [Produto consumido hoje: estoque físico não alterado (registrado como perda de estoque)]" : " [Estoque físico reintegrado]");
+                : ($itemJaConsumidoOuPassado
+                    ? " [Produto consumido/entregue: registrado como perda de estoque]"
+                    : " [Reserva de estoque liberada sem inflar saldo físico]");
 
             Auditoria::registrar(
                 $operadorId,
@@ -1897,10 +1977,10 @@ class Pedido extends Model
                 'pedidos',
                 $pedidoId,
                 sprintf(
-                    "Estorno operacional de pedido #%s (Aluno: %s, Valor: R$ %s).%s Motivo: %s",
+                    "Estorno operacional de pedido #%s (Aluno: %s, Valor estornado: R$ %s).%s Motivo: %s",
                     $pedido['codigo_pedido'],
                     $pedido['aluno_nome'],
-                    number_format($valorTotal, 2, ',', '.'),
+                    number_format($valorLiquidoEstorno, 2, ',', '.'),
                     $obsEstoqueRetroativo,
                     $motivoLimpo
                 ),
@@ -1911,7 +1991,10 @@ class Pedido extends Model
                 $pdo->commit();
             }
 
-            return self::buscarPorId($pedidoId);
+            $pedidoFinal = self::buscarPorId($pedidoId) ?: [];
+            $pedidoFinal['valor_estornado'] = $valorLiquidoEstorno;
+            $pedidoFinal['valor_ja_estornado_tickets'] = $valorJaEstornadoTickets;
+            return $pedidoFinal;
         } catch (\Throwable $e) {
             if ($iniciouTransacao && $pdo->inTransaction()) {
                 $pdo->rollBack();

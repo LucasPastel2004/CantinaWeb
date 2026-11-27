@@ -238,7 +238,7 @@ class Fase7Test
         $revertido = Produto::togglePausa($prodId, 1);
         $this->assert($revertido === 'ativo', "Segundo togglePausa reverteu status para 'ativo'");
 
-        // Teste de Atualização com Sincronização de Alérgenos
+        // Teste de Atualização com Sincronização de Alérgenos e proteção de estoque_atual
         Produto::atualizar($prodId, [
             'categoria_id'          => $cat['id'],
             'codigo_interno'        => $codigoTeste,
@@ -246,13 +246,14 @@ class Fase7Test
             'preco_venda'           => 8.00,
             'tipo'                  => 'industrializado_continuo',
             'turno_disponibilidade' => 'matutino',
-            'estoque_atual'         => 2, // Abaixo do mínimo de 3
-            'estoque_minimo'        => 3,
+            'estoque_atual'         => 2,  // Tentativa de sobrescrita direta deve ser ignorada
+            'estoque_minimo'        => 12, // Acima do estoque atual (10) para validar alerta mínimo
             'status_pausa'          => 'ativo'
         ], [3], 1); // Altera para alérgeno 3 (Amendoim)
 
         $atualizado = Produto::buscarPorId($prodId);
         $this->assert($atualizado['descricao'] === 'Produto de Teste Atualizado', "Descrição atualizada");
+        $this->assert((int)$atualizado['estoque_atual'] === 10, "Edição cadastral preservou estoque_atual (10) sem sobrescrita não auditada");
         $this->assert($atualizado['alergenos_ids'] === [3], "Alérgenos sincronizados exclusivamente para [3]");
 
         // Teste de Alerta de Estoque Mínimo

@@ -185,6 +185,10 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                                         <span class="status-indicator" style="font-size: 12px; color: #b91c1c;">
                                             <span class="bullet" style="color: #b91c1c;">●</span> Cancelado
                                         </span>
+                                    <?php elseif ($p['status'] === 'estornado'): ?>
+                                        <span class="status-indicator" style="font-size: 12px; color: #92400e;">
+                                            <span class="bullet" style="color: #92400e;">●</span> Estornado
+                                        </span>
                                     <?php endif; ?>
                                 </td>
 
@@ -228,6 +232,10 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                                     <?php elseif ($p['status'] === 'entregue'): ?>
                                         <span class="text-secondary font-tabular" style="font-size: 11px;">
                                             Retirado no Recreio
+                                        </span>
+                                    <?php elseif ($p['status'] === 'estornado'): ?>
+                                        <span class="text-muted font-tabular" style="font-size: 11px;">
+                                            Estornado pela Cantina
                                         </span>
                                     <?php endif; ?>
                                 </td>

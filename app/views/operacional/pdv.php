@@ -287,20 +287,10 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
     height: 30px;
 }
 
-.tag-alergeno {
-    display: inline-block;
-    padding: 1px 4px;
+.pdv-prod-card .tag-alergeno {
     font-size: 9.5px;
-    font-weight: 600;
-    background-color: #fffbeb;
-    border: 1px solid #fde68a;
-    color: #92400e;
-    border-radius: 4px;
+    padding: 1px 4px;
     margin-bottom: 3px;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .pdv-prod-footer {
@@ -643,13 +633,13 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                     <a href="<?php echo $baseUrl; ?>/operacional/pdv?turno=matutino" class="btn btn-enterprise <?php echo ($turnoAtual === 'matutino') ? 'btn-primary' : 'btn-outline-primary'; ?> text-nowrap" style="font-size: 10.5px; padding: 3px 6px;">Manhã</a>
                     <a href="<?php echo $baseUrl; ?>/operacional/pdv?turno=vespertino" class="btn btn-enterprise <?php echo ($turnoAtual === 'vespertino') ? 'btn-primary' : 'btn-outline-primary'; ?> text-nowrap" style="font-size: 10.5px; padding: 3px 6px;">Tarde</a>
                 </div>
-                <a href="<?php echo $baseUrl; ?>/operacional/caixa?turno=<?php echo urlencode($turnoAtual); ?>" class="btn btn-enterprise btn-primary btn-sm px-2 py-1 text-nowrap" style="font-size: 11px;" title="Gestão e Fechamento de Caixa [F7]">
+                <a href="<?php echo $baseUrl; ?>/operacional/caixa?turno=<?php echo urlencode($turnoAtual); ?>" class="btn btn-enterprise btn-secondary btn-sm px-2 py-1 text-nowrap" style="font-size: 11px;" title="Gestão e Fechamento de Caixa [F7]">
                     Caixa <span class="pdv-shortcut-tag" style="font-size: 9.5px; padding: 1px 3px;">F7</span>
                 </a>
-                <a href="<?php echo $baseUrl; ?>/operacional/estornos" class="btn btn-enterprise btn-primary btn-sm px-2 py-1 text-nowrap" style="font-size: 11px;" title="Estornos de Vendas e Tickets [F8]">
+                <a href="<?php echo $baseUrl; ?>/operacional/estornos" class="btn btn-enterprise btn-secondary btn-sm px-2 py-1 text-nowrap" style="font-size: 11px;" title="Estornos de Vendas e Tickets [F8]">
                     Estorno <span class="pdv-shortcut-tag" style="font-size: 9.5px; padding: 1px 3px;">F8</span>
                 </a>
-                <a href="<?php echo $baseUrl; ?>/estoque/perdas" class="btn btn-enterprise btn-primary btn-sm px-2 py-1 text-nowrap" style="font-size: 11px;" title="Lançamento de Perdas e Sobras [F9]">
+                <a href="<?php echo $baseUrl; ?>/estoque/perdas" class="btn btn-enterprise btn-secondary btn-sm px-2 py-1 text-nowrap" style="font-size: 11px;" title="Lançamento de Perdas e Sobras [F9]">
                     Sobras <span class="pdv-shortcut-tag" style="font-size: 9.5px; padding: 1px 3px;">F9</span>
                 </a>
             </div>
@@ -841,7 +831,7 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
                     <div id="colabSelecionadoCard" class="d-none mt-1 px-2 py-1 bg-white border rounded">
                         <div class="d-flex align-items-center justify-content-between">
                             <div class="d-flex align-items-center gap-2 text-truncate" style="max-width: 85%;">
-                                <img id="colabSelFoto" src="<?php echo $baseUrl; ?>/assets/img/avatar-placeholder.png" width="28" height="28" class="rounded border" style="object-fit: cover; flex-shrink: 0;">
+                                <img id="colabSelFoto" src="data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2028%2028%27%3E%3Crect%20width%3D%2728%27%20height%3D%2728%27%20rx%3D%274%27%20fill%3D%27%23f1f5f9%27%2F%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2710.5%27%20r%3D%274.5%27%20fill%3D%27%2394a3b8%27%2F%3E%3Cpath%20d%3D%27M6%2024c0-4.2%203.6-7%208-7s8%202.8%208%207%27%20fill%3D%27%2394a3b8%27%2F%3E%3C%2Fsvg%3E" alt="Foto do colaborador" width="28" height="28" class="rounded border" style="object-fit: cover; flex-shrink: 0;">
                                 <div class="text-truncate">
                                     <div id="colabSelNome" class="font-12 font-semibold text-truncate"></div>
                                     <div class="font-10 text-secondary text-truncate"><span id="colabSelCargo"></span> • Mat: <span id="colabSelMat" class="font-tabular"></span></div>
@@ -1032,7 +1022,7 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
         </div>
         <div class="modal-footer-custom justify-content-center">
             <button type="button" class="btn btn-enterprise btn-secondary btn-sm" onclick="cancelarModalPixBalcao()">Cancelar</button>
-            <button type="button" class="btn btn-enterprise btn-success btn-sm" id="btnConfirmarPixBalcao" onclick="confirmarVendaPixAposPagamento()">Confirmar e Finalizar Venda</button>
+            <button type="button" class="btn btn-enterprise btn-primary btn-sm" id="btnConfirmarPixBalcao" onclick="confirmarVendaPixAposPagamento()">Confirmar e Finalizar Venda</button>
         </div>
     </div>
 </div>
@@ -1069,27 +1059,13 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
             </div>
         </div>
     </div>
-    <!-- Barra Flutuante Mobile do PDV (Atalho rapido para o Cupom em Telas <= 960px) -->
-    <div id="mobilePdvCartBar" class="mobile-comanda-sticky d-none">
-        <div class="d-flex align-items-center justify-content-between gap-2 w-100">
-            <div class="d-flex flex-column" onclick="document.getElementById('pdvCartPanel').scrollIntoView({behavior: 'smooth', block: 'start'})" style="cursor: pointer;">
-                <div class="d-flex align-items-center gap-1.5">
-                    <span class="badge bg-primary font-tabular" id="mobilePdvCount" style="font-size: 10.5px;">0 itens</span>
-                    <span class="text-white-50" style="font-size: 11px;">Cupom ativo</span>
-                </div>
-                <strong class="font-tabular text-white" id="mobilePdvTotal" style="font-size: 16px; line-height: 1.2;">R$ 0,00</strong>
-            </div>
-            <button type="button" class="btn btn-enterprise btn-primary btn-sm px-3 py-1.5 fw-semibold" onclick="document.getElementById('pdvCartPanel').scrollIntoView({behavior: 'smooth', block: 'start'})" style="font-size: 12px;">
-                Ir ao Caixa &darr;
-            </button>
-        </div>
-    </div>
 </div>
 
 <!-- ========================================================================
      SCRIPTS JAVASCRIPT REATIVOS DO PDV
      ======================================================================== -->
 <script>
+const COLAB_AVATAR_PLACEHOLDER = "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2028%2028%27%3E%3Crect%20width%3D%2728%27%20height%3D%2728%27%20rx%3D%274%27%20fill%3D%27%23f1f5f9%27%2F%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2710.5%27%20r%3D%274.5%27%20fill%3D%27%2394a3b8%27%2F%3E%3Cpath%20d%3D%27M6%2024c0-4.2%203.6-7%208-7s8%202.8%208%207%27%20fill%3D%27%2394a3b8%27%2F%3E%3C%2Fsvg%3E";
 let carrinho = [];
 let formaPagamentoAtual = 'dinheiro';
 let clienteTipoAtual = 'anonimo';
@@ -1683,9 +1659,14 @@ function selecionarColaborador(colab) {
     if (elCargo) elCargo.innerText = colab.cargo || 'Funcionário';
     const elMat = document.getElementById('colabSelMat');
     if (elMat) elMat.innerText = colab.matricula_funcional;
-    if (colab.foto_url) {
-        const elFoto = document.getElementById('colabSelFoto');
-        if (elFoto) elFoto.src = `${baseUrl}/${colab.foto_url}`;
+    const elFoto = document.getElementById('colabSelFoto');
+    if (elFoto) {
+        elFoto.onerror = function() {
+            this.onerror = null;
+            this.src = COLAB_AVATAR_PLACEHOLDER;
+        };
+        elFoto.src = colab.foto_url ? `${baseUrl}/${colab.foto_url}` : COLAB_AVATAR_PLACEHOLDER;
+        elFoto.alt = colab.nome || 'Foto do colaborador';
     }
     document.getElementById('wrapBuscaColab')?.classList.add('d-none');
     document.getElementById('colabSelecionadoCard')?.classList.remove('d-none');
@@ -1698,6 +1679,18 @@ function limparSelecaoColaborador() {
     colaboradorSelecionado = null;
     const buscaInp = document.getElementById('buscaColabPdv');
     if (buscaInp) buscaInp.value = '';
+    const elNome = document.getElementById('colabSelNome');
+    if (elNome) elNome.innerText = '';
+    const elCargo = document.getElementById('colabSelCargo');
+    if (elCargo) elCargo.innerText = '';
+    const elMat = document.getElementById('colabSelMat');
+    if (elMat) elMat.innerText = '';
+    const elFoto = document.getElementById('colabSelFoto');
+    if (elFoto) {
+        elFoto.onerror = null;
+        elFoto.src = COLAB_AVATAR_PLACEHOLDER;
+        elFoto.alt = 'Foto do colaborador';
+    }
     document.getElementById('wrapBuscaColab')?.classList.remove('d-none');
     document.getElementById('colabSelecionadoCard')?.classList.add('d-none');
     document.getElementById('listaSugestoesColab')?.classList.add('d-none');

@@ -61,9 +61,11 @@ if (class_exists(Session::class)) {
 foreach ($alertsToRender as $alert):
     $alertType = htmlspecialchars((string)$alert['type'], ENT_QUOTES, 'UTF-8');
     $alertTitle = !empty($alert['title']) ? htmlspecialchars((string)$alert['title'], ENT_QUOTES, 'UTF-8') : null;
-    $alertMsg = is_string($alert['message']) 
-        ? htmlspecialchars($alert['message'], ENT_QUOTES, 'UTF-8') 
-        : htmlspecialchars(json_encode($alert['message']), ENT_QUOTES, 'UTF-8');
+    $rawMsg = is_string($alert['message'])
+        ? str_replace(["\r\n", "\r"], "\n", $alert['message'])
+        : json_encode($alert['message']);
+    $alertMsgEscaped = htmlspecialchars((string)$rawMsg, ENT_QUOTES, 'UTF-8');
+    $alertMsg = str_contains($alertMsgEscaped, "\n") ? nl2br($alertMsgEscaped, false) : $alertMsgEscaped;
     $isDismissible = !empty($alert['dismissible']);
 
     // Mapeamento semântico austero de cores e ícones discretos

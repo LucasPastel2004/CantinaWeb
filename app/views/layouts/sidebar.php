@@ -100,7 +100,6 @@ $isProdutosActive = $isCardapioActive;
             </svg>
         </button>
 
-        <?php if ($isAdmin): ?>
         <!-- 4. Categoria: Relatórios (Posição elevada para o menu não cortar no rodapé) -->
         <button type="button" 
                 class="dock-btn <?php echo $isRelatoriosActive ? 'is-current' : ''; ?>" 
@@ -119,6 +118,7 @@ $isProdutosActive = $isCardapioActive;
             </svg>
         </button>
 
+        <?php if ($isAdmin): ?>
         <!-- 5. Categoria: Administração -->
         <button type="button" 
                 class="dock-btn <?php echo $isAdminActive ? 'is-current' : ''; ?>" 
@@ -371,6 +371,7 @@ $isProdutosActive = $isCardapioActive;
             </li>
         </ul>
     </div>
+    <?php endif; ?>
 
     <!-- Flyout 5: Relatórios -->
     <div class="sidebar-flyout" id="flyoutRelatorios" data-category="relatorios" role="menu" aria-label="Menu Relatórios" style="display: none;">
@@ -385,6 +386,7 @@ $isProdutosActive = $isCardapioActive;
                     <span class="nav-label">Extrato do Aluno</span>
                 </a>
             </li>
+            <?php if ($isAdmin): ?>
             <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/relatorios/vendas-filtros" class="nav-link <?php echo ($activeMenu === 'vendas_filtros' || $activeMenu === 'relatorio_alimento') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
@@ -397,6 +399,7 @@ $isProdutosActive = $isCardapioActive;
                     <span class="nav-label">Estornos, MED & Quitações</span>
                 </a>
             </li>
+            <?php endif; ?>
             <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/relatorios/corte" class="nav-link <?php echo ($activeMenu === 'corte_relatorio') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
@@ -406,6 +409,7 @@ $isProdutosActive = $isCardapioActive;
         </ul>
     </div>
 
+    <?php if ($isAdmin): ?>
     <!-- Flyout 6: Cardápio -->
     <div class="sidebar-flyout" id="flyoutCardapio" data-category="cardapio" role="menu" aria-label="Menu Cardápio" style="display: none;">
         <div class="flyout-header">

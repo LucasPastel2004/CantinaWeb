@@ -122,9 +122,11 @@ $assertCustom(str_contains($htmlOperador, 'data-category="estoque"'), "Dock Oper
 $assertCustom(str_contains($htmlOperador, 'data-category="financeiro"'), "Dock Operador contém Financeiro");
 $assertCustom(!str_contains($htmlOperador, 'id="btnDirectProdutos"'), "Dock Operador NÃO contém Cardápio & Preços");
 $assertCustom(!str_contains($htmlOperador, 'data-category="admin"'), "Dock Operador NÃO contém Administração");
-$assertCustom(!str_contains($htmlOperador, 'data-category="relatorios"'), "Dock Operador NÃO contém Relatórios");
+$assertCustom(str_contains($htmlOperador, 'data-category="relatorios"') && str_contains($htmlOperador, 'id="flyoutRelatorios"'), "Dock e Flyout Relatórios visíveis para Operador com rotas filtradas");
+$relatoriosOpHtml = explode('id="flyoutRelatorios"', $htmlOperador)[1] ?? '';
+$assertCustom(str_contains($relatoriosOpHtml, '/relatorios/extrato-aluno') && str_contains($relatoriosOpHtml, '/relatorios/corte'), "Flyout Relatórios do Operador contém Extrato do Aluno e Corte do Turno");
+$assertCustom(!str_contains($relatoriosOpHtml, '/relatorios/vendas-filtros') && !str_contains($relatoriosOpHtml, '/relatorios/devedores'), "Flyout Relatórios do Operador oculta Vendas por Alimento e Estornos/MED");
 $assertCustom(!str_contains($htmlOperador, 'id="navSectionAdmin"'), "Flyout Administração oculto para Operador");
-$assertCustom(!str_contains($htmlOperador, 'id="flyoutRelatorios"'), "Flyout Relatórios oculto para Operador");
 $assertCustom(!str_contains($htmlOperador, '/relatorios/arrecadacao') && !str_contains($htmlOperador, '/financeiro/livro-caixa'), "Flyout Financeiro oculta Entradas e Livro Caixa Diário para Operador");
 
 echo "\n=======================================================\n";

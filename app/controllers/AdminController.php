@@ -1200,7 +1200,7 @@ class AdminController extends Controller
 
         if (!$previa['valido']) {
             @unlink($tempPath);
-            Session::setFlash('danger', implode('<br>', $previa['erros_estruturais']));
+            Session::setFlash('danger', implode("\n", $previa['erros_estruturais']));
             $this->redirect('/admin/importacao-escolar');
             return;
         }

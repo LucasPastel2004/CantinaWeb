@@ -704,7 +704,7 @@ function limparListaLote() {
     if (typeof window.confirmarAcao === 'function') {
         window.confirmarAcao({
             titulo: 'Limpar Lista de Entrada',
-            mensagem: 'Tem certeza de que deseja remover todos os <strong>' + loteItens.length + ' produto(s)</strong> adicionados a este lote de entrada?',
+            mensagem: 'Tem certeza de que deseja remover todos os ' + loteItens.length + ' produto(s) adicionados a este lote de entrada?',
             tipo: 'danger',
             textoConfirmar: 'Sim, Limpar Lista',
             textoCancelar: 'Cancelar'
@@ -722,6 +722,7 @@ function limparListaLote() {
 
 function renderizarTabelaLote() {
     var corpo = document.getElementById('corpoLoteItens');
+    var linhaVazia = document.getElementById('linhaVaziaLote');
     var badgeTotal = document.getElementById('badgeTotalItensLote');
     var resumoQtd = document.getElementById('resumoQtdProdutos');
     var resumoVolume = document.getElementById('resumoVolumeUnidades');
@@ -730,10 +731,16 @@ function renderizarTabelaLote() {
     var btnGravar = document.getElementById('btnGravarLote');
     var inputHiddenJson = document.getElementById('inputItensJson');
 
-    corpo.innerHTML = '';
+    Array.from(corpo.querySelectorAll('tr')).forEach(function(row) {
+        if (row.id !== 'linhaVaziaLote') {
+            row.remove();
+        }
+    });
 
     if (loteItens.length === 0) {
-        corpo.innerHTML = '<tr id="linhaVaziaLote"><td colspan="9" class="text-center py-4 text-muted"><em>Nenhum produto adicionado ao lote. Selecione os produtos no catálogo acima para montar a entrega.</em></td></tr>';
+        if (linhaVazia) {
+            linhaVazia.classList.remove('d-none');
+        }
         if (badgeTotal) badgeTotal.textContent = '0 itens';
         resumoQtd.textContent = '0';
         resumoVolume.textContent = '0 un';
@@ -742,6 +749,10 @@ function renderizarTabelaLote() {
         btnGravar.disabled = true;
         inputHiddenJson.value = '[]';
         return;
+    }
+
+    if (linhaVazia) {
+        linhaVazia.classList.add('d-none');
     }
 
     var totalVolume = 0;

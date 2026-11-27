@@ -234,12 +234,12 @@ $csrfToken = $csrf_token ?? '';
                                 <td class="cell-center">
                                     <?php if (!empty($f['ativo'])): ?>
                                         <span class="status-indicator status-active" title="Fornecedor ativo">
-                                            <span class="status-bullet"></span>
+                                            <span class="bullet">●</span>
                                             Ativo
                                         </span>
                                     <?php else: ?>
                                         <span class="status-indicator status-inactive" title="Fornecedor inativo">
-                                            <span class="status-bullet"></span>
+                                            <span class="bullet">●</span>
                                             Inativo
                                         </span>
                                     <?php endif; ?>
@@ -1174,8 +1174,8 @@ function abrirModalHistoricoRecibos(fornecedorId) {
                 var fornecedorNomeEsc = escapeHtmlFornecedores(r.fornecedor_nome || '—');
                 var descricaoEsc = escapeHtmlFornecedores(r.descricao || '—');
                 var formaBadge = (r.forma_pagamento === 'pix') 
-                    ? '<span class="status-indicator status-active"><span class="status-bullet"></span>Pix</span>'
-                    : '<span class="status-indicator" style="color: #475569;"><span class="status-bullet" style="background-color: #64748b;"></span>Dinheiro</span>';
+                    ? '<span class="status-indicator status-active"><span class="bullet">●</span> Pix</span>'
+                    : '<span class="status-indicator status-neutral"><span class="bullet">●</span> Dinheiro</span>';
 
                 html += '<tr>' +
                     '<td class="cell-center font-tabular" style="font-size: 11px; font-weight: 600; color: #1d4ed8;">' + numReciboEsc + '</td>' +

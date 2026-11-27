@@ -256,9 +256,9 @@ class Fase7Test
         $this->assert((int)$atualizado['estoque_atual'] === 10, "Edição cadastral preservou estoque_atual (10) sem sobrescrita não auditada");
         $this->assert($atualizado['alergenos_ids'] === [3], "Alérgenos sincronizados exclusivamente para [3]");
 
-        // Teste de Alerta de Estoque Mínimo
-        $alertaEstoque = Produto::contarAlertaEstoqueMinimo();
-        $this->assert($alertaEstoque >= 1, "contarAlertaEstoqueMinimo() detectou o item industrializado com estoque baixo");
+        // Teste de Alerta de Estoque Mínimo via consulta ativa
+        $alertaEstoque = (int)$this->pdo->query("SELECT COUNT(*) FROM produtos WHERE deleted_at IS NULL AND tipo = 'industrializado_continuo' AND (estoque_atual - estoque_reservado) <= estoque_minimo")->fetchColumn();
+        $this->assert($alertaEstoque >= 1, "Consulta de estoque mínimo detectou o item industrializado com estoque baixo");
 
         // Teste de Soft Delete no Produto
         $excluiu = Produto::excluir($prodId, 1);

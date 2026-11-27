@@ -49,7 +49,7 @@ $respId = (int)$resp['id'];
 $saldoInicial = (float)$resp['saldo_atual'];
 
 // 2. Teste de registro direto com valor em float 50.00
-$resultado1 = \App\Models\SessaoCaixa::registrarRecargaDinheiro($respId, 50.00, 1, 'Teste float 50.00');
+$resultado1 = \App\Models\SessaoCaixa::registrarRecargaBalcao($respId, 50.00, 'dinheiro', 1, 'Teste float 50.00');
 $assertCustom((float)$resultado1['valor'] === 50.00, "Valor registrado confere com R$ 50,00");
 $assertCustom((float)$resultado1['saldo_resultante'] === ($saldoInicial + 50.00), "Saldo resultante confere com saldo inicial + 50.00");
 

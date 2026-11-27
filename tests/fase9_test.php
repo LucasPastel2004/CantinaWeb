@@ -26,7 +26,7 @@ require_once __DIR__ . '/../config/database.php';
 
 use App\Services\PixService;
 use App\Services\QrCodeService;
-use App\Services\WhatsAppService;
+use App\Services\QrCodeEngine;
 use App\Models\TransacaoCarteira;
 use App\Models\Responsavel;
 use App\Models\Configuracao;
@@ -93,7 +93,9 @@ class Fase9Test
         $dataUri = QrCodeService::dataUri($texto, 260);
         $this->assert(str_starts_with($dataUri, 'data:image/svg+xml;base64,'), "Data URI gerado no padrão image/svg+xml;base64");
 
-        $matrix = QrCodeService::encodeToMatrix($texto);
+        $engine = new QrCodeEngine($texto, ['s' => 'qrm']);
+        $code = $engine->getEncodedMatrix();
+        $matrix = $code['b'] ?? [];
         $this->assert(is_array($matrix) && count($matrix) > 20, "Matriz booleana gerada possui tamanho compatível com Modelo 2");
         echo "\n";
     }
@@ -369,21 +371,13 @@ class Fase9Test
     }
 
     /**
-     * 8. Testando disparo de mensagem de recarga via WhatsAppService
+     * 8. Validando remoção do serviço legado WhatsAppService
      */
     private function testarNotificacaoWhatsAppRecarga(): void
     {
-        echo "8. Testando Mensageria WhatsApp Transacional (Recarga Confirmada):\n";
-
-        $whatsService = new WhatsAppService();
-        $enviado = $whatsService->sendRecargaConfirmada('(11) 98888-7777', 50.00, 150.00, 'Beatriz Campos');
-        $this->assert($enviado === true, "Método sendRecargaConfirmada executado com sucesso");
-
-        $logPath = __DIR__ . '/../storage/logs/security.log';
-        $conteudoLog = file_exists($logPath) ? file_get_contents($logPath) : '';
-        $this->assert(str_contains($conteudoLog, 'recarga_confirmada'), "Disparo registrado no log de contingência");
-        $this->assert(str_contains($conteudoLog, 'R$ 50,00'), "Mensagem menciona o valor recarregado (R$ 50,00)");
-        $this->assert(str_contains($conteudoLog, 'R$ 150,00'), "Mensagem menciona o novo saldo disponível (R$ 150,00)");
+        echo "8. Validando remoção do WhatsAppService legado (substituído por EmailService):\n";
+        $this->assert(!file_exists(__DIR__ . '/../app/services/WhatsAppService.php'), "Arquivo legado WhatsAppService.php removido na Fase 31");
+        $this->assert(class_exists(\App\Services\EmailService::class), "EmailService disponível para notificações de recarga");
         echo "\n";
     }
 

@@ -50,15 +50,9 @@ assertTeste(!str_contains($estoqueFiltrosContent, 'href="<?php echo $baseUrl; ?>
 assertTeste(!str_contains($estoqueFiltrosContent, 'Hub de Relatórios'), "Filtros de Estoque NÃO contém botão 'Hub de Relatórios'");
 assertTeste(!str_contains($estoqueFiltrosContent, 'Voltar aos Relatórios'), "Filtros de Estoque NÃO contém botão 'Voltar aos Relatórios'");
 
-// 4. Validação da View de Baixas de Mercadorias (app/views/relatorios/baixas_mercadorias.php)
-$baixasContent = file_get_contents(__DIR__ . '/../app/views/relatorios/baixas_mercadorias.php');
-assertTeste(!str_contains($baixasContent, 'Central de Relatórios'), "Baixas de Mercadorias NÃO contém link 'Central de Relatórios'");
-assertTeste(!str_contains($baixasContent, 'href="<?php echo $baseUrl; ?>/relatorios"'), "Baixas de Mercadorias NÃO contém link para '/relatorios'");
-
-// 5. Validação da View PDF de Baixas (app/views/relatorios/baixas_mercadorias_pdf.php)
-$baixasPdfContent = file_get_contents(__DIR__ . '/../app/views/relatorios/baixas_mercadorias_pdf.php');
-assertTeste(!str_contains($baixasPdfContent, "window.location.href = '<?php echo \$baseUrl; ?>/relatorios';"), "Baixas PDF não faz fallback para '/relatorios'");
-assertTeste(str_contains($baixasPdfContent, "/relatorios/baixas-mercadorias"), "Baixas PDF faz fallback para o relatório específico");
+// 4 & 5. Validação da remoção das views órfãs de Baixas de Mercadorias (Fase 31)
+assertTeste(!file_exists(__DIR__ . '/../app/views/relatorios/baixas_mercadorias.php'), "View órfã baixas_mercadorias.php removida na Fase 31");
+assertTeste(!file_exists(__DIR__ . '/../app/views/relatorios/baixas_mercadorias_pdf.php'), "View órfã baixas_mercadorias_pdf.php removida na Fase 31");
 
 // 6. Validação do Controller RelatoriosController
 $relatoriosControllerContent = file_get_contents(__DIR__ . '/../app/controllers/RelatoriosController.php');

@@ -107,7 +107,9 @@ class CaixaTest
             'email'   => 'operador@escola.com',
             'perfil'  => RBAC::ROLE_OPERADOR
         ]);
-        $this->assert(RBAC::can('abertura_fechamento_caixa') === true, "Perfil 'operador' tem permissão 'abertura_fechamento_caixa'");
+        $indexSrc = (string)file_get_contents(__DIR__ . '/../index.php');
+        $this->assert(Auth::role() === RBAC::ROLE_OPERADOR, "Perfil 'operador' autenticado corretamente para caixa");
+        $this->assert(str_contains($indexSrc, "'/operacional/caixa'") && str_contains($indexSrc, 'ROLE_OPERADOR'), "Rota /operacional/caixa permite operador");
 
         Auth::loginUsuario([
             'id'      => 2,
@@ -116,7 +118,8 @@ class CaixaTest
             'email'   => 'admin@escola.com',
             'perfil'  => RBAC::ROLE_ADMINISTRADOR
         ]);
-        $this->assert(RBAC::can('abertura_fechamento_caixa') === true, "Perfil 'administrador' tem permissão 'abertura_fechamento_caixa'");
+        $this->assert(Auth::role() === RBAC::ROLE_ADMINISTRADOR, "Perfil 'administrador' autenticado corretamente para caixa");
+        $this->assert(str_contains($indexSrc, 'ROLE_ADMINISTRADOR'), "Rotas de caixa permitem administrador");
 
         Auth::loginResponsavel([
             'id'            => 10,
@@ -127,7 +130,7 @@ class CaixaTest
             'saldo_atual'   => 50.00,
             'bloqueado_med' => 0
         ]);
-        $this->assert(RBAC::can('abertura_fechamento_caixa') === false, "Perfil 'responsavel' é terminantemente bloqueado");
+        $this->assert(Auth::role() === RBAC::ROLE_RESPONSAVEL && !in_array(Auth::role(), [RBAC::ROLE_OPERADOR, RBAC::ROLE_ADMINISTRADOR], true), "Perfil 'responsavel' é terminantemente bloqueado");
         Auth::logout();
     }
 

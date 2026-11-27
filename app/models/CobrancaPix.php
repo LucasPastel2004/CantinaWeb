@@ -73,14 +73,6 @@ class CobrancaPix extends Model
     }
 
     /**
-     * Limpa o cache de existência da tabela (útil após migrações ou troca de conexão em testes)
-     */
-    public static function resetarCacheTabela(): void
-    {
-        self::$tabelaExisteCache = null;
-    }
-
-    /**
      * Registra ou atualiza uma cobrança Pix pelo txid
      */
     public static function registrar(array $dados): ?array

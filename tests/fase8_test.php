@@ -359,8 +359,8 @@ class Fase8Test
         $this->assert(in_array($alergenoGluten, $idsAluno, true), "Aluno possui vínculo com Glúten");
         $this->assert(in_array($alergenoLactose, $idsAluno, true), "Aluno possui vínculo com Lactose");
 
-        $temGluten = \App\Models\RestricaoAlimentar::alunoTemRestricao($alunoId, $alergenoGluten);
-        $this->assert($temGluten === true, "RestricaoAlimentar::alunoTemRestricao confirma restrição de Glúten");
+        $temGluten = in_array($alergenoGluten, \App\Models\Aluno::obterIdsAlergenos($alunoId), true);
+        $this->assert($temGluten === true, "Aluno::obterIdsAlergenos confirma restrição de Glúten");
 
         // Atualiza sincronizando apenas Lactose
         \App\Models\RestricaoAlimentar::sincronizarAluno($alunoId, [$alergenoLactose]);

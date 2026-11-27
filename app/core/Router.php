@@ -76,14 +76,6 @@ class Router
     }
 
     /**
-     * Registra uma rota PUT
-     */
-    public function put(string $path, mixed $handler, array $middlewares = []): self
-    {
-        return $this->addRoute('PUT', $path, $handler, $middlewares);
-    }
-
-    /**
      * Registra uma rota DELETE
      */
     public function delete(string $path, mixed $handler, array $middlewares = []): self

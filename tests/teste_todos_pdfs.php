@@ -53,32 +53,6 @@ $htmlCorte = \App\Services\PdfService::renderView('relatorios/corte_pdf', [
 ]);
 $verificarRelatorio("2. Corte de Turno", $htmlCorte);
 
-// 3. Desconto Folha Geral (Legado de consulta histórica)
-$htmlFolha = \App\Services\PdfService::renderView('relatorios/desconto_folha_pdf', [
-    'dadosFolha' => [
-        'competencia' => '10/2026',
-        'colaboradores' => [
-            ['id' => 1, 'nome' => 'PROFESSOR SILVA', 'matricula' => 'PROF-001', 'cargo' => 'Docente', 'departamento' => 'Ensino Médio', 'total_lanches' => 12, 'valor_total' => 108.0]
-        ],
-        'totais' => ['total_colaboradores' => 1, 'total_lanches' => 12, 'valor_total' => 108.0]
-    ]
-]);
-$verificarRelatorio("3. Desconto Folha Geral", $htmlFolha);
-
-// 4. Desconto Folha Individual (Legado de consulta histórica)
-$htmlFolhaIndiv = \App\Services\PdfService::renderView('relatorios/desconto_folha_individual_pdf', [
-    'dados' => [
-        'colaborador' => ['id' => 1, 'nome' => 'PROFESSOR SILVA', 'matricula' => 'PROF-001', 'cargo' => 'Docente', 'cpf' => '123.456.789-00'],
-        'competencia' => '10/2026',
-        'lancamentos' => [
-            ['data' => '2026-10-01', 'descricao' => 'Café com Leite', 'quantidade' => 1, 'valor_unitario' => 4.5, 'valor_total' => 4.5]
-        ],
-        'total_itens' => 1,
-        'total_valor' => 4.5
-    ]
-]);
-$verificarRelatorio("4. Desconto Folha Individual", $htmlFolhaIndiv);
-
 // 5. Fechamento de Caixa
 $htmlCaixa = \App\Services\PdfService::renderView('relatorios/fechamento_caixa_pdf', [
     'sessao' => [

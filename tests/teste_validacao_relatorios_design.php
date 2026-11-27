@@ -144,44 +144,6 @@ $testes = [
             'quebraPagina' => false
         ]
     ],
-    'Desconto em Folha Geral' => [
-        'view' => 'relatorios/desconto_folha_pdf',
-        'dados' => [
-            'dadosFolha' => [
-                'competencia' => '10/2026',
-                'colaboradores' => [
-                    ['id' => 1, 'nome' => 'PROFESSOR SILVA', 'matricula' => 'PROF-001', 'cargo' => 'Docente', 'departamento' => 'Ensino Médio', 'total_lanches' => 12, 'valor_total' => 108.0]
-                ],
-                'totais' => ['total_colaboradores' => 1, 'total_lanches' => 12, 'valor_total' => 108.0]
-            ]
-        ]
-    ],
-    'Desconto Folha Individual' => [
-        'view' => 'relatorios/desconto_folha_individual_pdf',
-        'dados' => [
-            'dados' => [
-                'colaborador' => ['id' => 1, 'nome' => 'PROFESSOR SILVA', 'matricula' => 'PROF-001', 'cargo' => 'Docente', 'cpf' => '123.456.789-00'],
-                'competencia' => '10/2026',
-                'lancamentos' => [
-                    ['data' => '2026-10-01', 'descricao' => 'Café com Leite', 'quantidade' => 1, 'valor_unitario' => 4.5, 'valor_total' => 4.5]
-                ],
-                'total_itens' => 1,
-                'total_valor' => 4.5
-            ]
-        ]
-    ],
-    'Baixas de Mercadorias' => [
-        'view' => 'relatorios/baixas_mercadorias_pdf',
-        'dados' => [
-            'dados' => [
-                'baixas' => [
-                    ['data_baixa' => '2026-10-01', 'produto_codigo' => 'BEB01', 'produto_nome' => 'Suco Uva', 'quantidade' => 2, 'motivo' => 'Validade expirada', 'observacoes' => 'Descarte', 'usuario_nome' => 'Admin']
-                ],
-                'totais' => ['total_registros' => 1, 'total_itens' => 2],
-                'filtros' => ['data_inicio' => '2026-10-01', 'data_fim' => '2026-10-15', 'motivo' => 'todos']
-            ]
-        ]
-    ],
     'DRE Gerencial Anual' => [
         'view' => 'financeiro/dre_pdf',
         'dados' => [

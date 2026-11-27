@@ -44,35 +44,4 @@ class ItemPedido extends Model
 
         return self::fetchAll($sql, ['pedido_id' => $pedidoId]);
     }
-
-    /**
-     * Insere um item de pedido
-     * 
-     * @param int $pedidoId
-     * @param int $produtoId
-     * @param int $quantidade
-     * @param float $precoUnitario
-     * @return int ID inserido
-     */
-    public static function criarItem(int $pedidoId, int $produtoId, int $quantidade, float $precoUnitario): int
-    {
-        $quantidade = max(1, $quantidade);
-        $subtotal = round($quantidade * $precoUnitario, 2);
-
-        $pdo = self::getPdo();
-        $stmt = $pdo->prepare("
-            INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario, subtotal)
-            VALUES (:pedido_id, :produto_id, :quantidade, :preco_unitario, :subtotal)
-        ");
-
-        $stmt->execute([
-            'pedido_id'      => $pedidoId,
-            'produto_id'     => $produtoId,
-            'quantidade'     => $quantidade,
-            'preco_unitario' => $precoUnitario,
-            'subtotal'       => $subtotal,
-        ]);
-
-        return (int)$pdo->lastInsertId();
-    }
 }

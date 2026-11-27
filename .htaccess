@@ -6,7 +6,6 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /
 
     # Bloqueia acesso a arquivos e pastas que comecem com ponto (.git, .env, etc.)
     RewriteRule (^|/)\.(?!well-known/) - [F]

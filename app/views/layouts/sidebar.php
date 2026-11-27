@@ -32,9 +32,6 @@ $isProdutosActive = $isCardapioActive;
 <!-- Backdrop para fechar menus em suspensão e mobile -->
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="fecharFlyouts()"></div>
 
-<!-- Borda gatilho para compatibilidade -->
-<div class="sidebar-edge-trigger" id="sidebarEdgeTrigger" style="display:none;" aria-hidden="true"></div>
-
 <!-- Dock de Navegação Principal (Barra Estreita de 60px) -->
 <aside class="app-sidebar app-sidebar-dock" id="appSidebar" style="width: 60px; min-width: 60px; max-width: 60px;">
     <!-- Topo do Dock com Logotipo Oficial (Redireciona para a Visão Geral /admin) -->
@@ -46,8 +43,6 @@ $isProdutosActive = $isCardapioActive;
                 <span class="sidebar-brand-sub">Painel da Cantina</span>
             </div>
         </a>
-        <button type="button" class="btn-sidebar-collapse d-none" style="display:none;" title="Travar barra lateral recolhida" aria-label="Travar barra lateral recolhida">
-        </button>
     </div>
 
     <!-- Lista Vertical de Ícones de Categoria -->

@@ -17,7 +17,7 @@ abstract class Controller
     /**
      * Versão unificada dos assets (Cache Busting)
      */
-    public const ASSET_VERSION = '7.7.0';
+    public const ASSET_VERSION = '7.8.0';
 
     /**
      * Erros acumulados de validação
@@ -324,22 +324,6 @@ abstract class Controller
     protected function addValidationError(string $field, string $message): void
     {
         $this->validationErrors[$field][] = $message;
-    }
-
-    /**
-     * Obtém os erros de validação
-     */
-    public function getValidationErrors(): array
-    {
-        return $this->validationErrors;
-    }
-
-    /**
-     * Verifica se houve falhas de validação
-     */
-    public function hasValidationErrors(): bool
-    {
-        return !empty($this->validationErrors);
     }
 
     /**

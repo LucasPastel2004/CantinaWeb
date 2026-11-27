@@ -60,8 +60,10 @@ assercao(str_contains($svg, 'viewBox="0 0 260 260"'), "SVG contém viewBox escal
 assercao(str_contains($svg, '<path'), "SVG contém elemento vetorial <path>", $passou, $total);
 assercao(str_starts_with($cobranca['qr_code_data_uri'], 'data:image/svg+xml;base64,'), "Data URI no formato base64 correto", $passou, $total);
 
-// 4. Valida matriz 2D
-$matrix = QrCodeService::encodeToMatrix($payload);
+// 4. Valida matriz 2D via QrCodeEngine
+$engine = new \App\Services\QrCodeEngine($payload, ['s' => 'qrm']);
+$code = $engine->getEncodedMatrix();
+$matrix = $code['b'] ?? [];
 assercao(is_array($matrix) && count($matrix) >= 21, "Matriz 2D gerada tem dimensões válidas de Modelo 2 (" . count($matrix) . "x" . count($matrix) . ")", $passou, $total);
 
 echo "\n===================================================\n";

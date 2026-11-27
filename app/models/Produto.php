@@ -431,14 +431,6 @@ class Produto extends Model
     }
 
     /**
-     * Alias em português para syncAlergenos
-     */
-    public static function sincronizarAlergenos(int $produtoId, array $alergenosIds): void
-    {
-        self::syncAlergenos($produtoId, $alergenosIds);
-    }
-
-    /**
      * Alterna instantaneamente o status de pausa rápida ("ativo" <-> "pausado")
      * 
      * @return string Novo status ('ativo' ou 'pausado') ou null se não encontrado
@@ -484,19 +476,6 @@ class Produto extends Model
             'updated_by' => $usuarioId,
             'updated_at' => $now
         ]) > 0;
-    }
-
-    /**
-     * Conta quantos produtos estão no alerta de estoque mínimo ou abaixo
-     */
-    public static function contarAlertaEstoqueMinimo(): int
-    {
-        $sql = "SELECT COUNT(*) FROM produtos 
-                WHERE deleted_at IS NULL 
-                  AND tipo = 'industrializado_continuo' 
-                  AND (estoque_atual - estoque_reservado) <= estoque_minimo";
-        $stmt = self::query($sql);
-        return (int)$stmt->fetchColumn();
     }
 
     /**

@@ -65,8 +65,7 @@ class Fase17Test
         $this->testarGeracaoPdfExtratoAluno();
         $this->testarEspelhoHtmlExtratoAluno();
         $this->testarGeracaoPdfVendasAlimentoCurvaAbc();
-        $this->testarGeracaoPdfDescontoFolhaRh();
-        $this->testarExportacaoCsvDescontoFolha();
+        $this->testarRemocaoDescontoFolhaLegado();
         $this->testarEstatisticasPeriodoSessaoCaixa();
         $this->testarClassificacaoCurvaAbcMatematica();
         $this->testarConsultaExtratoAlunoCompleta();
@@ -247,89 +246,14 @@ class Fase17Test
     }
 
     /**
-     * 4. Teste de geração do PDF de Desconto em Folha para RH
+     * 4. Validação da remoção definitiva de Desconto em Folha (Fase 31)
      */
-    private function testarGeracaoPdfDescontoFolhaRh(): void
+    private function testarRemocaoDescontoFolhaLegado(): void
     {
-        echo "4. Testando Geração do PDF A4 Timbrado de Desconto em Folha para RH...\n";
-
-        $colabsMock = [];
-        for ($i = 1; $i <= 30; $i++) {
-            $colabsMock[] = [
-                'colaborador_id' => $i,
-                'matricula_funcional' => 'PROF' . str_pad((string)$i, 3, '0', STR_PAD_LEFT),
-                'colaborador_nome' => 'Professor Colaborador ' . $i,
-                'cargo' => ($i % 2 === 0) ? 'Professor de História' : 'Coordenação Pedagógica',
-                'total_lanches' => 12,
-                'total_desconto' => 145.50
-            ];
-        }
-
-        $dadosMock = [
-            'competencia' => 'Setembro de 2026',
-            'competencia_chave' => '2026-09',
-            'operador' => 'Recursos Humanos / Cantina',
-            'total_desconto' => 4365.00,
-            'total_lanches' => 360,
-            'total_colaboradores' => 30,
-            'colaboradores' => $colabsMock
-        ];
-
-        $htmlFolha = PdfService::injetarAutoPrint(
-            PdfService::renderView('relatorios/desconto_folha_pdf', ['dados' => $dadosMock])
-        );
-
-        $this->assert(!empty($htmlFolha), 'Espelho HTML de desconto em folha gerado com sucesso.');
-        $this->assert(str_contains($htmlFolha, '@media print'), 'Regra @media print detectada no relatório de folha.');
-        $this->assert(str_contains($htmlFolha, 'window.print()'), 'Emissão Print to PDF configurada no relatório de folha.');
-        $this->assert(stripos($htmlFolha, 'Desconto em Folha') !== false, 'Título de prestação de contas de RH presente.');
-        $this->assert(str_contains($htmlFolha, 'Recursos Humanos'), 'Campo de visto do departamento de RH presente.');
-        $this->assert(str_contains($htmlFolha, 'Cantina') && str_contains($htmlFolha, 'Recursos Humanos'), 'Campos de visto do departamento de RH e Cantina presentes.');
-    }
-
-    /**
-     * 5. Teste de exportação CSV para Folha de Pagamento do RH
-     */
-    private function testarExportacaoCsvDescontoFolha(): void
-    {
-        echo "5. Testando Formatação Oficial do CSV de Desconto em Folha para RH...\n";
-
-        // Simula a geração do CSV
-        $colaboradoresMock = [
-            [
-                'matricula_funcional' => 'PROF001',
-                'colaborador_nome' => 'Carlos Eduardo Silva',
-                'cargo' => 'Professor de Matemática',
-                'total_lanches' => 8,
-                'total_desconto' => 64.50
-            ],
-            [
-                'matricula_funcional' => 'COORD002',
-                'colaborador_nome' => 'Ana Paula Santos; Junior', // Testa sanitização de ponto-e-vírgula
-                'cargo' => 'Coordenação Geral',
-                'total_lanches' => 15,
-                'total_desconto' => 120.00
-            ]
-        ];
-
-        $competencia = '2026-09';
-        $csv = "\xEF\xBB\xBF";
-        $csv .= "MATRICULA;NOME;CARGO;QUANTIDADE_LANCHES;VALOR_DESCONTO_RS;COMPETENCIA\r\n";
-
-        foreach ($colaboradoresMock as $c) {
-            $mat   = str_replace(';', ' ', $c['matricula_funcional'] ?? '-');
-            $nome  = str_replace(';', ' ', $c['colaborador_nome'] ?? '-');
-            $cargo = str_replace(';', ' ', $c['cargo'] ?? '-');
-            $qtd   = (int)($c['total_lanches'] ?? 0);
-            $valor = number_format((float)($c['total_desconto'] ?? 0.0), 2, ',', '');
-
-            $csv .= "{$mat};{$nome};{$cargo};{$qtd};{$valor};{$competencia}\r\n";
-        }
-
-        $this->assert(str_starts_with($csv, "\xEF\xBB\xBF"), 'Byte Order Mark (BOM) UTF-8 presente no início do arquivo CSV.');
-        $this->assert(str_contains($csv, 'MATRICULA;NOME;CARGO;QUANTIDADE_LANCHES;VALOR_DESCONTO_RS;COMPETENCIA'), 'Cabeçalho oficial delimitado por ponto-e-vírgula presente.');
-        $this->assert(str_contains($csv, 'PROF001;Carlos Eduardo Silva;Professor de Matemática;8;64,50;2026-09'), 'Linha 1 com valor decimal formatado em vírgula brasileira (64,50).');
-        $this->assert(str_contains($csv, 'Ana Paula Santos  Junior'), 'Ponto-e-vírgula no nome do colaborador sanitizado com sucesso.');
+        echo "4. Validando remoção definitiva das views legadas de Desconto em Folha...\n";
+        $this->assert(!file_exists(__DIR__ . '/../app/views/relatorios/desconto_folha.php'), 'View órfã desconto_folha.php removida.');
+        $this->assert(!file_exists(__DIR__ . '/../app/views/relatorios/desconto_folha_pdf.php'), 'View órfã desconto_folha_pdf.php removida.');
+        $this->assert(!file_exists(__DIR__ . '/../app/views/relatorios/desconto_folha_individual_pdf.php'), 'View órfã desconto_folha_individual_pdf.php removida.');
     }
 
     /**

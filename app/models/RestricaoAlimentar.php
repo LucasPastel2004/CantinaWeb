@@ -38,20 +38,6 @@ class RestricaoAlimentar extends Model
     }
 
     /**
-     * Retorna os alérgenos vinculados a um determinado produto
-     */
-    public static function listarPorProduto(int $produtoId): array
-    {
-        $sql = "SELECT r.* 
-                FROM restricoes_alimentares r
-                INNER JOIN produto_alergenos pa ON pa.restricao_id = r.id
-                WHERE pa.produto_id = :produto_id
-                ORDER BY r.id ASC";
-
-        return self::fetchAll($sql, ['produto_id' => $produtoId]);
-    }
-
-    /**
      * Retorna os alérgenos vinculados a um determinado aluno
      */
     public static function listarPorAluno(int $alunoId): array
@@ -91,15 +77,6 @@ class RestricaoAlimentar extends Model
                 }
             }
         }
-    }
-
-    /**
-     * Verifica se um aluno possui determinada restrição alimentar
-     */
-    public static function alunoTemRestricao(int $alunoId, int $restricaoId): bool
-    {
-        $sql = "SELECT 1 FROM aluno_restricoes WHERE aluno_id = :aluno_id AND restricao_id = :restricao_id LIMIT 1";
-        return self::fetchOne($sql, ['aluno_id' => $alunoId, 'restricao_id' => $restricaoId]) !== null;
     }
 
     /**

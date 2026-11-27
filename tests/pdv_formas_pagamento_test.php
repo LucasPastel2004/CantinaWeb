@@ -419,8 +419,8 @@ class PdvFormasPagamentoTest
                     $valorGarantido,
                     TransacaoCarteira::TIPO_RECARGA_PIX,
                     'Garantia de saldo para teste automatizado',
-                    null,
-                    'TESTE-SALDO'
+                    'TESTE-SALDO-' . uniqid(),
+                    (int)$aluno['id']
                 );
             }
             return $aluno;

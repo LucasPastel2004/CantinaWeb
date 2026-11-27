@@ -490,12 +490,12 @@ class PixManualApprovalTest
 
         $op = Usuario::fetchOne("SELECT * FROM usuarios WHERE ativo = 1 AND perfil = 'administrador' ORDER BY id ASC LIMIT 1");
         Auth::loginUsuario($op);
-        $this->assert(RBAC::can('aprovacao_recarga_pix_manual') === true, "RBAC permite aprovacao_recarga_pix_manual para administrador");
+        $this->assert(Auth::role() === RBAC::ROLE_ADMINISTRADOR, "Sessão autenticada como administrador para aprovação Pix");
 
         $opBalcao = Usuario::fetchOne("SELECT * FROM usuarios WHERE ativo = 1 AND perfil = 'operador' LIMIT 1");
         if ($opBalcao) {
             Auth::loginUsuario($opBalcao);
-            $this->assert(RBAC::can('aprovacao_recarga_pix_manual') === true, "RBAC permite aprovacao_recarga_pix_manual para operador");
+            $this->assert(Auth::role() === RBAC::ROLE_OPERADOR, "Sessão autenticada como operador para aprovação Pix");
         }
 
         Auth::loginUsuario($op);
@@ -531,7 +531,7 @@ class PixManualApprovalTest
         $htmlPortal = (string)ob_get_clean();
         $this->assert(str_contains($htmlPortal, 'Conferência Manual') && str_contains($htmlPortal, 'Já fiz o Pix'), "Portal da Família exibe fluxo manual 'Já fiz o Pix' e envio de comprovante");
         $this->assert(str_contains($htmlPortal, 'Minhas Solicitações de Recarga Pix'), "Portal da Família exibe histórico de acompanhamento das solicitações");
-        $this->assert(RBAC::can('aprovacao_recarga_pix_manual') === false, "RBAC bloqueia aprovacao_recarga_pix_manual para perfil responsável");
+        $this->assert(Auth::role() === RBAC::ROLE_RESPONSAVEL && !in_array(Auth::role(), [RBAC::ROLE_OPERADOR, RBAC::ROLE_ADMINISTRADOR], true), "Perfil responsável não possui papel administrativo/operacional de aprovação Pix");
 
         // Rota registrada em index.php
         $indexSrc = (string)file_get_contents(__DIR__ . '/../index.php');

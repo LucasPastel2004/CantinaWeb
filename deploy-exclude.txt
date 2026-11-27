@@ -65,8 +65,8 @@ database/seed_*.php
 logs/
 *.log
 error_log
-storage/logs/*.log
-storage/cache/pix/*.json
+storage/logs/**
+storage/cache/**
 *.tmp
 *.temp
 *.cache
@@ -76,8 +76,8 @@ tmp/
 temp/
 
 # Arquivos de Upload Dinâmico Locais (Preserva arquivos existentes no servidor)
-storage/uploads/private/*
-storage/uploads/public/*
+storage/uploads/private/**
+storage/uploads/public/**
 
 # Gerenciadores de Pacotes e Dependências de Desenvolvimento
 vendor/

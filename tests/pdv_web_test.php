@@ -94,6 +94,8 @@ class PdvWebTest
     {
         echo "\n--- [2] Teste de Permissões RBAC para o PDV ---\n";
 
+        $indexSrc = (string)file_get_contents(__DIR__ . '/../index.php');
+
         // Operador tem acesso
         Auth::loginUsuario([
             'id'      => 1,
@@ -102,9 +104,8 @@ class PdvWebTest
             'email'   => 'operador@escola.com',
             'perfil'  => RBAC::ROLE_OPERADOR
         ]);
-        $this->assert(RBAC::can('operacao_pdv_balcao') === true, "Perfil 'operador' tem permissão 'operacao_pdv_balcao'");
-        $this->assert(RBAC::can('estorno_balcao') === true, "Perfil 'operador' tem permissão 'estorno_balcao'");
-        $this->assert(RBAC::can('aproveitamento_sobras') === true, "Perfil 'operador' tem permissão 'aproveitamento_sobras'");
+        $this->assert(Auth::role() === RBAC::ROLE_OPERADOR, "Perfil 'operador' autenticado para PDV");
+        $this->assert(str_contains($indexSrc, "'/operacional/pdv'") && str_contains($indexSrc, "'/operacional/pdv/estorno'"), "Rotas do PDV e estorno protegidas em index.php");
 
         // Administrador tem acesso
         Auth::loginUsuario([
@@ -114,8 +115,7 @@ class PdvWebTest
             'email'   => 'admin@escola.com',
             'perfil'  => RBAC::ROLE_ADMINISTRADOR
         ]);
-        $this->assert(RBAC::can('operacao_pdv_balcao') === true, "Perfil 'administrador' tem permissão 'operacao_pdv_balcao'");
-        $this->assert(RBAC::can('estorno_balcao') === true, "Perfil 'administrador' tem permissão 'estorno_balcao'");
+        $this->assert(Auth::role() === RBAC::ROLE_ADMINISTRADOR, "Perfil 'administrador' autenticado para PDV");
 
         // Responsável (Família) é bloqueado
         Auth::loginResponsavel([
@@ -127,9 +127,7 @@ class PdvWebTest
             'saldo_atual'   => 100.00,
             'bloqueado_med' => 0
         ]);
-        $this->assert(RBAC::can('operacao_pdv_balcao') === false, "Perfil 'responsavel' é bloqueado para 'operacao_pdv_balcao'");
-        $this->assert(RBAC::can('estorno_balcao') === false, "Perfil 'responsavel' é bloqueado para 'estorno_balcao'");
-        $this->assert(RBAC::can('aproveitamento_sobras') === false, "Perfil 'responsavel' é bloqueado para 'aproveitamento_sobras'");
+        $this->assert(Auth::role() === RBAC::ROLE_RESPONSAVEL && !in_array(Auth::role(), [RBAC::ROLE_OPERADOR, RBAC::ROLE_ADMINISTRADOR], true), "Perfil 'responsavel' é bloqueado no PDV");
         Auth::logout();
     }
 

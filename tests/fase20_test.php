@@ -70,7 +70,6 @@ class Fase20Test
         $this->testarTicketsLanche80mm();
         $this->testarCupomBalcao80mm();
         $this->testarComprovanteRecargaDinheiro80mm();
-        $this->testarDescontoFolhaRHEIndividual();
         $this->testarRelatoriosAuxiliaresA4();
 
         echo "\n-------------------------------------------------------\n";
@@ -238,7 +237,7 @@ class Fase20Test
             ]
         ];
 
-        $html = PdfService::gerarHtmlRelatorioFechamentoCaixa($dadosMock['sessao'], $dadosMock);
+        $html = PdfService::gerarEspelhoFechamentoCaixaHtml($dadosMock['sessao'], $dadosMock);
 
         $this->assert(!empty($html), "HTML do Fechamento de Caixa gerado com sucesso.");
         $this->assert(str_contains($html, 'Fechamento de Caixa'), "Título oficial presente no HTML.");
@@ -393,7 +392,7 @@ class Fase20Test
             ]
         ];
 
-        $html = PdfService::gerarEspelhoComprovanteRecargaDinheiroHtml($transacao);
+        $html = PdfService::gerarComprovanteRecargaDinheiroHtml($transacao);
         $this->assert(str_contains($html, 'Comprovante de Recarga'), "Título do comprovante de recarga presente.");
         $this->assert(str_contains($html, 'Gabriel Pereira'), "Nome do aluno vinculado presente.");
 
@@ -402,72 +401,7 @@ class Fase20Test
     }
 
     /**
-     * 9. Valida Desconto em Folha para RH (Geral e Individual)
-     */
-    private function testarDescontoFolhaRHEIndividual(): void
-    {
-        echo "\n9. Validando Desconto em Folha para RH (Geral e Individual)...\n";
-
-        $dadosGeral = [
-            'competencia'   => '09/2026',
-            'operador'      => 'RH Cantina',
-            'colaboradores' => [
-                [
-                    'nome'                => 'Professor Roberto',
-                    'matricula_funcional' => 'PROF01',
-                    'cargo'               => 'Docente',
-                    'total_lanches'       => 5,
-                    'valor_total'         => 35.00
-                ]
-            ],
-            'totais' => [
-                'total_colaboradores' => 1,
-                'total_lanches'       => 5,
-                'valor_total'         => 35.00
-            ]
-        ];
-
-        $htmlGeral = PdfService::renderView('relatorios/desconto_folha_pdf', ['dados' => $dadosGeral]);
-        $this->assert(str_contains($htmlGeral, 'Desconto em Folha'), "View de desconto em folha consolidado renderizada.");
-
-        $htmlGeralPrint = PdfService::injetarAutoPrint($htmlGeral);
-        $this->assert(str_contains($htmlGeralPrint, 'window.print()') && str_contains($htmlGeralPrint, '@media print'), "Desconto em folha geral configurado para Print to PDF nativo.");
-
-        $dadosIndividual = [
-            'colaborador' => [
-                'id'                  => 1,
-                'nome'                => 'Professora Mariana',
-                'matricula_funcional' => 'PROF02',
-                'cargo'               => 'Coordenadora'
-            ],
-            'competencia' => '09/2026',
-            'itens'       => [
-                [
-                    'data_venda'     => '2026-09-25 10:15:00',
-                    'venda_balcao_id'=> 77,
-                    'produto_nome'   => 'Cappuccino Cremoso',
-                    'quantidade'     => 1,
-                    'preco_unitario' => 7.00,
-                    'subtotal'       => 7.00
-                ]
-            ],
-            'totais' => [
-                'total_desconto' => 7.00,
-                'total_lanches'  => 1,
-                'total_compras'  => 1
-            ]
-        ];
-
-        $htmlIndiv = PdfService::gerarEspelhoDescontoFolhaIndividualHtml($dadosIndividual);
-        $this->assert(str_contains($htmlIndiv, 'Demonstrativo Individual'), "Título formal na barra de ação do individual presente.");
-        $this->assert(str_contains($htmlIndiv, 'Assinatura') || str_contains($htmlIndiv, 'Ciente do Consumo'), "Termo de ciência ou assinatura do colaborador presente.");
-
-        $htmlIndivPrint = PdfService::injetarAutoPrint($htmlIndiv);
-        $this->assert(str_contains($htmlIndivPrint, 'window.print()') && str_contains($htmlIndivPrint, '@media print'), "Demonstrativo individual configurado para Print to PDF nativo.");
-    }
-
-    /**
-     * 10. Valida Relatórios Auxiliares A4 (MED, Vendas por Alimento e Extrato do Aluno)
+     * 9. Valida Relatórios Auxiliares A4 (MED, Vendas por Alimento e Extrato do Aluno)
      */
     private function testarRelatoriosAuxiliaresA4(): void
     {

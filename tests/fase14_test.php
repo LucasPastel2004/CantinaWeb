@@ -118,9 +118,11 @@ class Fase14Test
             'estoque_minimo' => 4
         ], [], $adminId);
 
-        // Entrada manual unitária
-        $okUnitaria = Estoque::darEntradaManual($prodId1, 15, 'Distribuidora Láctea Teste', 2.40, 'Reposição unitária F14', $adminId);
-        $this->assert($okUnitaria === true, "Estoque::darEntradaManual executada com sucesso");
+        // Entrada manual unitária via lote unitário
+        $resUnitaria = Estoque::darEntradaLoteManual([
+            ['produto_id' => $prodId1, 'quantidade' => 15, 'preco_custo' => 2.40]
+        ], 'Distribuidora Láctea Teste', null, 'Reposição unitária F14', $adminId);
+        $this->assert(($resUnitaria['total_unidades'] ?? 0) === 15, "Estoque::darEntradaLoteManual unitária executada com sucesso");
         $p1 = Produto::buscarPorId($prodId1);
         $this->assert((int)$p1['estoque_atual'] === 20, "Saldo atualizado para 20 un após entrada manual (5 + 15)");
         $this->assert((float)$p1['preco_custo'] === 2.40, "Preço de custo atualizado para R$ 2,40");

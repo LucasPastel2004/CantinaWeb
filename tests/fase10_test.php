@@ -538,7 +538,7 @@ class Fase10Test
         $alergGluten = RestricaoAlimentar::buscarPorNome('Glúten');
         $glutenId = (int)$alergGluten['id'];
         $prodMisto = $this->criarProdutoTeste('salgado_diario', 8.50, 0, 'vespertino');
-        Produto::sincronizarAlergenos($prodMisto['id'], [$lactoseId, $glutenId]);
+        Produto::syncAlergenos($prodMisto['id'], [$lactoseId, $glutenId]);
 
         $dataConsumo = $this->obterDataLetivaFutura();
         $momento = $this->obterMomentoAberto($dataConsumo);

@@ -158,7 +158,7 @@ class Fase13Test
         $sessaoAberta = SessaoCaixa::obterSessaoAberta($turno);
         $this->assert($sessaoAberta !== null && (int)$sessaoAberta['id'] === $sessaoId, "obterSessaoAberta localizou a sessão ativa");
         $this->assert((float)$sessaoAberta['fundo_troco_inicial'] === 50.00, "Fundo de troco inicial gravado corretamente como R$ 50,00");
-        $this->assert(SessaoCaixa::isCaixaAberto($turno) === true, "isCaixaAberto retorna true");
+        $this->assert(SessaoCaixa::obterSessaoAberta($turno) !== null, "obterSessaoAberta confirma caixa aberto");
 
         // Tentativa de abrir novamente no mesmo turno deve disparar DomainException
         $disparouExcecaoDuplicada = false;

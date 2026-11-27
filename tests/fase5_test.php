@@ -86,17 +86,14 @@ class Fase5Test
         echo "[1] Verificação de Arquivos Obrigatórios da Fase 5...\n";
 
         $arquivos = [
-            'app/views/layouts/header.php',
-            'app/views/layouts/footer.php',
             'app/views/layouts/sidebar.php',
             'app/views/layouts/portal.php',
             'app/views/layouts/admin.php',
             'app/views/layouts/auth.php',
             'app/views/partials/alert.php',
-            'app/views/partials/modal.php',
             'app/views/partials/empty_state.php',
-            'app/views/partials/loading.php',
             'app/views/partials/stat_strip.php',
+            'app/views/partials/pagination.php',
             'assets/css/custom.css',
             'assets/js/app.js',
             'assets/img/logo-colegio.jpg',
@@ -113,17 +110,14 @@ class Fase5Test
         echo "\n[2] Verificação de Blindagem contra Acesso Direto (CANTINA_SISTEMA)...\n";
 
         $arquivosPhp = [
-            'app/views/layouts/header.php',
-            'app/views/layouts/footer.php',
             'app/views/layouts/sidebar.php',
             'app/views/layouts/portal.php',
             'app/views/layouts/admin.php',
             'app/views/layouts/auth.php',
             'app/views/partials/alert.php',
-            'app/views/partials/modal.php',
             'app/views/partials/empty_state.php',
-            'app/views/partials/loading.php',
             'app/views/partials/stat_strip.php',
+            'app/views/partials/pagination.php',
         ];
 
         foreach ($arquivosPhp as $relPath) {
@@ -152,11 +146,11 @@ class Fase5Test
         // Efeito tátil nos botões
         $this->assert(str_contains($css, 'scale(0.985)'), "Efeito tátil de clique físico presente nos botões");
 
-        // Largura da Sidebar 240px
-        $this->assert(str_contains($css, 'width: 240px'), "Sidebar operacional configurada com 240px");
+        // Largura da Sidebar Dock 60px
+        $this->assert(str_contains($css, 'width: 60px'), "Sidebar Dock configurada com 60px");
 
         // Ausência de CDNs externas em layouts
-        $layouts = ['portal.php', 'admin.php', 'auth.php', 'header.php', 'footer.php'];
+        $layouts = ['portal.php', 'admin.php', 'auth.php'];
         foreach ($layouts as $l) {
             $lContent = file_get_contents(__DIR__ . '/../app/views/layouts/' . $l);
             $hasCdn = str_contains($lContent, 'cdn.jsdelivr') || str_contains($lContent, 'cdnjs.cloudflare') || str_contains($lContent, 'unpkg.com');
@@ -263,16 +257,6 @@ class Fase5Test
         $this->assert(str_contains($alertHtml, 'alert-enterprise-success'), "Componente alert.php renderiza classe correta");
         $this->assert(str_contains($alertHtml, 'Mensagem de sucesso para teste'), "Componente alert.php renderiza mensagem");
 
-        // 2. Modal
-        ob_start();
-        $modalId = 'modalTesteUnitario';
-        $modalTitle = 'Título Modal Teste';
-        $modalBody = '<p>Conteúdo do modal</p>';
-        require __DIR__ . '/../app/views/partials/modal.php';
-        $modalHtml = ob_get_clean();
-        $this->assert(str_contains($modalHtml, 'id="modalTesteUnitario"'), "Componente modal.php renderiza ID especificado");
-        $this->assert(str_contains($modalHtml, 'modal-enterprise'), "Componente modal.php aplica classe modal-enterprise");
-
         // 3. Empty State
         ob_start();
         $emptyMessage = 'Não há nada para mostrar aqui';
@@ -282,22 +266,7 @@ class Fase5Test
         $this->assert(str_contains($emptyHtml, 'Não há nada para mostrar aqui'), "Componente empty_state.php renderiza mensagem padrão");
         $this->assert(str_contains($emptyHtml, 'empty-state-enterprise'), "Componente empty_state.php aplica classe empty-state-enterprise");
 
-        // 4. Loading
-        ob_start();
-        $loadingText = 'Carregando dados...';
-        $isSkeleton = false;
-        require __DIR__ . '/../app/views/partials/loading.php';
-        $loadingHtml = ob_get_clean();
-        $this->assert(str_contains($loadingHtml, 'spinner-blue'), "Componente loading.php renderiza spinner azul");
-
-        ob_start();
-        $isSkeleton = true;
-        $skeletonRows = 4;
-        require __DIR__ . '/../app/views/partials/loading.php';
-        $skeletonHtml = ob_get_clean();
-        $this->assert(str_contains($skeletonHtml, 'skeleton-line'), "Componente loading.php renderiza skeleton lines");
-
-        // 5. Stat Strip
+        // 4. Stat Strip
         ob_start();
         $statItems = [
             ['label' => 'Métrica Teste', 'value' => '100', 'subtext' => 'Subtexto', 'status' => 'success']

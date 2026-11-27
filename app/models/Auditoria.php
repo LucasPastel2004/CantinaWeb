@@ -85,25 +85,4 @@ class Auditoria extends Model
 
         return (int)$pdo->lastInsertId();
     }
-
-    /**
-     * Lista os registros de auditoria vinculados a uma entidade específica
-     * 
-     * @param string $tabelaAfetada
-     * @param int $registroId
-     * @return array
-     */
-    public static function listarPorRegistro(string $tabelaAfetada, int $registroId): array
-    {
-        return self::fetchAll("
-            SELECT la.*, u.nome AS operador_nome, u.usuario AS operador_login, u.perfil AS operador_perfil
-            FROM logs_auditoria la
-            LEFT JOIN usuarios u ON u.id = la.operador_id
-            WHERE la.tabela_afetada = :tabela AND la.registro_id = :registro_id
-            ORDER BY la.created_at DESC
-        ", [
-            'tabela'      => $tabelaAfetada,
-            'registro_id' => $registroId
-        ]);
-    }
 }

@@ -255,11 +255,6 @@ class PdfService
         return self::renderView('relatorios/recarga_dinheiro_pdf', ['dadosRecarga' => $dados]);
     }
 
-    public static function gerarEspelhoComprovanteRecargaDinheiroHtml(array $dados): string
-    {
-        return self::gerarComprovanteRecargaDinheiroHtml($dados);
-    }
-
     /**
      * 5. Espelho Oficial A4 de Fechamento de Caixa (4 Seções Escolares)
      */
@@ -281,21 +276,8 @@ class PdfService
         return self::renderView('relatorios/fechamento_caixa_pdf', ['dadosFechamento' => $dadosOficiais, 'sessao' => $sessao]);
     }
 
-    public static function gerarHtmlRelatorioFechamentoCaixa(array $sessao, array $dadosFechamento = []): string
-    {
-        return self::gerarEspelhoFechamentoCaixaHtml($sessao, $dadosFechamento);
-    }
-
     /**
-     * 6. Desconto em Folha Individual (Legado HTML)
-     */
-    public static function gerarEspelhoDescontoFolhaIndividualHtml(array $dados): string
-    {
-        return self::renderView('relatorios/desconto_folha_individual_pdf', ['dados' => $dados]);
-    }
-
-    /**
-     * 7. Extrato Analítico do Aluno (A4)
+     * 6. Extrato Analítico do Aluno (A4)
      */
     public static function gerarEspelhoExtratoConsumoAlunoHtml(array $dadosExtrato): string
     {
@@ -303,7 +285,7 @@ class PdfService
     }
 
     /**
-     * 8. Vendas por Alimento & Aluno (A4)
+     * 7. Vendas por Alimento & Aluno (A4)
      */
     public static function gerarHtmlRelatorioVendasAlimento(array $dadosRelatorio): string
     {

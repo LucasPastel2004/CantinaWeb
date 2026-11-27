@@ -81,19 +81,6 @@ abstract class Model
     }
 
     /**
-     * Define manualmente a instância PDO (útil para testes unitários e mocks)
-     */
-    public static function setConnection(?\PDO $pdo): void
-    {
-        self::$pdo = $pdo;
-        self::$validUserIdsCache = [];
-        self::$fallbackActiveUserId = null;
-        if (class_exists('Database') && $pdo !== null) {
-            \Database::setInstance($pdo);
-        }
-    }
-
-    /**
      * Valida defensivamente se o ID de usuário existe na tabela usuarios para evitar violação de Foreign Key.
      *
      * @param int|null $usuarioId ID do usuário informado
@@ -345,36 +332,6 @@ abstract class Model
         self::execute($sql, $cleanData);
 
         return (int)self::lastInsertId();
-    }
-
-    /**
-     * Atualiza um registro existente
-     */
-    public function update(mixed $id, array $data): int
-    {
-        if ($this->timestamps) {
-            $data['updated_at'] = date('Y-m-d H:i:s');
-        }
-
-        $cleanData = [];
-        $setParts = [];
-        foreach ($data as $field => $val) {
-            $safeField = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$field);
-            if ($safeField !== '') {
-                $cleanData[$safeField] = $val;
-                $setParts[] = "{$safeField} = :{$safeField}";
-            }
-        }
-
-        if (empty($setParts)) {
-            return 0;
-        }
-
-        $setString = implode(', ', $setParts);
-        $cleanData['id_param'] = $id;
-        $sql = "UPDATE {$this->table} SET {$setString} WHERE {$this->primaryKey} = :id_param";
-
-        return self::execute($sql, $cleanData);
     }
 
     /**

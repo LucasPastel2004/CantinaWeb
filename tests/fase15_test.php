@@ -262,9 +262,10 @@ class Fase15Test
         $ipOrigem = '192.168.1.50';
 
         // Executar a recarga no balcão
-        $resultado = SessaoCaixa::registrarRecargaDinheiro(
+        $resultado = SessaoCaixa::registrarRecargaBalcao(
             $this->responsavelId,
             $valorRecarga,
+            'dinheiro',
             $this->operadorId,
             'Recarga presencial teste Fase 15',
             $ipOrigem
@@ -332,9 +333,10 @@ class Fase15Test
         // Tentar registrar recarga sem caixa aberto no turno
         $bloqueado = false;
         try {
-            SessaoCaixa::registrarRecargaDinheiro(
+            SessaoCaixa::registrarRecargaBalcao(
                 $this->responsavelId,
                 50.00,
+                'dinheiro',
                 $this->operadorId,
                 'Tentativa de recarga com caixa fechado',
                 '127.0.0.1'
@@ -349,9 +351,10 @@ class Fase15Test
         SessaoCaixa::abrir($this->operadorId, 'matutino', 50.00, 'Reabertura para teste analítico');
 
         // Executar uma recarga na nova sessão para compor extrato
-        SessaoCaixa::registrarRecargaDinheiro(
+        SessaoCaixa::registrarRecargaBalcao(
             $this->responsavelId,
             40.00,
+            'dinheiro',
             $this->operadorId,
             'Recarga para teste analítico',
             '127.0.0.1'

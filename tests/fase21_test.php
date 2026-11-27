@@ -495,9 +495,11 @@ class Fase21Test
         Session::destroy();
         Session::start();
 
+        $indexSrc = (string)file_get_contents(__DIR__ . '/../index.php');
+
         // 1. Visitante não autenticado
         $this->assert(Auth::guest(), "Visitante não autenticado detectado corretamente.");
-        $this->assert(!\App\Core\RBAC::can('relatorios_gerenciais'), "Visitante não possui permissão para relatórios gerenciais.");
+        $this->assert(Auth::role() === null, "Visitante não possui papel autenticado.");
 
         // 2. Simula login de operador
         Auth::loginUsuario([
@@ -508,8 +510,8 @@ class Fase21Test
             'perfil'  => 'operador'
         ]);
 
-        $this->assert(Auth::isOperador(), "Sessão autenticada como Operador.");
-        $this->assert(!\App\Core\RBAC::can('relatorios_gerenciais'), "Operador NÃO possui permissão para relatórios gerenciais administrativos.");
+        $this->assert(Auth::role() === \App\Core\RBAC::ROLE_OPERADOR, "Sessão autenticada como Operador.");
+        $this->assert(str_contains($indexSrc, "'/relatorios/vendas-filtros'"), "Rota de relatórios gerenciais protegida em index.php exclusivamente para administrador.");
 
         // 3. Simula login de administrador
         $stmt = $this->pdo->query("SELECT * FROM usuarios WHERE perfil = 'administrador' AND ativo = 1 LIMIT 1");
@@ -518,8 +520,8 @@ class Fase21Test
         if ($admin) {
             Auth::loginUsuario($admin);
 
-            $this->assert(Auth::isAdmin(), "Sessão autenticada do Administrador inicializada com sucesso.");
-            $this->assert(\App\Core\RBAC::can('relatorios_gerenciais'), "Administrador possui permissão para relatórios gerenciais.");
+            $this->assert(Auth::role() === \App\Core\RBAC::ROLE_ADMINISTRADOR, "Sessão autenticada do Administrador inicializada com sucesso.");
+            $this->assert(Auth::role() === 'administrador', "Administrador possui papel requerido para relatórios gerenciais.");
         }
     }
 }

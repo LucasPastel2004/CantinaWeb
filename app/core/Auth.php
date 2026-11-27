@@ -313,22 +313,6 @@ class Auth
     }
 
     /**
-     * Verifica se o usuário é Operador da cantina
-     */
-    public static function isOperador(): bool
-    {
-        return self::role() === 'operador';
-    }
-
-    /**
-     * Verifica se o usuário é Administrador
-     */
-    public static function isAdmin(): bool
-    {
-        return self::role() === 'administrador';
-    }
-
-    /**
      * Retorna o limite máximo de tentativas de login configurado em configuracoes_globais
      */
     public static function getMaxLoginAttempts(): int

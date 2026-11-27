@@ -109,7 +109,20 @@ ehthumbs_vista.db
 *.swp
 *.swo
 
-#
-# 9. arquivos sensiveis 
-#
-docs/
+# ------------------------------------------------------------------------------
+# 9. Materiais de Referência Internos / LGPD em docs/ (Versiona Apenas Docs Oficiais)
+# ------------------------------------------------------------------------------
+docs/*
+!docs/.htaccess
+!docs/FSD.md
+!docs/DESIGN.md
+!docs/MANUTENCAO.md
+!docs/PLANO.md
+!docs/STATUS.md
+!docs/ERROS.md
+!docs/INSUMOS.md
+!docs/PRD.md
+!docs/DECISOES_TECNICAS.md
+!docs/COMO-PEDIR-MUDANCAS.md
+!docs/ROTEIRO_DEMONSTRACAO_OPERADOR.md
+!docs/logo-colegio.jpg

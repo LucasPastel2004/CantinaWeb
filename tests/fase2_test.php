@@ -63,10 +63,9 @@ assertTest("Validação de token nulo/vazio retorna false", !\App\Core\Session::
 
 // Teste de Flash Messages
 \App\Core\Session::setFlash('sucesso', 'Mensagem de teste de sucesso');
-assertTest("hasFlash retorna true para mensagem gravada", \App\Core\Session::hasFlash('sucesso'));
 $flashes = \App\Core\Session::getFlash('sucesso');
 assertTest("getFlash recupera mensagem correta", count($flashes) === 1 && $flashes[0] === 'Mensagem de teste de sucesso');
-assertTest("getFlash limpa a mensagem após leitura", !\App\Core\Session::hasFlash('sucesso'));
+assertTest("getFlash limpa a mensagem após leitura", empty(\App\Core\Session::getFlash('sucesso')));
 
 // 3. Teste do Router
 echo PHP_EOL . "3. Teste do Roteador (App\Core\Router):" . PHP_EOL;
@@ -161,7 +160,9 @@ $dadosInvalidos = [
 ];
 $passouInvalido = $reflectionValidate->invoke($homeController, $dadosInvalidos, $regras);
 assertTest("Validação de dados incorretos retorna false", !$passouInvalido);
-$erros = $homeController->getValidationErrors();
+$propErros = new ReflectionProperty('App\Core\Controller', 'validationErrors');
+$propErros->setAccessible(true);
+$erros = $propErros->getValue($homeController);
 assertTest("Erros de validação detalhados por campo", isset($erros['csrf_token'], $erros['nome'], $erros['email'], $erros['idade']));
 
 echo PHP_EOL . "=== RESULTADO DOS TESTES DA FASE 2 ===" . PHP_EOL;

@@ -58,7 +58,6 @@ class EntradaEstoqueManualTest
         echo "======================================================================\n\n";
 
         $this->testarColunaBancoDeDados();
-        $this->testarModeloDarEntradaManual();
         $this->testarModeloDarEntradaLoteManual();
         $this->testarValidacoesEntrada();
         $this->testarListagemEntradasESugestoes();
@@ -84,47 +83,7 @@ class EntradaEstoqueManualTest
 
         $indices = $this->pdo->query("SHOW INDEX FROM `estoque_movimentacoes` WHERE Column_name = 'fornecedor'")->fetchAll();
         $this->assert("Índice de busca para fornecedor existe em estoque_movimentacoes", count($indices) > 0);
-    }
-
-    private function testarModeloDarEntradaManual(): void
-    {
-        echo "\n2. Validando processamento atômico de darEntradaManual...\n";
-
-        // Cria ou localiza um produto para teste
-        $produtos = Produto::listarTodos();
-        if (empty($produtos)) {
-            $this->assert("Existe produto para teste", false);
-            return;
-        }
-        $produto = $produtos[0];
-        $prodId = (int)$produto['id'];
-        $saldoAntes = (int)$produto['estoque_atual'];
-
-        $userDb = $this->pdo->query("SELECT id FROM usuarios WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1")->fetch(\PDO::FETCH_ASSOC);
-        $operadorIdReal = (int)($userDb['id'] ?? 1);
-
-        $qtdEntrada = 15;
-        $fornecedorTeste = 'Distribuidora Teste QA ' . date('His');
-        $obsTeste = 'Recebimento de teste manual ' . date('d/m/Y');
-
-        $sucesso = Estoque::darEntradaManual($prodId, $qtdEntrada, $fornecedorTeste, 3.50, $obsTeste, $operadorIdReal);
-        $this->assert("darEntradaManual executou com sucesso retornando true", $sucesso === true);
-
-        // Verifica saldo atualizado do produto
-        $prodDepois = Produto::buscarPorId($prodId);
-        $saldoDepois = (int)$prodDepois['estoque_atual'];
-        $this->assert("Saldo físico do produto incrementado corretamente (+{$qtdEntrada})", $saldoDepois === ($saldoAntes + $qtdEntrada));
-
-        // Verifica registro em estoque_movimentacoes
-        $mov = $this->pdo->query("SELECT * FROM estoque_movimentacoes WHERE produto_id = {$prodId} AND fornecedor = '{$fornecedorTeste}' ORDER BY id DESC LIMIT 1")->fetch(\PDO::FETCH_ASSOC);
-        $this->assert("Movimentação gravada em estoque_movimentacoes com fornecedor correto", !empty($mov));
-        $this->assert("Tipo de movimentação é entrada_fornecedor", ($mov['tipo_movimentacao'] ?? '') === 'entrada_fornecedor');
-        $this->assert("Quantidade gravada confere", (int)($mov['quantidade'] ?? 0) === $qtdEntrada);
-        $this->assert("Justificativa contém o nome do fornecedor e observações", str_contains($mov['justificativa'] ?? '', $fornecedorTeste));
-
-        // Verifica registro em auditoria
-        $audit = $this->pdo->query("SELECT * FROM logs_auditoria WHERE acao = 'entrada_estoque_manual' AND registro_id = {$prodId} ORDER BY id DESC LIMIT 1")->fetch(\PDO::FETCH_ASSOC);
-        $this->assert("Auditoria técnica registrada em logs_auditoria", !empty($audit));
+        $this->assert("Método unitário legado darEntradaManual() removido na Fase 31", !method_exists(Estoque::class, 'darEntradaManual'));
     }
 
     private function testarModeloDarEntradaLoteManual(): void
@@ -185,7 +144,7 @@ class EntradaEstoqueManualTest
         // Produto inválido
         $erroProduto = false;
         try {
-            Estoque::darEntradaManual(0, 10, 'Fornecedor X');
+            Estoque::darEntradaLoteManual([['produto_id' => 0, 'quantidade' => 10]], 'Fornecedor X');
         } catch (\DomainException $e) {
             $erroProduto = true;
         }
@@ -194,7 +153,7 @@ class EntradaEstoqueManualTest
         // Quantidade zero ou negativa
         $erroQtd = false;
         try {
-            Estoque::darEntradaManual(1, 0, 'Fornecedor X');
+            Estoque::darEntradaLoteManual([['produto_id' => 1, 'quantidade' => 0]], 'Fornecedor X');
         } catch (\DomainException $e) {
             $erroQtd = true;
         }
@@ -203,7 +162,7 @@ class EntradaEstoqueManualTest
         // Fornecedor vazio
         $erroForn = false;
         try {
-            Estoque::darEntradaManual(1, 10, ' ');
+            Estoque::darEntradaLoteManual([['produto_id' => 1, 'quantidade' => 10]], ' ');
         } catch (\DomainException $e) {
             $erroForn = true;
         }

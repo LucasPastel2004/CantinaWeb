@@ -554,68 +554,6 @@ class RelatoriosController extends Controller
     }
 
     /**
-     * Relatório de Desconto em Folha para RH (Descontinuado conforme diretrizes da cantina)
-     */
-    public function descontoFolha(): void
-    {
-        Session::setFlash('warning', 'O relatório de desconto em folha foi descontinuado do sistema.');
-        $this->redirect('/admin');
-    }
-
-    /**
-     * Download do PDF A4 Timbrado do Relatório de Desconto em Folha (Descontinuado)
-     */
-    public function descontoFolhaPdf(): void
-    {
-        Session::setFlash('warning', 'O relatório de desconto em folha foi descontinuado do sistema.');
-        $this->redirect('/admin');
-    }
-
-    /**
-     * Exportação CSV Oficial para Lançamento em Folha de Pagamento do RH (Descontinuado)
-     */
-    public function descontoFolhaCsv(): void
-    {
-        Session::setFlash('warning', 'O relatório de desconto em folha foi descontinuado do sistema.');
-        $this->redirect('/admin');
-    }
-
-    /**
-     * Endpoint AJAX para detalhamento de compras de um colaborador (Descontinuado)
-     */
-    public function descontoFolhaDetalhesAjax(): void
-    {
-        $this->json(['sucesso' => false, 'erro' => 'Módulo de desconto em folha descontinuado.']);
-    }
-
-    /**
-     * Download do PDF Individual de Desconto em Folha (Descontinuado)
-     */
-    public function descontoFolhaIndividualPdf(): void
-    {
-        Session::setFlash('warning', 'O relatório de desconto em folha foi descontinuado do sistema.');
-        $this->redirect('/admin');
-    }
-
-    /**
-     * Espelho HTML do Demonstrativo Individual (Descontinuado)
-     */
-    public function descontoFolhaIndividualImprimir(): void
-    {
-        Session::setFlash('warning', 'O relatório de desconto em folha foi descontinuado do sistema.');
-        $this->redirect('/admin');
-    }
-
-    /**
-     * Geração em Lote de Relatórios Individuais (Descontinuado)
-     */
-    public function descontoFolhaLotePdf(): void
-    {
-        Session::setFlash('warning', 'O relatório de desconto em folha foi descontinuado do sistema.');
-        $this->redirect('/admin');
-    }
-
-    /**
      * Demonstrativo de Fechamento de Caixa e Prestação de Contas (FSD Tela 5.4 & Módulo 7.2)
      */
     public function fechamentoCaixa(): void
@@ -2642,53 +2580,6 @@ class RelatoriosController extends Controller
                 'total_perdas'         => $totalPerdas,
                 'balanco_periodo'      => ($totalEntradas - $totalSaidas),
                 'total_movimentacoes'  => count($movimentacoes)
-            ]
-        ];
-    }
-
-    /**
-     * Consolida dados de baixas de mercadorias (perdas) para relatórios e testes de auditoria.
-     */
-    public function obterDadosBaixasMercadorias(array $filtros = []): array
-    {
-        $pdo = \App\Core\Model::getPdo();
-        $params = [];
-        $where = "WHERE em.tipo_movimentacao = 'saida_perda'";
-
-        if (!empty($filtros['motivo_perda'])) {
-            $where .= " AND em.motivo_perda = :motivo_perda";
-            $params['motivo_perda'] = $filtros['motivo_perda'];
-        }
-        if (!empty($filtros['data_inicio'])) {
-            $where .= " AND DATE(em.created_at) >= :data_inicio";
-            $params['data_inicio'] = $filtros['data_inicio'];
-        }
-        if (!empty($filtros['data_fim'])) {
-            $where .= " AND DATE(em.created_at) <= :data_fim";
-            $params['data_fim'] = $filtros['data_fim'];
-        }
-
-        $stmt = $pdo->prepare("
-            SELECT em.motivo_perda, SUM(em.quantidade) AS total_qtd
-            FROM estoque_movimentacoes em
-            {$where}
-            GROUP BY em.motivo_perda
-        ");
-        $stmt->execute($params);
-        $porMotivo = [];
-        $totalUnidades = 0;
-        while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-            $porMotivo[$row['motivo_perda']] = (int)$row['total_qtd'];
-            $totalUnidades += (int)$row['total_qtd'];
-        }
-
-        return [
-            'filtros' => $filtros,
-            'motivos_perda' => \App\Models\Estoque::MOTIVOS_PERDA,
-            'totais' => [
-                'total_unidades' => $totalUnidades,
-                'por_motivo' => $porMotivo,
-                'valor_total_estimado' => 0.0
             ]
         ];
     }

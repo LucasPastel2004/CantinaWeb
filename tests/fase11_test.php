@@ -39,7 +39,6 @@ require_once __DIR__ . '/../app/models/Pedido.php';
 require_once __DIR__ . '/../app/models/Usuario.php';
 
 require_once __DIR__ . '/../app/services/PdfService.php';
-require_once __DIR__ . '/../app/services/WhatsAppService.php';
 require_once __DIR__ . '/../app/controllers/PedidosController.php';
 
 use App\Core\Model;

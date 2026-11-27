@@ -185,14 +185,13 @@ $assertF30(
     "#btnConfirmarPixBalcao usa acento único institucional btn-primary"
 );
 $assertF30(!str_contains($extratoPortalContent, '#f0fdf4'), "portal/extrato.php não utiliza fundo verde #f0fdf4 nas linhas");
-$assertF30(str_contains($controllerContent, "public const ASSET_VERSION = '7.7.0';"), "Controller::ASSET_VERSION atualizado para 7.7.0");
+$assertF30(preg_match("/public const ASSET_VERSION = '(\d+\.\d+\.\d+)';/", $controllerContent, $mVer) === 1 && version_compare($mVer[1], '7.7.0', '>='), "Controller::ASSET_VERSION >= 7.7.0");
+$versaoAtual = $mVer[1] ?? '7.8.0';
 
 $arquivosVersao = [
     '/app/views/layouts/admin.php',
     '/app/views/layouts/portal.php',
     '/app/views/layouts/auth.php',
-    '/app/views/layouts/header.php',
-    '/app/views/layouts/footer.php',
     '/app/views/home/index.php',
     '/app/views/errors/404.php',
     '/app/views/errors/500.php',
@@ -200,11 +199,12 @@ $arquivosVersao = [
 $todosAtualizados = true;
 foreach ($arquivosVersao as $arq) {
     $conteudo = file_get_contents($root . $arq);
-    if (!str_contains($conteudo, '7.7.0') || str_contains($conteudo, '7.6.2')) {
+    $usaConstante = str_contains($conteudo, '$assetVersion');
+    if ((!$usaConstante && !str_contains($conteudo, $versaoAtual)) || str_contains($conteudo, '7.6.2')) {
         $todosAtualizados = false;
     }
 }
-$assertF30($todosAtualizados, "Todos os layouts e views de erro atualizados para cache busting 7.7.0");
+$assertF30($todosAtualizados, "Todos os layouts e views de erro atualizados para cache busting {$versaoAtual}");
 
 echo "\n=======================================================\n";
 echo " RESULTADO FASE 30: {$passou} / {$total} testes passaram!\n";

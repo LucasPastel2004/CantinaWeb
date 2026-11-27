@@ -71,8 +71,9 @@ assercao(str_starts_with($cobranca['qr_code_data_uri'], 'data:image/svg+xml;base
 $qrUri = PixService::gerarQrCodeDataUri($cobranca['payload_brcode']);
 assercao(!empty($qrUri) && str_starts_with($qrUri, 'data:image/svg+xml;base64,'), "PixService::gerarQrCodeDataUri gerou data URI válida");
 
-// 3. Testar método PixService::consultarStatusCobranca
-$status = PixService::consultarStatusCobranca($cobranca['txid']);
+// 3. Testar método PixService::consultarStatus
+$statusInfo = PixService::consultarStatus($cobranca['txid']);
+$status = $statusInfo['status'] ?? 'pendente';
 assercao($status === 'pendente', "Status inicial da cobrança é 'pendente'");
 
 // 4. Testar PdvController::pixGerar

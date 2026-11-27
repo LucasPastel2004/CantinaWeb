@@ -35,7 +35,7 @@ use App\Models\Turma;
 use App\Models\TransacaoCarteira;
 use App\Models\Pedido;
 use App\Services\PixService;
-use App\Services\WhatsAppService;
+use App\Services\EmailService;
 use App\Services\PdfService;
 
 class Fase16Test
@@ -44,7 +44,7 @@ class Fase16Test
     private int $assercoesSucesso = 0;
     private \PDO $pdo;
     private PixService $pixService;
-    private WhatsAppService $whatsAppService;
+    private EmailService $emailService;
     private PdfService $pdfService;
 
     private int $adminId = 0;
@@ -56,7 +56,7 @@ class Fase16Test
     {
         $this->pdo = \Database::getInstance();
         $this->pixService = new PixService();
-        $this->whatsAppService = new WhatsAppService();
+        $this->emailService = new EmailService();
         $this->pdfService = new PdfService();
     }
 
@@ -321,24 +321,25 @@ class Fase16Test
 
     private function testarNotificacoesWhatsAppMed(): void
     {
-        echo "\n7. Testando Serviços de Notificação WhatsApp para Notificação MED e Desbloqueio...\n";
+        echo "\n7. Testando Serviços de Notificação por E-mail para Notificação MED e Desbloqueio...\n";
 
-        // Notificação de Estorno MED
-        $resNotifMed = $this->whatsAppService->sendNotificacaoMed(
-            '11988887777',
+        // Notificação de Estorno MED via EmailService (substituto do WhatsAppService removido na Fase 31)
+        $resNotifMed = $this->emailService->sendNotificacaoMed(
+            'resp.med.teste@escola.com.br',
             105.00,
             -45.00,
             'Responsável Familiar Teste MED'
         );
-        $this->assert($resNotifMed === true, 'WhatsAppService::sendNotificacaoMed executado com sucesso e logado.');
+        $this->assert($resNotifMed === true, 'EmailService::sendNotificacaoMed executado com sucesso.');
 
         // Notificação de Desbloqueio
-        $resNotifDesbloqueio = $this->whatsAppService->sendNotificacaoDesbloqueioMed(
-            '11988887777',
+        $resNotifDesbloqueio = $this->emailService->sendNotificacaoDesbloqueioMed(
+            'resp.med.teste@escola.com.br',
             5.00,
             'Responsável Familiar Teste MED'
         );
-        $this->assert($resNotifDesbloqueio === true, 'WhatsAppService::sendNotificacaoDesbloqueioMed executado com sucesso e logado.');
+        $this->assert($resNotifDesbloqueio === true, 'EmailService::sendNotificacaoDesbloqueioMed executado com sucesso.');
+        $this->assert(!file_exists(__DIR__ . '/../app/services/WhatsAppService.php'), 'WhatsAppService legado removido na Fase 31.');
     }
 
     private function testarQuitacaoMedParcialETotalComDesbloqueio(): void

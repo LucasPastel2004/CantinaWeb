@@ -15,7 +15,6 @@ require_once __DIR__ . '/../app/core/Session.php';
 require_once __DIR__ . '/../app/core/Auth.php';
 require_once __DIR__ . '/../app/models/Responsavel.php';
 require_once __DIR__ . '/../app/services/EmailService.php';
-require_once __DIR__ . '/../app/services/WhatsAppService.php';
 require_once __DIR__ . '/../app/controllers/AuthController.php';
 
 use App\Core\Session;
@@ -86,7 +85,7 @@ $db = \Database::getInstance();
 
 // Reseta o responsável para pendente com e-mail sintético (simulando a base real da escola)
 $db->query("UPDATE responsaveis SET email = '{$cpfTeste}@colegiomonteirolobato.com.br', senha_hash = '', termos_aceitos_em = NULL WHERE cpf = '{$cpfTeste}'");
-$respPendenteRow = Responsavel::buscarPorCpf($cpfTeste);
+$respPendenteRow = (new Responsavel())->findByCpf($cpfTeste);
 $respPendenteId = (int)($respPendenteRow['id'] ?? 0);
 $db->prepare("DELETE FROM otp_verificacoes WHERE cpf = ?")->execute([$cpfTeste]);
 

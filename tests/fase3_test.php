@@ -256,8 +256,8 @@ class Fase3Test
 
         // 6.3 Update
         $nomeAtualizado = $catNome . ' (Atualizada)';
-        $afetados = $categoriaModel->update($novoId, ['nome' => $nomeAtualizado]);
-        $this->assert($afetados === 1, "Model::update() atualizou 1 linha com sucesso");
+        $afetados = \App\Core\Model::execute("UPDATE categorias SET nome = :nome WHERE id = :id", ['nome' => $nomeAtualizado, 'id' => $novoId]);
+        $this->assert($afetados === 1, "Model::execute() atualizou 1 linha com sucesso");
 
         $registroAtualizado = $categoriaModel->find($novoId);
         $this->assert($registroAtualizado['nome'] === $nomeAtualizado, "Model refletiu a alteração do registro");

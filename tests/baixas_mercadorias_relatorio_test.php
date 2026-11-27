@@ -85,19 +85,24 @@ if ($produto && $operadorValido) {
 }
 
 // -------------------------------------------------------------
-// 3. Validação do Controller de Relatórios (obterDadosBaixasMercadorias)
+// 3. Validação de Remoção de Legado e Agregação via Estoque::listarMovimentacoes
 // -------------------------------------------------------------
-echo "\n3. Testando agregação de dados no RelatoriosController...\n";
-$relController = new \App\Controllers\RelatoriosController();
-$dados = $relController->obterDadosBaixasMercadorias([
-    'motivo_perda' => 'sobra_producao'
-]);
+echo "\n3. Validando remoção do método legado e listagem de baixas via Estoque::listarMovimentacoes...\n";
+assertTeste(
+    !method_exists(\App\Controllers\RelatoriosController::class, 'obterDadosBaixasMercadorias'),
+    "Método legado obterDadosBaixasMercadorias() removido na Fase 31"
+);
+assertTeste(
+    !file_exists(__DIR__ . '/../app/views/relatorios/baixas_mercadorias.php') &&
+    !file_exists(__DIR__ . '/../app/views/relatorios/baixas_mercadorias_pdf.php'),
+    "Views órfãs baixas_mercadorias.php e baixas_mercadorias_pdf.php removidas na Fase 31"
+);
 
-assertTeste(is_array($dados), "obterDadosBaixasMercadorias retornou um array");
-assertTeste(isset($dados['totais']['total_unidades']), "Métrica de total_unidades presente no consolidado");
-assertTeste($dados['totais']['total_unidades'] >= 3, "Total de unidades computou a baixa de 'sobra_producao'");
-assertTeste(isset($dados['totais']['por_motivo']['sobra_producao']), "Distribuição por motivo contém 'sobra_producao'");
-assertTeste($dados['motivos_perda']['sobra_producao'] === 'Produto Não Consumido', "Array de motivos utiliza o novo rótulo");
+$movsPerdas = \App\Models\Estoque::listarMovimentacoes([
+    'tipo_movimentacao' => 'saida_perda',
+    'motivo_perda'      => 'sobra_producao'
+], 20, 0);
+assertTeste(is_array($movsPerdas) && count($movsPerdas) >= 1, "Estoque::listarMovimentacoes retorna perdas filtradas por 'sobra_producao'");
 
 // -------------------------------------------------------------
 // 4. Validação da Tela de Lançamento de Perdas (/estoque/perdas)
@@ -143,87 +148,13 @@ assertTeste(
 );
 
 // -------------------------------------------------------------
-// 5. Validação da Nova View de Relatório (/relatorios/baixas-mercadorias)
+// 5 & 6. Views Legadas Removidas — Substituídas por /relatorios/estoque-filtros
 // -------------------------------------------------------------
-echo "\n5. Testando a nova view de /relatorios/baixas-mercadorias...\n";
-$filtros = $dados['filtros'];
-$totais = $dados['totais'];
-$motivosPerda = $dados['motivos_perda'];
-$categorias = \App\Models\Categoria::listarTodas();
-$operadores = [['id' => 1, 'nome' => 'Administrador']];
-$movimentacoes = \App\Models\Estoque::listarMovimentacoes($filtros, 10, 0);
-
-ob_start();
-include __DIR__ . '/../app/views/relatorios/baixas_mercadorias.php';
-$htmlRelatorio = ob_get_clean();
-
+echo "\n5. Validando disponibilidade do relatório unificado de movimentações/perdas...\n";
 assertTeste(
-    strpos($htmlRelatorio, 'Relatório de Baixas de Mercadorias (Perdas & Descarte)') !== false,
-    "Título oficial presente na nova view de relatório"
-);
-assertTeste(
-    strpos($htmlRelatorio, 'Período: Data Inicial') !== false && strpos($htmlRelatorio, 'Período: Data Final') !== false,
-    "Campos de filtro de data inicial e final presentes"
-);
-assertTeste(
-    strpos($htmlRelatorio, "definirPeriodo('hoje')") !== false && strpos($htmlRelatorio, "definirPeriodo('este_mes')") !== false,
-    "Atalhos rápidos de período (Hoje, Ontem, Esta Semana, Este Mês, Mês Anterior) presentes"
-);
-assertTeste(
-    strpos($htmlRelatorio, 'Motivo da Perda:') !== false,
-    "Filtro de motivo da perda presente"
-);
-assertTeste(
-    strpos($htmlRelatorio, 'Operador:') !== false,
-    "Filtro de operador responsável presente"
-);
-assertTeste(
-    strpos($htmlRelatorio, 'Centro de Custo Ativo:') === false,
-    "Centro de Custo removido conforme instrução explícita do usuário"
-);
-assertTeste(
-    strpos($htmlRelatorio, '/relatorios/baixas-mercadorias/imprimir') !== false,
-    "Ação de impressão / PDF A4 presente no cabeçalho"
-);
-assertTeste(
-    strpos($htmlRelatorio, '/relatorios/baixas-mercadorias/csv') !== false,
-    "Ação de exportação CSV presente no cabeçalho"
-);
-assertTeste(
-    strpos($htmlRelatorio, 'Lançamentos Históricos de Baixas') !== false,
-    "Tabela analítica de lançamentos históricos de baixas presente"
-);
-
-// -------------------------------------------------------------
-// 6. Validação da View de Impressão A4 (baixas_mercadorias_pdf.php)
-// -------------------------------------------------------------
-echo "\n6. Testando a view oficial A4 timbrada de impressão...\n";
-ob_start();
-$dadosViewPdf = [
-    'periodo_oficial' => '01/10/2026 a 21/10/2026',
-    'filtros_desc' => ['Motivo: Produto Não Consumido'],
-    'movimentacoes' => $movimentacoes,
-    'totais' => $totais,
-    'motivos_perda' => $motivosPerda
-];
-include __DIR__ . '/../app/views/relatorios/baixas_mercadorias_pdf.php';
-$htmlPdf = ob_get_clean();
-
-assertTeste(
-    strpos($htmlPdf, 'COLÉGIO MONTEIRO LOBATO') !== false,
-    "Cabeçalho institucional timbrado presente no espelho A4"
-);
-assertTeste(
-    strpos($htmlPdf, 'DEMONSTRATIVO DE BAIXAS DE MERCADORIAS') !== false || strpos($htmlPdf, 'Baixas de Mercadorias') !== false,
-    "Subtítulo oficial do relatório timbrado presente"
-);
-assertTeste(
-    strpos($htmlPdf, 'Total Baixas:') !== false || strpos($htmlPdf, 'Total de Baixas') !== false,
-    "Caixa de resumo de unidades presente"
-);
-assertTeste(
-    strpos($htmlPdf, 'window.print()') !== false,
-    "Script nativo de disparo de impressão presente"
+    file_exists(__DIR__ . '/../app/views/relatorios/estoque_filtros.php') &&
+    file_exists(__DIR__ . '/../app/views/relatorios/estoque_movimentacoes_pdf.php'),
+    "Views ativas estoque_filtros.php e estoque_movimentacoes_pdf.php presentes"
 );
 
 // -------------------------------------------------------------

@@ -56,34 +56,6 @@ class QrCodeService
         $svg = self::svg($data, $size);
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
     }
-
-    /**
-     * Codifica os dados e retorna uma matriz booleana 2D [linha][coluna]
-     * 
-     * @param string $data Dados a serem codificados
-     * @param int $errorCorrection Nível de correção de erro
-     * @return array Matriz 2D onde true = módulo preto, false = módulo branco
-     */
-    public static function encodeToMatrix(string $data, int $errorCorrection = self::ERROR_CORRECT_M): array
-    {
-        $eclStr = match ($errorCorrection) {
-            self::ERROR_CORRECT_L => 'qrl',
-            self::ERROR_CORRECT_Q => 'qrq',
-            self::ERROR_CORRECT_H => 'qrh',
-            default => 'qrm',
-        };
-        $engine = new QrCodeEngine($data, ['s' => $eclStr]);
-        $code = $engine->getEncodedMatrix();
-        $mtx = $code['b'] ?? [];
-        $res = [];
-        foreach ($mtx as $r => $row) {
-            $res[$r] = [];
-            foreach ($row as $c => $val) {
-                $res[$r][$c] = !empty($val);
-            }
-        }
-        return $res;
-    }
 }
 
 /**

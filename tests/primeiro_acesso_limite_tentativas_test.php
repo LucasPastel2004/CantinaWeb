@@ -14,7 +14,6 @@ require_once __DIR__ . '/../app/core/Session.php';
 require_once __DIR__ . '/../app/core/Auth.php';
 require_once __DIR__ . '/../app/models/Responsavel.php';
 require_once __DIR__ . '/../app/services/EmailService.php';
-require_once __DIR__ . '/../app/services/WhatsAppService.php';
 require_once __DIR__ . '/../app/controllers/AuthController.php';
 
 use App\Core\Session;

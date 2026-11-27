@@ -21,55 +21,6 @@ class RBAC
     public const ROLE_COLABORADOR   = 'colaborador'; // Perfil passivo (sem login web)
 
     /**
-     * Matriz de Permissões Funcionais (FSD Seção 8)
-     */
-    private const PERMISSIONS_MATRIX = [
-        'login_portal_familia'        => [self::ROLE_RESPONSAVEL, self::ROLE_ADMINISTRADOR],
-        'login_painel_cantina'        => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'recarga_pix_online'          => [self::ROLE_RESPONSAVEL],
-        'recarga_balcao_dinheiro'     => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'aprovacao_recarga_pix_manual'=> [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'agendamento_semanal'         => [self::ROLE_RESPONSAVEL],
-        'edicao_cancelamento_corte'   => [self::ROLE_RESPONSAVEL],
-        'gestao_restricoes'           => [self::ROLE_RESPONSAVEL, self::ROLE_ADMINISTRADOR],
-        'extrato_propria_familia'     => [self::ROLE_RESPONSAVEL, self::ROLE_ADMINISTRADOR],
-        'extrato_aluno_balcao'        => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'painel_corte_fornecedor'     => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'conferencia_recebimento'     => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'impressao_lote_tickets'      => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'reimpressao_segunda_via'     => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'operacao_pdv_balcao'         => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'venda_desconto_folha'        => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'estorno_balcao'              => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'aproveitamento_sobras'       => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'abertura_fechamento_caixa'   => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'lancamento_perdas'           => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'pausa_rapida_produtos'       => [self::ROLE_OPERADOR, self::ROLE_ADMINISTRADOR],
-        'cadastro_produtos_precos'    => [self::ROLE_ADMINISTRADOR],
-        'importacao_planilha_escolar' => [self::ROLE_ADMINISTRADOR],
-        'gestao_calendario_letivo'    => [self::ROLE_ADMINISTRADOR],
-        'ajuste_manual_saldo'         => [self::ROLE_ADMINISTRADOR],
-        'relatorios_gerenciais'       => [self::ROLE_ADMINISTRADOR],
-        'gestao_usuarios_equipe'      => [self::ROLE_ADMINISTRADOR],
-        'configuracoes_empresa'       => [self::ROLE_ADMINISTRADOR],
-        'consulta_logs_seguranca'     => [self::ROLE_ADMINISTRADOR],
-    ];
-
-    /**
-     * Verifica se o usuário autenticado possui uma permissão específica
-     */
-    public static function can(string $permission): bool
-    {
-        $role = Auth::role();
-        if (!$role) {
-            return false;
-        }
-
-        $allowedRoles = self::PERMISSIONS_MATRIX[$permission] ?? [];
-        return in_array($role, $allowedRoles, true);
-    }
-
-    /**
      * Middleware: Exige que a requisição seja feita por um usuário autenticado
      */
     public static function requireAuth(array $params = []): bool
@@ -87,25 +38,6 @@ class RBAC
             }
 
             header('Location: ' . $baseUrl . '/login');
-            exit;
-        }
-
-        return true;
-    }
-
-    /**
-     * Middleware: Exige que a requisição seja feita por um visitante (não autenticado)
-     */
-    public static function requireGuest(array $params = []): bool
-    {
-        if (Auth::check()) {
-            $scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '');
-            $base = str_replace('\\', '/', $scriptDir);
-            $baseUrl = ($base === '/' || $base === '.') ? '' : rtrim($base, '/');
-
-            // Redireciona o usuário para seu painel de acordo com seu perfil
-            $destino = Auth::isResponsavel() ? '/portal' : '/admin';
-            header('Location: ' . $baseUrl . $destino);
             exit;
         }
 

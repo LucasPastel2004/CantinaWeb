@@ -435,18 +435,6 @@ class PixService
     }
 
     /**
-     * Consulta o status resumido de uma cobrança Pix (ex: 'pendente', 'pago', 'expirado')
-     * 
-     * @param string $txid Identificador da cobrança
-     * @return string Status da cobrança
-     */
-    public static function consultarStatusCobranca(string $txid): string
-    {
-        $info = self::consultarStatus($txid);
-        return $info['status'] ?? 'pendente';
-    }
-
-    /**
      * Consulta o status em tempo real de uma cobrança Pix
      * 
      * @param string $txid Identificador da cobrança

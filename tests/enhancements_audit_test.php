@@ -16,7 +16,6 @@ require_once __DIR__ . '/../app/core/Model.php';
 require_once __DIR__ . '/../app/core/ErrorHandler.php';
 require_once __DIR__ . '/../app/models/Responsavel.php';
 require_once __DIR__ . '/../app/models/TransacaoCarteira.php';
-require_once __DIR__ . '/../app/services/WhatsAppService.php';
 
 use App\Core\Model;
 use App\Core\ErrorHandler;

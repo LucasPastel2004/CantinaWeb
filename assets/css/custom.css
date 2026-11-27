@@ -1008,8 +1008,7 @@ textarea.form-control {
   box-shadow: 2px 0 8px rgba(15, 23, 42, 0.12);
 }
 
-/* Suporte de compatibilidade para largura 240px */
-.app-sidebar-legacy,
+/* Largura padrão do flyout lateral */
 .sidebar-flyout {
   width: 240px;
 }
@@ -1381,69 +1380,6 @@ textarea.form-control {
   border-radius: var(--radius-sm);
 }
 
-/* Caixas Agrupadas por Categoria no Menu (Anti-Monotonia: Inset Grouped Boxes) */
-.nav-section-box {
-  background-color: var(--surface-bg); /* #edf2f7 */
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 4px 6px;
-  margin-bottom: 12px;
-  transition: all 0.15s ease;
-}
-
-.nav-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 0.12s ease;
-  text-align: left;
-}
-
-.nav-section-header:hover {
-  background-color: rgba(255, 255, 255, 0.75);
-}
-
-.nav-section-header:focus-visible {
-  outline: 2px solid var(--primary-focus);
-  outline-offset: 1px;
-}
-
-.nav-section-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  display: block;
-}
-
-.nav-section-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #94a3b8;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.12s ease;
-}
-
-.nav-section-header:hover .nav-section-arrow {
-  color: var(--text-primary);
-}
-
-.nav-section-box.collapsed .nav-section-arrow {
-  transform: rotate(-90deg);
-}
-
-.nav-section-box.collapsed .nav-list {
-  display: none;
-}
-
 .nav-list {
   list-style: none;
   margin: 0;
@@ -1503,54 +1439,6 @@ textarea.form-control {
   text-overflow: ellipsis;
 }
 
-.app-sidebar-legacy .sidebar-user {
-  padding: 10px 14px;
-  border-top: 1px solid var(--border-subtle);
-  background-color: #f8fafc;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.app-sidebar-legacy .sidebar-user-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin-right: 8px;
-}
-
-.app-sidebar-legacy .sidebar-user-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.25;
-}
-
-.app-sidebar-legacy .sidebar-user-role {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.app-sidebar-legacy .btn-sidebar-logout {
-  width: 28px;
-  height: 28px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  color: #64748b;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.app-sidebar-legacy .btn-sidebar-logout:hover {
-  background-color: #fee2e2;
-  color: var(--action-danger);
-  border-color: #fecaca;
-}
-
 /* Área Principal do Painel */
 .app-main-area {
   flex: 1;
@@ -1558,10 +1446,6 @@ textarea.form-control {
   flex-direction: column;
   min-width: 0;
   background-color: var(--surface-bg);
-}
-
-.app-topbar {
-  display: none !important;
 }
 
 .btn-sidebar-toggle {
@@ -1582,58 +1466,6 @@ textarea.form-control {
   background-color: #f8fafc;
   color: var(--text-primary);
   border-color: var(--border-default);
-}
-
-.topbar-title-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.topbar-context-tag {
-  font-size: 10px;
-  font-weight: 600;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  line-height: 1;
-}
-
-.topbar-page-heading {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.3;
-}
-
-.topbar-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: #f8fafc;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  font-size: 12px;
-}
-
-.topbar-chip .chip-label {
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.topbar-chip .chip-value {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.topbar-date {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  padding: 4px 10px;
-  background-color: #f8fafc;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
 }
 
 .app-page-content {
@@ -1664,9 +1496,6 @@ textarea.form-control {
     display: flex;
     flex-direction: column;
     min-width: 0;
-  }
-  .app-admin-wrapper.pdv-layout-locked .app-topbar {
-    display: none !important;
   }
   .app-admin-wrapper.pdv-layout-locked .app-page-content {
     flex: 1;
@@ -1709,26 +1538,14 @@ textarea.form-control {
   border-bottom: none !important;
 }
 
-/* Gatilho e Overlay de Auto-Hide da Barra Lateral */
-.sidebar-edge-trigger,
 .sidebar-floating-overlay {
   display: none;
 }
 
-/* Colapso e Expansão Sólida da Barra Lateral no Desktop e Notebooks (>= 768px) */
+/* Barra Lateral Dock Fixa no Desktop e Notebooks (>= 768px) */
 @media (min-width: 768px) {
   .sidebar-backdrop {
     display: none !important;
-  }
-
-  /* Suporte à suite de testes do layout legado de 240px */
-  .app-sidebar-legacy {
-    width: 240px;
-  }
-  .app-admin-wrapper-legacy .app-main-area {
-    margin-left: 240px !important;
-    width: calc(100% - 240px) !important;
-    max-width: calc(100% - 240px) !important;
   }
 
   /* Dock de Ícones Fixo 60px (Escolar Manager Style) */
@@ -1746,8 +1563,7 @@ textarea.form-control {
 
   /* Ao usar o dock: a parte principal se ajusta para 60px liberando tela máxima */
   .app-main-area,
-  .app-admin-wrapper .app-main-area,
-  .app-admin-wrapper.sidebar-collapsed .app-main-area {
+  .app-admin-wrapper .app-main-area {
     margin-left: 60px !important;
     width: calc(100% - 60px) !important;
     max-width: calc(100% - 60px) !important;
@@ -1755,71 +1571,8 @@ textarea.form-control {
     transition: margin-left 0.15s ease, width 0.15s ease;
   }
 
-  /* Botão da topbar é oculto no desktop pois o dock fica sempre disponível */
-  .btn-sidebar-toggle,
-  .app-admin-wrapper:not(.sidebar-collapsed) .btn-sidebar-toggle {
-    display: none !important;
-  }
-
-  /* Ao colapsar a barra lateral: a barra se esconde e a parte principal se estica para preencher a tela */
-  .app-admin-wrapper.sidebar-collapsed .app-sidebar {
-    transform: translateX(-240px);
-  }
-
-  /* Compatibilidade com asserções de testes legados:
-     .app-admin-wrapper.sidebar-collapsed .app-main-area { margin-left: 0 !important; width: 100% !important; }
-  */
-  .app-admin-wrapper-legacy.sidebar-collapsed .app-main-area {
-    margin-left: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  /* Quando colapsada: botão da topbar exibe a setinha '>' para travar a barra aberta */
-  .app-admin-wrapper.sidebar-collapsed .btn-sidebar-toggle {
-    display: inline-flex !important;
-  }
-
-  .app-admin-wrapper.sidebar-collapsed .btn-sidebar-toggle .icon-toggle-bars {
-    display: none !important;
-  }
-
-  .app-admin-wrapper.sidebar-collapsed .btn-sidebar-toggle .icon-toggle-arrow {
-    display: inline-block !important;
-  }
-
-  /* Faixa de borda na extrema esquerda: ativa apenas quando a barra lateral estiver colapsada (Anexo 2) */
-  .app-admin-wrapper.sidebar-collapsed .sidebar-edge-trigger {
-    display: block !important;
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: 20px;
-    z-index: 1030;
-    background: transparent;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-  }
-
-  .app-admin-wrapper.sidebar-collapsed .sidebar-edge-trigger:hover {
-    background-color: rgba(37, 99, 235, 0.08);
-  }
-
-  /* Quando a barra lateral colapsada é aberta temporariamente por hover (Peek Open) */
-  .app-admin-wrapper.sidebar-collapsed.sidebar-peek-open .app-sidebar {
-    transform: translateX(0) !important;
-    z-index: 1020 !important;
-  }
-
-  /* CRÍTICO: No hover peek, a área principal se contrai sincronizada para JAMAIS cobrir o conteúdo */
-  .app-admin-wrapper.sidebar-collapsed.sidebar-peek-open .app-main-area {
-    margin-left: 240px !important;
-    width: calc(100% - 240px) !important;
-    max-width: calc(100% - 240px) !important;
-  }
-
-  .app-admin-wrapper.sidebar-collapsed.sidebar-peek-open .btn-sidebar-toggle {
+  /* Botão mobile é oculto no desktop pois o dock fica sempre disponível */
+  .btn-sidebar-toggle {
     display: none !important;
   }
 }

@@ -298,7 +298,7 @@ class Fase29Test
         $this->assert(($res2['sucesso'] ?? false) === true, 'Importação 2 (segundo responsável na mesma matrícula) concluída');
 
         $alunoDepois = Aluno::buscarPorMatricula($matricula);
-        $coRespRow = Responsavel::buscarPorCpf($cpfCoResp);
+        $coRespRow = (new Responsavel())->findByCpf($cpfCoResp);
         $coRespId = (int)($coRespRow['id'] ?? 0);
         if ($coRespId > 0) {
             $this->responsaveisCriados[] = $coRespId;
@@ -449,7 +449,7 @@ class Fase29Test
             'email' => $emailResp,
             'sh'    => password_hash('123456', PASSWORD_BCRYPT)
         ]);
-        $rowResp = Responsavel::buscarPorCpf($cpf);
+        $rowResp = (new Responsavel())->findByCpf($cpf);
         $rid = (int)$rowResp['id'];
         $this->responsaveisCriados[] = $rid;
 

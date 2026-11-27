@@ -15,22 +15,30 @@ jobs:
       - name: Preparar chave SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.HOSTNET_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTNET_KNOWN_HOSTS }}
         run: |
+          if [ -z "$SSH_KNOWN_HOSTS" ]; then
+            echo "ERRO: Secret HOSTNET_KNOWN_HOSTS não configurada no GitHub Actions."
+            echo "Cadastre a chave pública SSH do servidor em Settings > Secrets > Actions > HOSTNET_KNOWN_HOSTS."
+            exit 1
+          fi
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/hostnet_deploy
           sed -i 's/\r$//' ~/.ssh/hostnet_deploy
           chmod 600 ~/.ssh/hostnet_deploy
-          ssh-keyscan -p ${{ secrets.HOSTNET_PORT }} -H ${{ secrets.HOSTNET_HOST }} >> ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          sed -i 's/\r$//' ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
 
       - name: Testar conexão SSH
         run: |
-          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -p ${{ secrets.HOSTNET_PORT }} \
+          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p ${{ secrets.HOSTNET_PORT }} \
             ${{ secrets.HOSTNET_USER }}@${{ secrets.HOSTNET_HOST }} \
             "echo 'Conexão SSH com a Hostnet funcionando.'"
 
       - name: Backup da versão atual na Hostnet
         run: |
-          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -p ${{ secrets.HOSTNET_PORT }} \
+          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p ${{ secrets.HOSTNET_PORT }} \
             ${{ secrets.HOSTNET_USER }}@${{ secrets.HOSTNET_HOST }} \
             "mkdir -p ~/deploy-backups && \
              if [ -d '${{ secrets.HOSTNET_PATH }}' ] && [ \"\$(ls -A '${{ secrets.HOSTNET_PATH }}')\" ]; then \
@@ -39,14 +47,18 @@ jobs:
 
       - name: Deploy com rsync
         run: |
-          rsync -avz \
+          rsync -avz --delete \
+            --filter='P config/config.php' \
+            --filter='P storage/uploads/**' \
+            --filter='P storage/logs/**' \
+            --filter='P storage/cache/**' \
             --exclude-from=deploy-exclude.txt \
-            -e "ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -p ${{ secrets.HOSTNET_PORT }}" \
+            -e "ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p ${{ secrets.HOSTNET_PORT }}" \
             ./ ${{ secrets.HOSTNET_USER }}@${{ secrets.HOSTNET_HOST }}:${{ secrets.HOSTNET_PATH }}
 
       - name: Executar migrações do banco de dados na Hostnet
         run: |
-          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -p ${{ secrets.HOSTNET_PORT }} \
+          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p ${{ secrets.HOSTNET_PORT }} \
             ${{ secrets.HOSTNET_USER }}@${{ secrets.HOSTNET_HOST }} "bash -s -- '${{ secrets.HOSTNET_PATH }}'" << 'EOF'
           RAW_PATH="$1"
           echo "======================================================"
@@ -187,7 +199,7 @@ jobs:
 
       - name: Inspecionar logs recentes de erro na Hostnet
         run: |
-          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -p ${{ secrets.HOSTNET_PORT }} \
+          ssh -i ~/.ssh/hostnet_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p ${{ secrets.HOSTNET_PORT }} \
             ${{ secrets.HOSTNET_USER }}@${{ secrets.HOSTNET_HOST }} \
             "if [ -f '${{ secrets.HOSTNET_PATH }}/storage/logs/error.log' ]; then \
                echo 'Últimos registros de storage/logs/error.log na Hostnet:'; \

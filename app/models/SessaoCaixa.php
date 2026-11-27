@@ -76,17 +76,6 @@ class SessaoCaixa extends Model
     }
 
     /**
-     * Verifica se há caixa aberto no turno especificado
-     * 
-     * @param string|null $turno
-     * @return bool
-     */
-    public static function isCaixaAberto(?string $turno = null): bool
-    {
-        return self::obterSessaoAberta($turno) !== null;
-    }
-
-    /**
      * Abre uma nova sessão de caixa para o turno
      * 
      * @param int $operadorId ID do operador logado
@@ -711,26 +700,6 @@ class SessaoCaixa extends Model
             }
             throw $e;
         }
-    }
-
-    /**
-     * Registra uma recarga presencial em dinheiro no balcão da cantina (alias retrocompatível)
-     * 
-     * @param int $responsavelId ID do titular da conta
-     * @param float $valor Valor em espécie recebido
-     * @param int $operadorId ID do operador logado
-     * @param string|null $observacoes Observações opcionais
-     * @param string $ipOrigem IP de origem do operador
-     * @return array Dados da transação gerada
-     */
-    public static function registrarRecargaDinheiro(
-        int $responsavelId,
-        float $valor,
-        int $operadorId,
-        ?string $observacoes = null,
-        string $ipOrigem = '127.0.0.1'
-    ): array {
-        return self::registrarRecargaBalcao($responsavelId, $valor, 'dinheiro', $operadorId, $observacoes, $ipOrigem);
     }
 
     /**

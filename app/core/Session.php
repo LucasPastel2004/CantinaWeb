@@ -234,14 +234,6 @@ class Session
     }
 
     /**
-     * Alias para setFlash (retrocompatibilidade e conveniência)
-     */
-    public static function flash(string $type, string $message): void
-    {
-        self::setFlash($type, $message);
-    }
-
-    /**
      * Recupera mensagens flash de um determinado tipo e as limpa
      */
     public static function getFlash(string $type): array
@@ -250,15 +242,6 @@ class Session
         $messages = $_SESSION['_flash'][$type] ?? [];
         unset($_SESSION['_flash'][$type]);
         return $messages;
-    }
-
-    /**
-     * Verifica se há mensagens flash de um determinado tipo
-     */
-    public static function hasFlash(string $type): bool
-    {
-        self::ensureStarted();
-        return !empty($_SESSION['_flash'][$type]);
     }
 
     /**

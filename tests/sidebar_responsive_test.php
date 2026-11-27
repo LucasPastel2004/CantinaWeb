@@ -35,30 +35,25 @@ $assertCustom(str_contains($css, '.card-overflow-visible') && str_contains($css,
 $assertCustom(str_contains($viewContestacoes, 'card-overflow-visible') && str_contains($viewContestacoes, 'style="overflow: visible !important;"'), "Card de busca em contestacoes.php configurado com overflow visível");
 $assertCustom(str_contains($viewContestacoes, 'top: calc(100% + 4px);'), "Dropdown #buscaSugestoesDropdown posicionado abaixo do input com top: calc(100% + 4px)");
 
-// 2. Validação da Sidebar no Desktop e Notebooks (Breakpoint >= 768px)
+// 2. Validação do Dock de Ícones Fixo de 60px e Flyouts no Desktop (>= 768px)
 $assertCustom(str_contains($css, '@media (min-width: 768px)'), "Breakpoint da sidebar configurado para 768px (suporte a notebooks com scaling)");
-$assertCustom(str_contains($css, 'margin-left: 240px !important;') && str_contains($css, 'width: calc(100% - 240px) !important;'), "Ao expandir a sidebar: área principal contrai com margin-left: 240px e width: calc(100% - 240px)");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed .app-sidebar') && str_contains($css, 'transform: translateX(-240px);'), "Ao colapsar a sidebar: barra se esconde com transform: translateX(-240px)");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed .app-main-area') && str_contains($css, 'margin-left: 0 !important;') && str_contains($css, 'width: 100% !important;'), "Ao colapsar a sidebar: área principal se estica para 100% da tela");
+$assertCustom(str_contains($css, 'width: 60px !important;') && str_contains($css, 'margin-left: 60px !important;') && str_contains($css, 'width: calc(100% - 60px) !important;'), "No desktop: Dock fixo de 60px ajusta área principal com margin-left: 60px");
+$assertCustom(str_contains($viewSidebar, 'app-sidebar-dock') && str_contains($viewSidebar, 'sidebar-flyout'), "sidebar.php utiliza arquitetura oficial Dock + Flyouts");
 
-// 3. Validação de remoção do botão excessivo na topbar quando expandida (Anexo 3)
-$assertCustom(str_contains($css, '.app-admin-wrapper:not(.sidebar-collapsed) .btn-sidebar-toggle') && str_contains($css, 'display: none !important;'), "Topbar oculta botão excessivo btn-sidebar-toggle quando sidebar está expandida (Anexo 3)");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed .btn-sidebar-toggle') && str_contains($css, 'display: inline-flex !important;'), "Topbar exibe btn-sidebar-toggle quando colapsada para travar aberta");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed .btn-sidebar-toggle .icon-toggle-arrow') && str_contains($css, 'display: inline-block !important;'), "Botão toggle exibe setinha '>' quando colapsada");
+// 3. Validação da Limpeza de CSS/JS Legados da Sidebar Antiga de 240px (Fase 31)
+$assertCustom(!str_contains($css, '.app-sidebar-legacy'), "custom.css removeu seletores legados .app-sidebar-legacy");
+$assertCustom(!str_contains($css, '.app-admin-wrapper-legacy'), "custom.css removeu seletores legados .app-admin-wrapper-legacy");
+$assertCustom(!str_contains($css, '.sidebar-edge-trigger'), "custom.css removeu seletor legado .sidebar-edge-trigger");
+$assertCustom(!str_contains($css, '.nav-section-box'), "custom.css removeu seletor legado .nav-section-box");
+$assertCustom(!str_contains($viewSidebar, 'id="sidebarEdgeTrigger"'), "sidebar.php removeu elemento morto #sidebarEdgeTrigger");
 
-// 4. Validação do Hover Peek na Borda Esquerda (Anexo 2)
-$assertCustom(str_contains($viewSidebar, 'id="sidebarEdgeTrigger"'), "sidebar.php contém gatilho de borda #sidebarEdgeTrigger na extrema esquerda");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed .sidebar-edge-trigger') && str_contains($css, 'width: 20px;'), "custom.css ativa faixa invisível de 20px na extrema esquerda apenas quando colapsada");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed.sidebar-peek-open .app-sidebar') && str_contains($css, 'transform: translateX(0) !important;'), "custom.css translada barra lateral suavemente no hover peek (.sidebar-peek-open)");
-$assertCustom(str_contains($css, '.app-admin-wrapper.sidebar-collapsed.sidebar-peek-open .app-main-area') && str_contains($css, 'margin-left: 240px !important;'), "CRÍTICO: No hover peek, a área principal contrai com margin-left: 240px para JAMAIS comer o conteúdo da tela");
-
-// 5. Validação da Lógica JavaScript de Trava (Pin/Unpin) e Hover no app.js
-$assertCustom(str_contains($js, 'function abrirSidebarPeek()'), "app.js possui função abrirSidebarPeek para hover na borda esquerda");
-$assertCustom(str_contains($js, 'function fecharSidebarPeekComDelay()'), "app.js possui fechamento suave com delay ao retirar o cursor da sidebar");
-$assertCustom(str_contains($js, "localStorage.setItem('cantina_sidebar_preference'"), "app.js persiste preferência de trava (pinned_open vs pinned_collapsed)");
-$assertCustom(str_contains($js, 'sidebarEdgeTrigger'), "app.js conecta ouvintes mouseenter/mouseleave no gatilho de borda");
-$assertCustom(str_contains($viewSidebar, 'title="Travar barra lateral recolhida"'), "sidebar.php botão da setinha configurado com título semântico de trava");
-$assertCustom(str_contains($js, 'estavaEmPeek'), "app.js detecta clique na setinha durante hover peek para travar aberta com segurança");
+// 4. Validação do JavaScript Ativo de Dock/Flyout e Toggle Mobile em app.js
+$assertCustom(str_contains($js, 'function toggleSidebar()'), "app.js mantém toggleSidebar() para offcanvas mobile");
+$assertCustom(str_contains($js, 'function inicializarHoverDockSidebar()'), "app.js possui lógica de hover/clique do Dock e Flyouts");
+$assertCustom(!str_contains($js, 'function abrirSidebarPeek()') && !str_contains($js, 'function fecharSidebarPeekComDelay()'), "app.js removeu funções legadas abrirSidebarPeek/fecharSidebarPeekComDelay");
+$assertCustom(!str_contains($js, 'function toggleSidebarCollapse()') && !str_contains($js, 'function handleSidebarToggle()') && !str_contains($js, 'function toggleNavSection('), "app.js removeu funções legadas toggleSidebarCollapse/handleSidebarToggle/toggleNavSection");
+$assertCustom(str_contains($viewAdmin, 'onclick="toggleSidebar()"'), "admin.php preserva botão mobile onclick=toggleSidebar()");
+$assertCustom(str_contains($css, '.btn-sidebar-toggle'), "custom.css preserva .btn-sidebar-toggle para o cabeçalho mobile");
 
 echo "\n=======================================================\n";
 echo " RESULTADO: {$passou} / {$total} testes passaram!\n";

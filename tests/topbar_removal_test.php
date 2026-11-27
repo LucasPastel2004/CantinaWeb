@@ -49,8 +49,8 @@ assertCustom(
 // 2. Verificar custom.css
 $css = file_get_contents(__DIR__ . '/../assets/css/custom.css');
 assertCustom(
-    str_contains($css, ".app-topbar {\n  display: none !important;\n}") || str_contains($css, ".app-topbar {\r\n  display: none !important;\r\n}"),
-    ".app-topbar configurada como display: none !important em custom.css",
+    !str_contains($css, '.app-topbar'),
+    "Seletores legados .app-topbar removidos integralmente de custom.css na Fase 31",
     $testsPassed,
     $testsFailed
 );

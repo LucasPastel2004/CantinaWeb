@@ -25,7 +25,6 @@ require_once __DIR__ . '/../app/models/Pedido.php';
 require_once __DIR__ . '/../app/models/ItemPedido.php';
 require_once __DIR__ . '/../app/models/Ticket.php';
 require_once __DIR__ . '/../app/services/PdfService.php';
-require_once __DIR__ . '/../app/services/WhatsAppService.php';
 
 use App\Core\Model;
 use App\Models\Produto;
@@ -38,7 +37,6 @@ use App\Models\CalendarioEscolar;
 use App\Models\Configuracao;
 use App\Models\Pedido;
 use App\Services\PdfService;
-use App\Services\WhatsAppService;
 
 class SalgadosFracionadosTest
 {

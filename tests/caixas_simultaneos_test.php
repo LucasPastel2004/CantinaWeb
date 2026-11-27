@@ -150,7 +150,7 @@ class CaixasSimultaneosTest
         // 9. Agora a abertura do turno vespertino DEVE funcionar normalmente
         $idVespertino = SessaoCaixa::abrir($this->operadorId, 'vespertino', 60.00, 'Abertura Vespertina Legítima');
         $this->assert($idVespertino > 0, "Caixa vespertino aberto com sucesso com ID #{$idVespertino}");
-        $this->assert(SessaoCaixa::isCaixaAberto('vespertino'), "isCaixaAberto('vespertino') retorna true");
+        $this->assert(SessaoCaixa::obterSessaoAberta('vespertino') !== null, "obterSessaoAberta('vespertino') retorna sessão ativa");
 
         // 10. Com vespertino aberto, tentativa de abrir matutino deve ser bloqueada
         $bloqueioMatutinoReverso = false;

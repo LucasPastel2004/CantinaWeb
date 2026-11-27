@@ -21,35 +21,6 @@ class FornecedorRecibo extends Model
     protected bool $softDelete = true;
 
     /**
-     * Gera o próximo número oficial de recibo (ex: REC-20261027-0001)
-     */
-    public static function gerarNumeroRecibo(): string
-    {
-        $hoje = date('Ymd');
-        $prefixo = "REC-{$hoje}-";
-
-        $pdo = self::getConnection();
-        $stmt = $pdo->prepare("
-            SELECT numero_recibo 
-            FROM fornecedor_recibos 
-            WHERE numero_recibo LIKE :prefixo 
-            ORDER BY id DESC 
-            LIMIT 1
-        ");
-        $stmt->execute(['prefixo' => "{$prefixo}%"]);
-        $ultimo = $stmt->fetchColumn();
-
-        if ($ultimo) {
-            $seq = (int)substr($ultimo, -4);
-            $novoSeq = str_pad($seq + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $novoSeq = '0001';
-        }
-
-        return "{$prefixo}{$novoSeq}";
-    }
-
-    /**
      * Cria um novo recibo de pagamento a fornecedor
      */
     public static function criar(array $dados, ?int $usuarioId = null): int

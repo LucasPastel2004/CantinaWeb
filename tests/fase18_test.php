@@ -160,7 +160,7 @@ $cpfsInvalidos = (int)$pdo->query("SELECT COUNT(*) FROM responsaveis WHERE LENGT
 assertFase18($cpfsInvalidos === 0, "100% dos responsáveis possuem CPF numérico limpo de 11 dígitos");
 
 // Verificar irmãos com mesma carteira (ex: Helena e Heitor - CPF 03135221113)
-$respCintia = Responsavel::buscarPorCpf('03135221113');
+$respCintia = (new Responsavel())->findByCpf('03135221113');
 assertFase18($respCintia !== null, "Responsável familiar Cíntia Campos Moreira localizada com sucesso por CPF");
 
 if ($respCintia) {

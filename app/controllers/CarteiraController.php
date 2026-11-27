@@ -143,9 +143,20 @@ class CarteiraController extends Controller
         $valorBruto = $_POST['valor'] ?? '';
         $valorLimpo = $this->sanitizarValorMonetario($valorBruto);
 
-        // 3. Validação do valor da recarga (qualquer valor maior que zero é aceito)
+        // 3. Validação do valor da recarga respeitando recarga_minima_pix de configuracoes_globais
+        $configGlobal = Configuracao::obter();
+        $recargaMinimaPix = max(0.00, (float)($configGlobal['recarga_minima_pix'] ?? 0.00));
+
         if ($valorLimpo <= 0) {
             $this->responderErro('Por favor, informe um valor válido para a recarga.', 422);
+            return;
+        }
+
+        if ($recargaMinimaPix > 0.00 && ($valorLimpo + 0.0001) < $recargaMinimaPix) {
+            $this->responderErro(
+                'O valor mínimo para recarga via Pix é de R$ ' . number_format($recargaMinimaPix, 2, ',', '.') . '.',
+                422
+            );
             return;
         }
 

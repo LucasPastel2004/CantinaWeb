@@ -293,23 +293,17 @@ assertTeste(str_contains($htmlFiltros, 'id="btnEmitirCsv"'), "Botão oficial de 
 // -------------------------------------------------------------------
 echo "\n10. Testando Espelho A4 (Print to PDF Nativo — Hostnet Compatible)...\n";
 
-// PDF Retrato
-$pdfRetrato = \App\Services\PdfService::htmlToPdf($htmlRetrato, [
-    'landscape' => false,
-    'preferCssPageSize' => 'true'
-]);
-assertTeste($pdfRetrato === null, "PdfService::htmlToPdf retorna null garantindo emissão nativa Print to PDF para Retrato");
-assertTeste(str_contains($htmlRetrato, 'window.print()'), "Espelho HTML Retrato inclui acionador nativo window.print()");
-assertTeste(strlen($htmlRetrato) > 5000, "Espelho HTML Retrato possui tamanho consistente (" . strlen($htmlRetrato) . " bytes)");
+// Print Retrato (Nativo Hostnet)
+$htmlRetratoPrint = \App\Services\PdfService::injetarAutoPrint($htmlRetrato);
+assertTeste(!method_exists(\App\Services\PdfService::class, 'htmlToPdf'), "PdfService não mantém htmlToPdf/Gotenberg garantindo Print to PDF nativo");
+assertTeste(str_contains($htmlRetratoPrint, 'window.print()'), "Espelho HTML Retrato inclui acionador nativo window.print()");
+assertTeste(strlen($htmlRetratoPrint) > 5000, "Espelho HTML Retrato possui tamanho consistente (" . strlen($htmlRetratoPrint) . " bytes)");
 
-// PDF Paisagem
-$pdfPaisagem = \App\Services\PdfService::htmlToPdf($htmlPaisagem, [
-    'landscape' => true,
-    'preferCssPageSize' => 'true'
-]);
-assertTeste($pdfPaisagem === null, "PdfService::htmlToPdf retorna null garantindo emissão nativa Print to PDF para Paisagem");
-assertTeste(str_contains($htmlPaisagem, 'window.print()'), "Espelho HTML Paisagem inclui acionador nativo window.print()");
-assertTeste(strlen($htmlPaisagem) > 5000, "Espelho HTML Paisagem possui tamanho consistente (" . strlen($htmlPaisagem) . " bytes)");
+// Print Paisagem (Nativo Hostnet)
+$htmlPaisagemPrint = \App\Services\PdfService::injetarAutoPrint($htmlPaisagem);
+assertTeste(str_contains($htmlPaisagemPrint, '@media print'), "Espelho HTML Paisagem contém diretivas @media print");
+assertTeste(str_contains($htmlPaisagemPrint, 'window.print()'), "Espelho HTML Paisagem inclui acionador nativo window.print()");
+assertTeste(strlen($htmlPaisagemPrint) > 5000, "Espelho HTML Paisagem possui tamanho consistente (" . strlen($htmlPaisagemPrint) . " bytes)");
 
 // -------------------------------------------------------------------
 // 11. Teste de Exportação CSV

@@ -201,7 +201,7 @@ class RecargasPixController extends Controller
 
     private function normalizarStatusRetorno(string $status): string
     {
-        $validos = ['aguardando_aprovacao', 'pendente', 'pago', 'rejeitado', 'expirado', 'cancelado', 'todos'];
+        $validos = ['aguardando_aprovacao', 'pendente', 'pago', 'devolvido_med', 'rejeitado', 'expirado', 'cancelado', 'todos'];
         $limpo = trim($status);
         return in_array($limpo, $validos, true) ? $limpo : CobrancaPix::STATUS_AGUARDANDO_APROVACAO;
     }

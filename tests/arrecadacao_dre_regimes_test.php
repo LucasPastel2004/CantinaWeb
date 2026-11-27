@@ -264,8 +264,10 @@ class ArrecadacaoDreRegimesTest
         $this->assert(str_contains($html, 'Recarga PDV Dinheiro'), "HTML gerado contém linha de Recarga PDV Dinheiro");
         $this->assert(str_contains($html, 'Vendas PDV Pix'), "HTML gerado contém linha de Vendas PDV Pix");
         $this->assert(str_contains($html, 'Vendas PDV Dinheiro'), "HTML gerado contém linha de Vendas PDV Dinheiro");
+        $htmlPrint = PdfService::injetarAutoPrint($html);
         $this->assert(strlen($html) > 10000, "Espelho HTML gerado possui conteúdo substancial (> 10 KB): " . strlen($html) . " bytes");
-        $this->assert(PdfService::htmlToPdf($html) === null, "PdfService::htmlToPdf retorna null garantindo emissão nativa Print to PDF do navegador");
+        $this->assert(str_contains($htmlPrint, 'window.print()') && str_contains($htmlPrint, '@media print'), "Espelho HTML utiliza emissão nativa Print to PDF do navegador");
+        $this->assert(!method_exists(\App\Services\PdfService::class, 'htmlToPdf'), "PdfService não mantém compilador binário/Gotenberg removido na Fase 29");
     }
 
     /**

@@ -28,6 +28,33 @@ class Responsavel extends Model
     }
 
     /**
+     * Valida matematicamente os dígitos verificadores de um CPF (módulo 11)
+     */
+    public static function validarCpf(string $cpf): bool
+    {
+        $digits = self::cleanCpf($cpf);
+        if (strlen($digits) !== 11) {
+            return false;
+        }
+        if (preg_match('/^(\d)\1{10}$/', $digits) === 1) {
+            return false;
+        }
+
+        for ($t = 9; $t < 11; $t++) {
+            $soma = 0;
+            for ($i = 0; $i < $t; $i++) {
+                $soma += ((int)$digits[$i]) * (($t + 1) - $i);
+            }
+            $digito = ((10 * $soma) % 11) % 10;
+            if ((int)$digits[$t] !== $digito) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Localiza um responsável pelo CPF (limpo ou formatado)
      */
     public function findByCpf(string $cpf): ?array
@@ -363,21 +390,27 @@ class Responsavel extends Model
     }
 
     /**
-     * Lista responsáveis para seleção em formulários
+     * Lista responsáveis para seleção em formulários (sem truncamento por padrão)
      */
-    public static function listarParaSelecao(string $busca = ''): array
+    public static function listarParaSelecao(string $busca = '', ?int $limite = null): array
     {
-        $sql = "SELECT id, cpf, nome, whatsapp, saldo_atual FROM responsaveis";
+        $sql = "SELECT id, titular_id, parentesco, cpf, nome, whatsapp, saldo_atual FROM responsaveis";
         $params = [];
 
-        if (!empty($busca)) {
-            $termo = '%' . trim($busca) . '%';
+        $termo = trim($busca);
+        if ($termo !== '') {
+            $like = '%' . $termo . '%';
             $sql .= " WHERE nome LIKE :busca_nome OR cpf LIKE :busca_cpf";
-            $params['busca_nome'] = $termo;
-            $params['busca_cpf'] = $termo;
+            $params['busca_nome'] = $like;
+            $params['busca_cpf'] = $like;
         }
 
-        $sql .= " ORDER BY nome ASC LIMIT 50";
+        $sql .= " ORDER BY nome ASC";
+
+        if ($limite !== null && $limite > 0) {
+            $limiteSeguro = max(1, min(1000, $limite));
+            $sql .= " LIMIT {$limiteSeguro}";
+        }
 
         return self::fetchAll($sql, $params);
     }

@@ -328,6 +328,26 @@ $router->post('/estoque/minimo', [\App\Controllers\EstoqueController::class, 'at
 ]);
 
 // 3. Área Administrativa e Cadastros Mestres (Fases 7 e 8 — FSD Módulos 6, 7 e 9)
+// 3.0. Gestão de Usuários da Equipe da Cantina (Fase 29 — Acesso exclusivo para 'administrador')
+$router->get('/admin/equipe', [\App\Controllers\AdminController::class, 'equipe'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+$router->post('/admin/equipe/salvar', [\App\Controllers\AdminController::class, 'equipeSalvar'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+$router->post('/admin/equipe/toggle-ativo', [\App\Controllers\AdminController::class, 'equipeToggleAtivo'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+$router->post('/admin/equipe/excluir', [\App\Controllers\AdminController::class, 'equipeExcluir'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+$router->post('/admin/equipe/alterar-senha', [\App\Controllers\AdminController::class, 'equipeAlterarSenha'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+$router->post('/admin/equipe/redefinir-senha', [\App\Controllers\AdminController::class, 'equipeRedefinirSenha'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+
 // 3.1. Configurações Globais (Acesso exclusivo para 'administrador')
 $router->get('/admin/configuracoes', [\App\Controllers\AdminController::class, 'configuracoes'], [
     \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
@@ -437,6 +457,9 @@ $router->post('/admin/alunos/inativar', [\App\Controllers\AdminController::class
     \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 $router->post('/admin/alunos/reativar', [\App\Controllers\AdminController::class, 'alunosReativar'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
+]);
+$router->get('/admin/alunos/buscar-responsaveis', [\App\Controllers\AdminController::class, 'alunosBuscarResponsaveis'], [
     \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 

@@ -457,15 +457,33 @@ class Fase16Test
             ]
         ];
 
-        $pdfBinario = $this->pdfService->gerarRelatorioNegativadosMedPdf($dadosRelatorio);
+        $dadosRelatorioMed = [
+            'total_familias'  => 1,
+            'total_devedor'   => 45.00,
+            'operador'        => 'Admin Teste MED',
+            'familias'        => [
+                [
+                    'nome'            => 'Responsável Familiar Teste MED',
+                    'cpf_formatado'   => '529.982.247-25',
+                    'whatsapp'        => '(11) 98888-7777',
+                    'dependentes_str' => 'Aluno Dependente MED (9º Ano A - MED)',
+                    'bloqueado_med'   => 1,
+                    'saldo_atual'     => -45.00,
+                ]
+            ]
+        ];
 
-        $this->assert(!empty($pdfBinario), 'PDF gerado não está vazio.');
-        $this->assert(str_starts_with($pdfBinario, '%PDF-1.4'), 'Arquivo gerado possui cabeçalho binário padrão PDF (%PDF-1.4).');
-        $this->assert(str_contains($pdfBinario, '595.28 841.89'), 'PDF dimensionado no padrão A4 oficial (595.28 x 841.89 pt).');
-        $this->assert(str_contains($pdfBinario, '/Type /Catalog'), 'PDF estruturado com dicionário /Catalog.');
-        $this->assert(str_contains($pdfBinario, '/Type /Page'), 'PDF estruturado com elementos de página /Page.');
-        $this->assert(str_contains($pdfBinario, '%%EOF'), 'PDF finalizado com token %%EOF.');
-        $this->assert(strlen($pdfBinario) > 1000, 'Tamanho do PDF condizente com documento completo com brasão e tabela (' . strlen($pdfBinario) . ' bytes).');
+        $htmlMed = PdfService::injetarAutoPrint(
+            PdfService::renderView('relatorios/med_negativados_pdf', ['dadosMed' => $dadosRelatorioMed])
+        );
+
+        $this->assert(!empty($htmlMed), 'Espelho HTML MED gerado não está vazio.');
+        $this->assert(str_contains($htmlMed, '<!DOCTYPE html>') || str_contains($htmlMed, '<html'), 'Documento HTML5 válido para MED.');
+        $this->assert(str_contains($htmlMed, '@media print'), 'Espelho A4 MED possui @media print oficial.');
+        $this->assert(str_contains($htmlMed, 'window.print()'), 'Espelho A4 MED dispara Print to PDF nativo.');
+        $this->assert(str_contains($htmlMed, 'Responsável Familiar Teste MED'), 'Nome do responsável inadimplente presente no espelho.');
+        $this->assert(!method_exists(PdfService::class, 'gerarRelatorioNegativadosMedPdf'), 'Gerador binário legado MED removido na Fase 29.');
+        $this->assert(strlen($htmlMed) > 2000, 'Tamanho do espelho completo condizente com documento A4 (' . strlen($htmlMed) . ' bytes).');
     }
 
     private function limparCenario(): void

@@ -353,16 +353,16 @@ class Fase11Test
 
     private function testarGeradorPdfService(): void
     {
-        echo "\n--- 5. Geração de Relatório A4 Timbrado em PDF 1.4 ---\n";
+        echo "\n--- 5. Espelho HTML A4 Timbrado (Print to PDF Nativo) ---\n";
 
         $corteMat = Pedido::consolidarCorte($this->dataTeste, 'matutino');
-        $pdf = PdfService::gerarRelatorioCortePdf($corteMat);
+        $html = PdfService::injetarAutoPrint(PdfService::gerarHtmlRelatorioCorte($corteMat));
 
-        $this->assert(is_string($pdf) && strlen($pdf) > 500, 'PDF binário gerado com tamanho válido (> 500 bytes)');
-        $this->assert(str_starts_with($pdf, "%PDF-"), 'PDF possui assinatura de cabeçalho padrão %PDF');
-        $this->assert(str_contains($pdf, '/Catalog') || str_contains($pdf, '/Root'), 'PDF contém objeto Catalog ou Root');
-        $this->assert(str_contains($pdf, '/Pages'), 'PDF contém objeto Pages');
-        $this->assert(str_contains($pdf, '%%EOF'), 'PDF encerra com marcador padrão %%EOF');
+        $this->assert(is_string($html) && strlen($html) > 1000, 'Espelho HTML gerado com tamanho válido (> 1 KB)');
+        $this->assert(str_contains($html, '<!DOCTYPE html>') || str_contains($html, '<html'), 'Documento HTML5 válido');
+        $this->assert(str_contains($html, '@media print'), 'Folha de estilo @media print presente');
+        $this->assert(str_contains($html, 'window.print()'), 'Acionamento nativo Print to PDF (window.print()) presente');
+        $this->assert(!method_exists(PdfService::class, 'gerarRelatorioCortePdf'), 'Método binário legado removido na Fase 29');
     }
 
     private function testarEspelhoImpressaoHtml(): void

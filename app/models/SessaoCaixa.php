@@ -111,50 +111,79 @@ class SessaoCaixa extends Model
             throw new \InvalidArgumentException('O fundo de troco inicial não pode ser negativo.');
         }
 
-        // Verifica se há QUALQUER sessão de caixa aberta no momento (mesmo turno ou turno oposto)
-        $sessaoAbertaAtual = self::obterQualquerSessaoAberta();
-        if ($sessaoAbertaAtual) {
-            if ($sessaoAbertaAtual['turno'] === $turno) {
-                throw new \DomainException(sprintf(
-                    'Já existe uma sessão de caixa aberta para o turno %s (Sessão #%d aberta em %s por %s).',
-                    ucfirst($turno),
-                    $sessaoAbertaAtual['id'],
-                    date('d/m/Y H:i', strtotime($sessaoAbertaAtual['aberto_em'])),
-                    $sessaoAbertaAtual['operador_nome']
-                ));
-            } else {
-                throw new \DomainException(sprintf(
-                    'Não é permitido abrir o caixa do turno %s enquanto o caixa do turno %s (Sessão #%d, aberto em %s por %s) ainda estiver aberto. É obrigatório realizar o fechamento e a prestação de contas do turno anterior antes de iniciar um novo turno.',
-                    ucfirst($turno),
-                    ucfirst($sessaoAbertaAtual['turno']),
-                    $sessaoAbertaAtual['id'],
-                    date('d/m/Y H:i', strtotime($sessaoAbertaAtual['aberto_em'])),
-                    $sessaoAbertaAtual['operador_nome']
-                ));
-            }
+        $pdo = self::getPdo();
+        $iniciouTransacao = false;
+        if (!$pdo->inTransaction()) {
+            $pdo->beginTransaction();
+            $iniciouTransacao = true;
         }
 
-        $pdo = self::getPdo();
-        $stmt = $pdo->prepare("
-            INSERT INTO sessoes_caixa (
-                operador_id, turno, aberto_em, fundo_troco_inicial,
-                total_dinheiro_recargas, total_dinheiro_avulso, total_pix_balcao,
-                status, observacoes
-            ) VALUES (
-                :operador_id, :turno, NOW(), :fundo_troco,
-                0.00, 0.00, 0.00,
-                'aberto', :observacoes
-            )
-        ");
+        try {
+            // Trava pessimista: verifica se há QUALQUER sessão de caixa aberta no momento
+            $stmtAberta = $pdo->prepare("
+                SELECT sc.*, u.nome AS operador_nome
+                FROM sessoes_caixa sc
+                LEFT JOIN usuarios u ON u.id = sc.operador_id
+                WHERE sc.status = 'aberto'
+                ORDER BY sc.id DESC
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtAberta->execute();
+            $sessaoAbertaAtual = $stmtAberta->fetch(\PDO::FETCH_ASSOC);
 
-        $stmt->execute([
-            'operador_id'   => $operadorId,
-            'turno'         => $turno,
-            'fundo_troco'   => round($fundoTrocoInicial, 2),
-            'observacoes'   => !empty($observacoes) ? trim($observacoes) : null
-        ]);
+            if ($sessaoAbertaAtual) {
+                if ($sessaoAbertaAtual['turno'] === $turno) {
+                    throw new \DomainException(sprintf(
+                        'Já existe uma sessão de caixa aberta para o turno %s (Sessão #%d aberta em %s por %s).',
+                        ucfirst($turno),
+                        $sessaoAbertaAtual['id'],
+                        date('d/m/Y H:i', strtotime($sessaoAbertaAtual['aberto_em'])),
+                        $sessaoAbertaAtual['operador_nome'] ?? 'Operador'
+                    ));
+                } else {
+                    throw new \DomainException(sprintf(
+                        'Não é permitido abrir o caixa do turno %s enquanto o caixa do turno %s (Sessão #%d, aberto em %s por %s) ainda estiver aberto. É obrigatório realizar o fechamento e a prestação de contas do turno anterior antes de iniciar um novo turno.',
+                        ucfirst($turno),
+                        ucfirst($sessaoAbertaAtual['turno']),
+                        $sessaoAbertaAtual['id'],
+                        date('d/m/Y H:i', strtotime($sessaoAbertaAtual['aberto_em'])),
+                        $sessaoAbertaAtual['operador_nome'] ?? 'Operador'
+                    ));
+                }
+            }
 
-        return (int)$pdo->lastInsertId();
+            $stmt = $pdo->prepare("
+                INSERT INTO sessoes_caixa (
+                    operador_id, turno, aberto_em, fundo_troco_inicial,
+                    total_dinheiro_recargas, total_dinheiro_avulso, total_pix_balcao,
+                    status, observacoes
+                ) VALUES (
+                    :operador_id, :turno, NOW(), :fundo_troco,
+                    0.00, 0.00, 0.00,
+                    'aberto', :observacoes
+                )
+            ");
+
+            $stmt->execute([
+                'operador_id'   => $operadorId,
+                'turno'         => $turno,
+                'fundo_troco'   => round($fundoTrocoInicial, 2),
+                'observacoes'   => !empty($observacoes) ? trim($observacoes) : null
+            ]);
+
+            $novoId = (int)$pdo->lastInsertId();
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+
+            return $novoId;
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -274,75 +303,104 @@ class SessaoCaixa extends Model
         ?int $operadorId = null,
         string $ipOrigem = '127.0.0.1'
     ): array {
-        $sessao = self::buscarPorId($sessaoId);
-        if (!$sessao) {
-            throw new \DomainException("A sessão de caixa #{$sessaoId} não foi encontrada.");
-        }
-
-        if ($sessao['status'] !== self::STATUS_ABERTO) {
-            throw new \DomainException("A sessão de caixa #{$sessaoId} já se encontra fechada desde " . date('d/m/Y H:i', strtotime($sessao['fechado_em'])));
-        }
-
         if ($totalInformadoGaveta < 0) {
             throw new \InvalidArgumentException("O valor em dinheiro informado na gaveta não pode ser negativo.");
         }
 
-        $totalInformado = round($totalInformadoGaveta, 2);
-        $totais = self::obterTotaisEsperados($sessao);
-        $totalEsperado = $totais['total_esperado_gaveta'];
-        $diferenca = round($totalInformado - $totalEsperado, 2);
-
-        $obsFechamento = trim((string)$observacoes);
-        $novaObs = null;
-        if (!empty($sessao['observacoes']) && !empty($obsFechamento)) {
-            $novaObs = $sessao['observacoes'] . ' | Fechamento: ' . $obsFechamento;
-        } elseif (!empty($obsFechamento)) {
-            $novaObs = $obsFechamento;
-        } else {
-            $novaObs = $sessao['observacoes'] ?? null;
+        $pdo = self::getPdo();
+        $iniciouTransacao = false;
+        if (!$pdo->inTransaction()) {
+            $pdo->beginTransaction();
+            $iniciouTransacao = true;
         }
 
-        $pdo = self::getPdo();
+        try {
+            $stmtLock = $pdo->prepare("
+                SELECT sc.*, u.nome AS operador_nome, u.usuario AS operador_login
+                FROM sessoes_caixa sc
+                INNER JOIN usuarios u ON u.id = sc.operador_id
+                WHERE sc.id = :id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtLock->execute(['id' => $sessaoId]);
+            $sessao = $stmtLock->fetch(\PDO::FETCH_ASSOC);
 
-        $stmt = $pdo->prepare("
-            UPDATE sessoes_caixa
-            SET total_informado_gaveta = :informado,
-                diferenca_quebra_sobra = :diferenca,
-                status = 'fechado',
-                fechado_em = NOW(),
-                observacoes = :obs
-            WHERE id = :id AND status = 'aberto'
-        ");
-
-        $stmt->execute([
-            'informado' => $totalInformado,
-            'diferenca' => $diferenca,
-            'obs'       => $novaObs,
-            'id'        => $sessaoId
-        ]);
-
-        // Trilha de auditoria compulsória
-        if ($operadorId !== null) {
-            $difTexto = ($diferenca == 0.0) 
-                ? 'Conferência exata' 
-                : (($diferenca > 0) ? "Sobra de R$ {$diferenca}" : "Falta/Quebra de R$ " . abs($diferenca));
-            
-            $justificativa = "Fechamento de caixa #{$sessaoId} ({$sessao['turno']}): Esperado R$ {$totalEsperado}, Contado R$ {$totalInformado}. {$difTexto}.";
-            if (!empty($obsFechamento)) {
-                $justificativa .= " Obs: {$obsFechamento}";
+            if (!$sessao) {
+                throw new \DomainException("A sessão de caixa #{$sessaoId} não foi encontrada.");
             }
 
-            Auditoria::registrar(
-                $operadorId,
-                Auditoria::ACAO_FECHAMENTO_CAIXA,
-                'sessoes_caixa',
-                $sessaoId,
-                $justificativa,
-                $ipOrigem
-            );
-        }
+            if ($sessao['status'] !== self::STATUS_ABERTO) {
+                throw new \DomainException("A sessão de caixa #{$sessaoId} já se encontra fechada desde " . date('d/m/Y H:i', strtotime($sessao['fechado_em'])));
+            }
 
-        return self::buscarPorId($sessaoId);
+            $totalInformado = round($totalInformadoGaveta, 2);
+            $totais = self::obterTotaisEsperados($sessao);
+            $totalEsperado = $totais['total_esperado_gaveta'];
+            $diferenca = round($totalInformado - $totalEsperado, 2);
+
+            $obsFechamento = trim((string)$observacoes);
+            if (!empty($sessao['observacoes']) && !empty($obsFechamento)) {
+                $novaObs = $sessao['observacoes'] . ' | Fechamento: ' . $obsFechamento;
+            } elseif (!empty($obsFechamento)) {
+                $novaObs = $obsFechamento;
+            } else {
+                $novaObs = $sessao['observacoes'] ?? null;
+            }
+
+            $stmt = $pdo->prepare("
+                UPDATE sessoes_caixa
+                SET total_informado_gaveta = :informado,
+                    diferenca_quebra_sobra = :diferenca,
+                    status = 'fechado',
+                    fechado_em = NOW(),
+                    observacoes = :obs
+                WHERE id = :id AND status = 'aberto'
+            ");
+
+            $stmt->execute([
+                'informado' => $totalInformado,
+                'diferenca' => $diferenca,
+                'obs'       => $novaObs,
+                'id'        => $sessaoId
+            ]);
+
+            if ($stmt->rowCount() === 0) {
+                throw new \DomainException("A sessão de caixa #{$sessaoId} não pôde ser fechada porque já foi encerrada.");
+            }
+
+            // Trilha de auditoria compulsória
+            if ($operadorId !== null) {
+                $difTexto = ($diferenca == 0.0)
+                    ? 'Conferência exata'
+                    : (($diferenca > 0) ? "Sobra de R$ {$diferenca}" : "Falta/Quebra de R$ " . abs($diferenca));
+
+                $justificativa = "Fechamento de caixa #{$sessaoId} ({$sessao['turno']}): Esperado R$ {$totalEsperado}, Contado R$ {$totalInformado}. {$difTexto}.";
+                if (!empty($obsFechamento)) {
+                    $justificativa .= " Obs: {$obsFechamento}";
+                }
+
+                Auditoria::registrar(
+                    $operadorId,
+                    Auditoria::ACAO_FECHAMENTO_CAIXA,
+                    'sessoes_caixa',
+                    $sessaoId,
+                    $justificativa,
+                    $ipOrigem
+                );
+            }
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+
+            return self::buscarPorId($sessaoId);
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -553,6 +611,8 @@ class SessaoCaixa extends Model
         }
 
         try {
+            $referenciaUnica = sprintf('%d-BALCAO-%s-%s', $sessaoId, date('YmdHis'), strtoupper(bin2hex(random_bytes(3))));
+
             if ($formaPagamento === 'pix') {
                 // 1. Incrementa total_pix_balcao na sessão de caixa
                 self::incrementarTotais($sessaoId, 0.0, $valor, 0.0);
@@ -568,7 +628,7 @@ class SessaoCaixa extends Model
                     $valor,
                     TransacaoCarteira::TIPO_RECARGA_PIX,
                     $descricao,
-                    (string)$sessaoId,
+                    $referenciaUnica,
                     null,
                     $operadorId
                 );
@@ -602,7 +662,7 @@ class SessaoCaixa extends Model
                     $valor,
                     TransacaoCarteira::TIPO_RECARGA_DINHEIRO,
                     $descricao,
-                    (string)$sessaoId,
+                    $referenciaUnica,
                     null,
                     $operadorId
                 );
@@ -632,6 +692,7 @@ class SessaoCaixa extends Model
 
             return [
                 'transacao_id'     => $transacao['id'],
+                'referencia_id'    => $referenciaUnica,
                 'sessao_caixa_id'  => $sessaoId,
                 'responsavel_id'   => $responsavelId,
                 'responsavel_nome' => $resp['nome'] ?? 'Responsável',
@@ -814,17 +875,20 @@ class SessaoCaixa extends Model
             $venda['itens'] = $stmtItens->fetchAll(\PDO::FETCH_ASSOC);
         }
 
-        // 2. Recargas presenciais em dinheiro vinculadas à sessão
+        // 2. Recargas presenciais (dinheiro/pix balcão) vinculadas à sessão
         $stmtRecargas = $pdo->prepare("
             SELECT tc.*, r.nome AS responsavel_nome, r.cpf AS responsavel_cpf, u.nome AS operador_nome
             FROM transacoes_carteira tc
             INNER JOIN responsaveis r ON r.id = tc.responsavel_id
             LEFT JOIN usuarios u ON u.id = tc.operador_id
             WHERE tc.tipo_transacao IN ('recarga_dinheiro', 'recarga_pix')
-              AND tc.referencia_id = :sessao_id
+              AND (tc.referencia_id = :sessao_id OR tc.referencia_id LIKE :sessao_pref)
             ORDER BY tc.id DESC
         ");
-        $stmtRecargas->execute(['sessao_id' => (string)$sessaoId]);
+        $stmtRecargas->execute([
+            'sessao_id'   => (string)$sessaoId,
+            'sessao_pref' => $sessaoId . '-BALCAO-%'
+        ]);
         $recargas = $stmtRecargas->fetchAll(\PDO::FETCH_ASSOC);
 
         $totais = self::obterTotaisEsperados($sessao);
@@ -855,7 +919,7 @@ class SessaoCaixa extends Model
             FROM transacoes_carteira tc
             INNER JOIN responsaveis r ON r.id = tc.responsavel_id
             LEFT JOIN usuarios u ON u.id = tc.operador_id
-            LEFT JOIN sessoes_caixa sc ON sc.id = CAST(tc.referencia_id AS UNSIGNED)
+            LEFT JOIN sessoes_caixa sc ON sc.id = CAST(SUBSTRING_INDEX(tc.referencia_id, '-', 1) AS UNSIGNED)
             WHERE tc.id = :id AND tc.tipo_transacao IN ('recarga_dinheiro', 'recarga_pix')
             LIMIT 1
         ");
@@ -865,6 +929,8 @@ class SessaoCaixa extends Model
         if (!$dados) {
             return null;
         }
+
+        $dados['sessao_caixa_id'] = (int)explode('-', (string)($dados['referencia_id'] ?? '0'))[0];
 
         // Dependentes do responsável
         $stmtAlunos = $pdo->prepare("
@@ -918,15 +984,16 @@ class SessaoCaixa extends Model
             FROM transacoes_carteira tc
             INNER JOIN responsaveis r ON r.id = tc.responsavel_id
             WHERE (
-                (tc.tipo_transacao = 'recarga_dinheiro' AND tc.referencia_id = :sessao_id)
+                (tc.tipo_transacao = 'recarga_dinheiro' AND (tc.referencia_id = :sessao_id OR tc.referencia_id LIKE :sessao_pref))
                 OR (tc.tipo_transacao = 'recarga_pix' AND tc.created_at >= :aberto_em AND tc.created_at <= :fechado_em)
             )
             ORDER BY tc.id ASC
         ");
         $stmtDup->execute([
-            'sessao_id'  => (string)$sessaoId,
-            'aberto_em'  => $abertoEm,
-            'fechado_em' => $fechadoEm
+            'sessao_id'   => (string)$sessaoId,
+            'sessao_pref' => $sessaoId . '-BALCAO-%',
+            'aberto_em'   => $abertoEm,
+            'fechado_em'  => $fechadoEm
         ]);
         $recargasRaw = $stmtDup->fetchAll(\PDO::FETCH_ASSOC);
 

@@ -23,7 +23,7 @@ $isAdmin = ($userRole === 'administrador');
 $isOperacionalActive = in_array($activeMenu, ['corte', 'recebimento', 'tickets'], true);
 $isEstoqueActive = in_array($activeMenu, ['estoque', 'perdas', 'entrada_estoque', 'movimentacoes_estoque', 'fornecedores', 'importar_xml'], true);
 $isFinanceiroActive = in_array($activeMenu, ['caixa', 'estornos', 'pdv', 'fechamento_caixa_relatorio', 'fechamento_caixa', 'arrecadacao', 'entradas', 'despesas', 'dre', 'contestacoes', 'livro_caixa', 'recargas_pix'], true);
-$isAdminActive = in_array($activeMenu, ['importacao', 'alunos', 'turmas', 'colaboradores', 'calendario', 'configuracoes'], true);
+$isAdminActive = in_array($activeMenu, ['importacao', 'alunos', 'turmas', 'colaboradores', 'calendario', 'equipe', 'configuracoes'], true);
 $isRelatoriosActive = in_array($activeMenu, ['relatorios', 'extrato_aluno', 'vendas_filtros', 'relatorio_alimento', 'devedores', 'corte_relatorio'], true);
 $isCardapioActive = in_array($activeMenu, ['produtos', 'categorias', 'cardapio'], true);
 $isProdutosActive = $isCardapioActive;
@@ -355,6 +355,12 @@ $isProdutosActive = $isCardapioActive;
                 <a href="<?php echo $baseUrl; ?>/admin/calendario" class="nav-link <?php echo ($activeMenu === 'calendario') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
                     <span class="nav-label">Calendário Escolar</span>
+                </a>
+            </li>
+            <li class="flyout-item nav-item">
+                <a href="<?php echo $baseUrl; ?>/admin/equipe" class="nav-link <?php echo ($activeMenu === 'equipe') ? 'active' : ''; ?>">
+                    <span class="nav-bullet">●</span>
+                    <span class="nav-label">Equipe & Usuários</span>
                 </a>
             </li>
             <li class="flyout-item nav-item">

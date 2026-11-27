@@ -161,18 +161,11 @@ assertCheck(
     $total
 );
 
-$pdfBin = PdfService::htmlToPdf($htmlEstoque, [
-    'landscape'       => false,
-    'marginTop'       => '0mm',
-    'marginBottom'    => '0mm',
-    'marginLeft'      => '0mm',
-    'marginRight'     => '0mm',
-    'printBackground' => true
-]);
+$htmlAutoPrint = PdfService::injetarAutoPrint($htmlEstoque);
 
 assertCheck(
-    $pdfBin === null && str_contains($htmlEstoque, 'window.print()'),
-    'PdfService::htmlToPdf retorna null garantindo emissão nativa Print to PDF no navegador',
+    !method_exists(PdfService::class, 'htmlToPdf') && str_contains($htmlAutoPrint, 'window.print()') && str_contains($htmlAutoPrint, '@media print'),
+    'PdfService sem htmlToPdf e espelho utiliza emissão nativa Print to PDF no navegador',
     $passou,
     $total
 );

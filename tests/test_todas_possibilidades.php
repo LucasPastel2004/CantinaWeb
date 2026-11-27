@@ -190,16 +190,15 @@ foreach ($cenarios as $nome => $filtros) {
 
     echo "  [OK] HTML gerado com {$tam} bytes e validações aprovadas.\n";
 
-    // Teste de compilação em PDF real
+    // Verificação de Print to PDF nativo (substitui PDF binário removido na Fase 29)
     $dados['operador'] = 'Administração';
-    $pdf = PdfService::gerarRelatorioVendasAlimentoPdf($dados);
-    $tamPdf = strlen($pdf);
-    if ($tamPdf < 1000) {
-        echo "  [ERRO] PDF binário gerado muito pequeno ({$tamPdf} bytes)\n";
+    $htmlPrint = PdfService::injetarAutoPrint(PdfService::gerarHtmlRelatorioVendasAlimento($dados));
+    if (!str_contains($htmlPrint, 'window.print()') || !str_contains($htmlPrint, '@media print')) {
+        echo "  [ERRO] Espelho Print to PDF sem diretivas @media print / window.print()\n";
         $erros++;
         continue;
     }
-    echo "  [OK] PDF gerado com {$tamPdf} bytes (Motor de Impressão A4).\n";
+    echo "  [OK] Espelho Print to PDF gerado com " . strlen($htmlPrint) . " bytes (Motor Nativo A4).\n";
     $passou++;
 }
 

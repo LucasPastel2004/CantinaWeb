@@ -1,7 +1,7 @@
 <?php
 /**
  * Cantina Web — Colégio Monteiro Lobato
- * Serviço de Manipulação e Streaming de Planilhas Escolares (CSV / XLSX)
+ * Serviço de Manipulação e Streaming de Planilhas Escolares (CSV Nativo fgetcsv)
  * 
  * Conforme docs/FSD.md e docs/DESIGN.md
  */
@@ -264,11 +264,13 @@ class SpreadsheetService
             $errosLinha  = [];
             $avisosLinha = [];
 
-            // Validação de CPF
+            // Validação de CPF (formato e dígitos verificadores)
             if (empty($cpfResp)) {
                 $errosLinha[] = 'CPF do responsável ausente.';
             } elseif (strlen($cpfResp) !== 11) {
                 $errosLinha[] = 'CPF inválido (deve conter 11 dígitos numéricos).';
+            } elseif (!Responsavel::validarCpf($cpfResp)) {
+                $errosLinha[] = 'CPF inválido (dígitos verificadores incorretos).';
             }
 
             // Validação de Matrícula
@@ -473,7 +475,7 @@ class SpreadsheetService
                 }
 
                 // Pula linhas com inconsistências graves
-                if (empty($cpfResp) || strlen($cpfResp) !== 11 || empty($matricula) || empty($nomeAluno) || empty($turma)) {
+                if (empty($cpfResp) || !Responsavel::validarCpf($cpfResp) || empty($matricula) || empty($nomeAluno) || empty($turma)) {
                     $linhasIgnoradas++;
                     continue;
                 }
@@ -513,12 +515,13 @@ class SpreadsheetService
                     $novosAlunos++;
                 } else {
                     $alunosAtualizados++;
-                    // Se o aluno já existia vinculado a outro responsável, une à mesma Conta Familiar
-                    $titularOriginalId = (int)($resAluno['registro']['responsavel_id'] ?? 0);
-                    if ($titularOriginalId > 0 && $titularOriginalId !== $respId) {
+                    // Se o aluno já existia vinculado a outro responsável, preserva o titular original e une o segundo como co-responsável
+                    $titularOriginalId = (int)($resAluno['responsavel_original_id'] ?? $resAluno['registro']['responsavel_id'] ?? 0);
+                    $titularRaizId = $titularOriginalId > 0 ? (new Responsavel())->getContaFamiliarId($titularOriginalId) : 0;
+                    if ($titularRaizId > 0 && $titularRaizId !== $respId) {
                         Model::execute(
-                            "UPDATE responsaveis SET titular_id = :tid, parentesco = 'co_responsavel' WHERE id = :id AND (titular_id IS NULL OR titular_id = 0)",
-                            ['tid' => $titularOriginalId, 'id' => $respId]
+                            "UPDATE responsaveis SET titular_id = :tid, parentesco = 'co_responsavel', updated_at = NOW() WHERE id = :id AND (titular_id IS NULL OR titular_id = 0) AND id <> :tid2",
+                            ['tid' => $titularRaizId, 'id' => $respId, 'tid2' => $titularRaizId]
                         );
                     }
                 }
@@ -596,12 +599,12 @@ class SpreadsheetService
         $linhas = [
             // Cabeçalho canônico
             ['nome_responsavel', 'cpf_responsavel', 'whatsapp_responsavel', 'email_responsavel', 'matricula_aluno', 'nome_aluno', 'serie', 'turma', 'turno', 'alergias'],
-            // Exemplos com formatações reais
-            ['Carlos Eduardo Silva', '111.222.333-44', '(11) 98765-4321', 'carlos.silva@email.com', 'MAT-2026-001', 'Lucas Silva', '6º Ano', '6º Ano A', 'matutino', 'Lactose'],
-            ['Mariana Costa Dias', '222.333.444-55', '(11) 97654-3210', 'mariana.dias@email.com', 'MAT-2026-002', 'Beatriz Costa Dias', '6º Ano', '6º Ano A', 'matutino', 'Glúten, Amendoim'],
-            ['Roberto Alves Pinto', '333.444.555-66', '(11) 96543-2109', 'roberto.alves@email.com', 'MAT-2026-003', 'Gabriel Alves Pinto', '7º Ano', '7º Ano B', 'vespertino', ''],
-            ['Juliana Mendes Lima', '444.555.666-77', '(11) 95432-1098', 'juliana.lima@email.com', 'MAT-2026-004', 'Sofia Mendes Lima', '8º Ano', '8º Ano A', 'matutino', 'Ovos'],
-            ['Juliana Mendes Lima', '444.555.666-77', '(11) 95432-1098', 'juliana.lima@email.com', 'MAT-2026-005', 'Mateus Mendes Lima', '6º Ano', '6º Ano B', 'matutino', '']
+            // Exemplos com formatações e CPFs matematicamente válidos
+            ['Carlos Eduardo Silva', '529.982.247-25', '(11) 98765-4321', 'carlos.silva@email.com', 'MAT-2026-001', 'Lucas Silva', '6º Ano', '6º Ano A', 'matutino', 'Lactose'],
+            ['Mariana Costa Dias', '153.509.460-56', '(11) 97654-3210', 'mariana.dias@email.com', 'MAT-2026-002', 'Beatriz Costa Dias', '6º Ano', '6º Ano A', 'matutino', 'Glúten, Amendoim'],
+            ['Roberto Alves Pinto', '714.287.938-60', '(11) 96543-2109', 'roberto.alves@email.com', 'MAT-2026-003', 'Gabriel Alves Pinto', '7º Ano', '7º Ano B', 'vespertino', ''],
+            ['Juliana Mendes Lima', '390.533.447-05', '(11) 95432-1098', 'juliana.lima@email.com', 'MAT-2026-004', 'Sofia Mendes Lima', '8º Ano', '8º Ano A', 'matutino', 'Ovos'],
+            ['Juliana Mendes Lima', '390.533.447-05', '(11) 95432-1098', 'juliana.lima@email.com', 'MAT-2026-005', 'Mateus Mendes Lima', '6º Ano', '6º Ano B', 'matutino', '']
         ];
 
         // Adiciona BOM UTF-8 para que o Microsoft Excel abra com acentos corretos no Windows

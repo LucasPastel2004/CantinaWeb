@@ -381,9 +381,11 @@ class Aluno extends Model
         $existente = self::buscarPorMatricula($matricula, true);
 
         if ($existente) {
-            // Atualiza turma, turno, responsável e nome caso informados
+            $responsavelOriginalId = (int)($existente['responsavel_id'] ?? 0);
+
+            // Preserva o titular original da conta familiar quando o aluno já possui responsável vinculado
             $updateData = [
-                'responsavel_id' => $dados['responsavel_id'] ?? $existente['responsavel_id'],
+                'responsavel_id' => $responsavelOriginalId > 0 ? $responsavelOriginalId : ($dados['responsavel_id'] ?? null),
                 'turma_id'       => $dados['turma_id'] ?? $existente['turma_id'],
                 'matricula'      => $matricula,
                 'nome'           => !empty($dados['nome']) ? trim($dados['nome']) : $existente['nome'],
@@ -400,9 +402,10 @@ class Aluno extends Model
             $atualizado = self::buscarPorId((int)$existente['id']);
 
             return [
-                'id'       => (int)$existente['id'],
-                'novo'     => false,
-                'registro' => $atualizado
+                'id'                      => (int)$existente['id'],
+                'novo'                    => false,
+                'responsavel_original_id' => $responsavelOriginalId,
+                'registro'                => $atualizado
             ];
         }
 
@@ -411,9 +414,10 @@ class Aluno extends Model
         $novo = self::buscarPorId($novoId);
 
         return [
-            'id'       => $novoId,
-            'novo'     => true,
-            'registro' => $novo
+            'id'                      => $novoId,
+            'novo'                    => true,
+            'responsavel_original_id' => (int)($dados['responsavel_id'] ?? 0),
+            'registro'                => $novo
         ];
     }
 

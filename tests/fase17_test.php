@@ -153,14 +153,14 @@ class Fase17Test
             ]
         ];
 
-        $pdfBinario = PdfService::gerarExtratoConsumoAlunoPdf($dadosMock);
+        $htmlExtrato = PdfService::injetarAutoPrint(PdfService::gerarEspelhoExtratoConsumoAlunoHtml($dadosMock));
 
-        $this->assert(!empty($pdfBinario), 'PDF do extrato do aluno gerado com sucesso.');
-        $this->assert(str_starts_with($pdfBinario, '%PDF-1.4'), 'Cabeçalho oficial PDF 1.4 detectado no extrato.');
-        $this->assert(str_ends_with(trim($pdfBinario), '%%EOF'), 'Marcador EOF de integridade presente no final do arquivo.');
-        $this->assert(str_contains($pdfBinario, 'EXTRATO'), 'Título do documento presente no stream PDF.');
-        $this->assert(str_contains($pdfBinario, 'Lucas Pastel Teste'), 'Nome do aluno incorporado no extrato PDF.');
-        $this->assert(str_contains($pdfBinario, '2026001'), 'Matrícula do aluno incorporada no extrato PDF.');
+        $this->assert(!empty($htmlExtrato), 'Espelho HTML do extrato do aluno gerado com sucesso.');
+        $this->assert(str_contains($htmlExtrato, '@media print'), 'Folha de estilo @media print presente no extrato.');
+        $this->assert(str_contains($htmlExtrato, 'window.print()'), 'Gatilho Print to PDF presente no extrato.');
+        $this->assert(str_contains($htmlExtrato, 'Extrato') || str_contains($htmlExtrato, 'EXTRATO'), 'Título do documento presente no espelho.');
+        $this->assert(str_contains($htmlExtrato, 'Lucas Pastel Teste'), 'Nome do aluno incorporado no extrato.');
+        $this->assert(str_contains($htmlExtrato, '2026001'), 'Matrícula do aluno incorporada no extrato.');
     }
 
     /**
@@ -237,13 +237,13 @@ class Fase17Test
             'itens' => $itensMock
         ];
 
-        $pdfBinario = PdfService::gerarRelatorioVendasAlimentoPdf($dadosMock);
+        $htmlVendas = PdfService::injetarAutoPrint(PdfService::gerarHtmlRelatorioVendasAlimento($dadosMock));
 
-        $this->assert(!empty($pdfBinario), 'PDF de vendas por alimento gerado com sucesso.');
-        $this->assert(str_starts_with($pdfBinario, '%PDF-1.4'), 'Cabeçalho PDF 1.4 detectado no relatório de vendas.');
-        $this->assert(str_ends_with(trim($pdfBinario), '%%EOF'), 'Marcador EOF de integridade presente no final do relatório.');
-        $this->assert(str_contains($pdfBinario, 'RELATORIO DE VENDAS'), 'Título oficial presente no stream PDF.');
-        $this->assert(str_contains($pdfBinario, '/Type /Pages'), 'Estrutura multi-páginas de catálogo criada com sucesso.');
+        $this->assert(!empty($htmlVendas), 'Espelho HTML de vendas por alimento gerado com sucesso.');
+        $this->assert(str_contains($htmlVendas, '@media print'), 'Regra @media print detectada no relatório de vendas.');
+        $this->assert(str_contains($htmlVendas, 'window.print()'), 'Emissão Print to PDF configurada no relatório.');
+        $this->assert(str_contains($htmlVendas, 'Vendas da Cantina por Alimento'), 'Título oficial de Vendas da Cantina por Alimento presente no espelho.');
+        $this->assert(!method_exists(PdfService::class, 'gerarRelatorioVendasAlimentoPdf'), 'Gerador binário legado removido na Fase 29.');
     }
 
     /**
@@ -275,14 +275,16 @@ class Fase17Test
             'colaboradores' => $colabsMock
         ];
 
-        $pdfBinario = PdfService::gerarRelatorioDescontoFolhaPdf($dadosMock);
+        $htmlFolha = PdfService::injetarAutoPrint(
+            PdfService::renderView('relatorios/desconto_folha_pdf', ['dados' => $dadosMock])
+        );
 
-        $this->assert(!empty($pdfBinario), 'PDF de desconto em folha gerado com sucesso.');
-        $this->assert(str_starts_with($pdfBinario, '%PDF-1.4'), 'Cabeçalho PDF 1.4 detectado no relatório de folha.');
-        $this->assert(str_ends_with(trim($pdfBinario), '%%EOF'), 'Marcador EOF presente no encerramento do PDF de folha.');
-        $this->assert(str_contains($pdfBinario, 'DESCONTO EM FOLHA'), 'Título de prestação de contas de RH presente no stream.');
-        $this->assert(str_contains($pdfBinario, 'Recursos Humanos'), 'Campo de visto do departamento de RH presente.');
-        $this->assert(str_contains($pdfBinario, 'Diretoria Administrativa'), 'Campo de visto da diretoria da cantina presente.');
+        $this->assert(!empty($htmlFolha), 'Espelho HTML de desconto em folha gerado com sucesso.');
+        $this->assert(str_contains($htmlFolha, '@media print'), 'Regra @media print detectada no relatório de folha.');
+        $this->assert(str_contains($htmlFolha, 'window.print()'), 'Emissão Print to PDF configurada no relatório de folha.');
+        $this->assert(stripos($htmlFolha, 'Desconto em Folha') !== false, 'Título de prestação de contas de RH presente.');
+        $this->assert(str_contains($htmlFolha, 'Recursos Humanos'), 'Campo de visto do departamento de RH presente.');
+        $this->assert(str_contains($htmlFolha, 'Cantina') && str_contains($htmlFolha, 'Recursos Humanos'), 'Campos de visto do departamento de RH e Cantina presentes.');
     }
 
     /**

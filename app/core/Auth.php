@@ -329,11 +329,30 @@ class Auth
     }
 
     /**
+     * Retorna o limite máximo de tentativas de login configurado em configuracoes_globais
+     */
+    public static function getMaxLoginAttempts(): int
+    {
+        try {
+            if (class_exists(\App\Models\Configuracao::class)) {
+                $cfgDb = \App\Models\Configuracao::obter();
+                if (isset($cfgDb['limite_tentativas_login']) && (int)$cfgDb['limite_tentativas_login'] >= 3) {
+                    return (int)$cfgDb['limite_tentativas_login'];
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fallback seguro para constante padrão
+        }
+        return self::MAX_LOGIN_ATTEMPTS;
+    }
+
+    /**
      * Verifica se o identificador excedeu o limite de tentativas de login incorretas
      */
     public static function isBruteForceBlocked(string $identificador, string $ip): bool
     {
         try {
+            $maxTentativas = self::getMaxLoginAttempts();
             $pdo = Model::getConnection();
             $sql = "SELECT COUNT(*) FROM logs_seguranca 
                     WHERE evento = 'login_falha' 
@@ -347,7 +366,7 @@ class Auth
                 'identificador_sucesso' => $identificador
             ]);
 
-            return (int)$stmt->fetchColumn() >= self::MAX_LOGIN_ATTEMPTS;
+            return (int)$stmt->fetchColumn() >= $maxTentativas;
         } catch (\Throwable $e) {
             // Em caso de falha de conexão, não trava a aplicação
             return false;

@@ -71,6 +71,28 @@ if (!$confirmado) {
 
 $relatorio = [];
 $totalExcluidos = 0;
+$arquivosRemovidos = 0;
+
+$limparDiretorio = static function (string $dir): int {
+    if (!is_dir($dir)) {
+        return 0;
+    }
+    $removidos = 0;
+    $itens = @scandir($dir);
+    if (!is_array($itens)) {
+        return 0;
+    }
+    foreach ($itens as $item) {
+        if ($item === '.' || $item === '..' || $item === '.gitkeep' || $item === '.htaccess') {
+            continue;
+        }
+        $caminho = $dir . DIRECTORY_SEPARATOR . $item;
+        if (is_file($caminho) && @unlink($caminho)) {
+            $removidos++;
+        }
+    }
+    return $removidos;
+};
 
 try {
     $pdo->exec("SET FOREIGN_KEY_CHECKS = 0;");
@@ -82,24 +104,37 @@ try {
         'tickets',
         'pedidos',
         'transacoes_carteira',
+        'cobrancas_pix',
         'sessoes_caixa',
         'itens_nota_fiscal_xml',
         'notas_fiscais_xml',
         'estoque_movimentacoes',
+        'fornecedor_recibos',
         'despesas_operacionais',
+        'otp_verificacoes',
         'logs_auditoria',
         'logs_erros',
         'logs_seguranca'
     ];
 
+    $stmtExisteTabela = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM information_schema.TABLES
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tabela
+    ");
+
     foreach ($tabelasTransacionais as $tabela) {
+        $stmtExisteTabela->execute(['tabela' => $tabela]);
+        if ((int)$stmtExisteTabela->fetchColumn() === 0) {
+            continue;
+        }
         $count = (int)$pdo->query("SELECT COUNT(*) FROM `{$tabela}`")->fetchColumn();
         $pdo->exec("TRUNCATE TABLE `{$tabela}`;");
         $relatorio[$tabela] = $count;
         $totalExcluidos += $count;
     }
 
-    $pdo->exec("UPDATE `responsaveis` SET `saldo_atual` = 0.00;");
+    $pdo->exec("UPDATE `responsaveis` SET `saldo_atual` = 0.00, `bloqueado_med` = 0;");
     $pdo->exec("UPDATE `produtos` SET `estoque_atual` = 0, `estoque_reservado` = 0;");
 
     if ($modo === 'total') {
@@ -111,12 +146,21 @@ try {
         ];
 
         foreach ($tabelasCadastrais as $tabela) {
+            $stmtExisteTabela->execute(['tabela' => $tabela]);
+            if ((int)$stmtExisteTabela->fetchColumn() === 0) {
+                continue;
+            }
             $count = (int)$pdo->query("SELECT COUNT(*) FROM `{$tabela}`")->fetchColumn();
             $pdo->exec("TRUNCATE TABLE `{$tabela}`;");
             $relatorio[$tabela] = $count;
             $totalExcluidos += $count;
         }
     }
+
+    // Limpa comprovantes privados de recarga Pix e arquivos temporários de cache Pix
+    $rootDir = dirname(__DIR__);
+    $arquivosRemovidos += $limparDiretorio($rootDir . '/storage/uploads/private/comprovantes_pix');
+    $arquivosRemovidos += $limparDiretorio($rootDir . '/storage/cache/pix');
 } catch (\Throwable $e) {
     fwrite(STDERR, "Falha crítica ao executar limpeza: " . $e->getMessage() . "\n");
     exit(1);
@@ -138,7 +182,8 @@ foreach ($relatorio as $tabela => $qtd) {
 }
 echo "--------------------------------------------------------------------\n";
 echo " Total de registros de teste eliminados: {$totalExcluidos}\n";
-echo " Saldos das carteiras dos responsáveis redefinidos para: R$ 0,00\n";
+echo " Arquivos temporários de comprovantes/cache Pix removidos: {$arquivosRemovidos}\n";
+echo " Saldos das carteiras redefinidos para R$ 0,00 e bloqueio MED = 0\n";
 echo " Estoque atual e reservado dos produtos redefinidos para: 0\n";
 echo " Usuários da equipe, cardápio e parâmetros mantidos 100% preservados.\n";
 echo "====================================================================\n";

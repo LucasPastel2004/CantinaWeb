@@ -226,11 +226,11 @@ class CaixaTest
         $this->assert(str_contains($html, "size: A4 portrait"), "CSS de impressão configura folha A4");
         $this->assert(str_contains($html, "window.print()"), "HTML possui acionamento nativo de impressão");
 
-        // Teste PDF Binário A4
-        $pdf = PdfService::gerarEspelhoFechamentoCaixaPdf($sessao);
-        $this->assert(!empty($pdf), "PDF binário gerado com sucesso");
-        $this->assert(str_starts_with($pdf, "%PDF-1.4"), "Assinatura do cabeçalho é %PDF-1.4");
-        $this->assert(str_contains($pdf, "%%EOF"), "Marcador de encerramento %%EOF presente no PDF");
+        // Teste Espelho HTML Print to PDF (substitui PDF binário removido na Fase 29)
+        $htmlAutoPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(!method_exists(PdfService::class, 'gerarEspelhoFechamentoCaixaPdf'), "Gerador PDF binário legado removido em favor de Print to PDF nativo");
+        $this->assert(str_contains($htmlAutoPrint, 'window.print()'), "Gatilho window.print() presente no espelho de fechamento");
+        $this->assert(str_contains($htmlAutoPrint, '@media print'), "Folha de estilo @media print presente no espelho A4");
     }
 
     private function testarIntegridadeViewCaixa(): void

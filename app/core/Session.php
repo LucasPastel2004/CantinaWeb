@@ -40,6 +40,7 @@ class Session
 
         if (self::$started || session_status() === PHP_SESSION_ACTIVE) {
             self::$started = true;
+            self::recarregarTimeout($config);
             if (!isset($_SESSION) || !is_array($_SESSION)) {
                 $_SESSION = [];
             }
@@ -49,9 +50,8 @@ class Session
 
         self::$isInitializing = true;
 
-        // Configura timeout a partir dos parâmetros se fornecido
-        $timeoutMinutes = $config['app']['session_timeout'] ?? 60;
-        self::$timeoutSeconds = $timeoutMinutes * 60;
+        // Configura timeout a partir da tabela configuracoes_globais (ou config como fallback)
+        self::recarregarTimeout($config);
 
         // Detecta se a conexão utiliza HTTPS
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -259,6 +259,40 @@ class Session
     {
         self::ensureStarted();
         return !empty($_SESSION['_flash'][$type]);
+    }
+
+    /**
+     * Resolve e aplica o timeout de sessão (em minutos) lendo configuracoes_globais
+     */
+    public static function recarregarTimeout(array $config = []): int
+    {
+        $timeoutMinutes = null;
+        if (class_exists(\App\Models\Configuracao::class)) {
+            try {
+                $cfgDb = \App\Models\Configuracao::obter();
+                if (isset($cfgDb['timeout_sessao_minutos']) && (int)$cfgDb['timeout_sessao_minutos'] >= 5) {
+                    $timeoutMinutes = (int)$cfgDb['timeout_sessao_minutos'];
+                }
+            } catch (\Throwable $e) {
+                $timeoutMinutes = null;
+            }
+        }
+
+        if ($timeoutMinutes === null) {
+            $timeoutMinutes = (int)($config['app']['session_timeout'] ?? ($config['security']['session_timeout'] ?? 60));
+        }
+
+        $timeoutMinutes = max(5, $timeoutMinutes);
+        self::$timeoutSeconds = $timeoutMinutes * 60;
+        return self::$timeoutSeconds;
+    }
+
+    /**
+     * Retorna o timeout de inatividade configurado atualmente (em segundos)
+     */
+    public static function getTimeoutSeconds(): int
+    {
+        return self::$timeoutSeconds;
     }
 
     /**

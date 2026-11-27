@@ -337,35 +337,31 @@ class RelatoriosController extends Controller
     }
 
     /**
-     * Download do PDF A4 Timbrado do Relatório de Vendas e Curva ABC
+     * Espelho A4 Timbrado de Vendas por Alimento (Print to PDF Nativo)
      */
     public function vendasAlimentoPdf(): void
     {
-        $dataInicioInput = trim((string)$this->input('data_inicio', ''));
-        $dataFimInput = trim((string)$this->input('data_fim', ''));
-        $dataInicio = $dataInicioInput !== '' ? $this->sanitizeDate($dataInicioInput, '') : '';
-        $dataFim = $dataFimInput !== '' ? $this->sanitizeDate($dataFimInput, '') : '';
-        $dataInicioBusca = $dataInicio !== '' ? $dataInicio : '2020-01-01';
-        $dataFimBusca = $dataFim !== '' ? $dataFim : date('Y-m-d');
-        $turno = trim((string)$this->input('turno', ''));
-        $categoriaId = (int)$this->input('categoria_id', 0);
-        $tipo = trim((string)$this->input('tipo', ''));
-
-        $dadosRelatorio = $this->obterDadosVendasAlimento($dataInicioBusca, $dataFimBusca, $turno, $categoriaId, $tipo);
+        $filtros = $this->extrairFiltrosVendas();
+        if (trim((string)$this->input('data_inicio', '')) === '') {
+            $filtros['data_inicio'] = '2020-01-01';
+        }
+        $dadosRelatorio = $this->obterDadosVendasAvancadas($filtros);
         $usuario = Auth::user();
         $dadosRelatorio['operador'] = $usuario['nome'] ?? 'Administração';
 
-        $pdfBinario = PdfService::gerarRelatorioVendasAlimentoPdf($dadosRelatorio);
-        $nomeArquivo = 'relatorio_vendas_alimentos_' . date('Ymd_His') . '.pdf';
+        $html = PdfService::gerarHtmlRelatorioVendasAlimento($dadosRelatorio);
+        $html = PdfService::injetarAutoPrint($html);
 
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $nomeArquivo . '"');
-        header('Content-Length: ' . strlen($pdfBinario));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+        }
 
-        echo $pdfBinario;
-        exit;
+        echo $html;
+        if (!defined('CANTINA_TEST_MODE')) {
+            exit;
+        }
     }
 
     /**
@@ -395,7 +391,7 @@ class RelatoriosController extends Controller
     }
 
     /**
-     * Emissão do PDF Oficial do Relatório de Vendas (Fase 21 — Conforme relatorio de vendas por período.pdf)
+     * Espelho A4 Timbrado do Relatório de Vendas Filtrado (Print to PDF Nativo)
      */
     public function vendasFiltrosPdf(): void
     {
@@ -404,17 +400,19 @@ class RelatoriosController extends Controller
         $usuario = Auth::user();
         $dadosRelatorio['operador'] = $usuario['nome'] ?? 'Administração Geral';
 
-        $pdfBinario = PdfService::gerarRelatorioVendasAlimentoPdf($dadosRelatorio);
-        $nomeArquivo = 'relatorio_vendas_' . str_replace('-', '', $filtros['data_inicio']) . '_' . str_replace('-', '', $filtros['data_fim']) . '.pdf';
+        $html = PdfService::gerarHtmlRelatorioVendasAlimento($dadosRelatorio);
+        $html = PdfService::injetarAutoPrint($html);
 
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: attachment; filename="' . $nomeArquivo . '"');
-        header('Content-Length: ' . strlen($pdfBinario));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+        }
 
-        echo $pdfBinario;
-        exit;
+        echo $html;
+        if (!defined('CANTINA_TEST_MODE')) {
+            exit;
+        }
     }
 
     /**
@@ -427,14 +425,18 @@ class RelatoriosController extends Controller
         $usuario = Auth::user();
         $dadosRelatorio['operador'] = $usuario['nome'] ?? 'Administração Geral';
 
-        $html = PdfService::renderView('relatorios/vendas_alimento_pdf', ['dadosVendas' => $dadosRelatorio]);
+        $html = PdfService::gerarHtmlRelatorioVendasAlimento($dadosRelatorio);
 
-        header('Content-Type: text/html; charset=UTF-8');
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+        }
 
         echo $html;
-        exit;
+        if (!defined('CANTINA_TEST_MODE')) {
+            exit;
+        }
     }
 
     /**

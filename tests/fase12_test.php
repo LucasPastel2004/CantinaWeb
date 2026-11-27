@@ -523,26 +523,24 @@ class Fase12Test
 
     private function testarGeracaoPdf80mm(): void
     {
-        echo "\n9. Testando Geração Binária de PDF 1.4 para Bobina Térmica de 80mm...\n";
+        echo "\n9. Testando Espelhos Térmicos de 80mm para Impressão Direta (Print to PDF)...\n";
 
         $tickets = Ticket::listarPorTurnoEData($this->dataTeste, 'matutino');
-        $pdf = PdfService::gerarTicketsLotePdf($tickets, [
+        $htmlLote = PdfService::injetarAutoPrint(PdfService::gerarEspelhoTicketsLoteHtml($tickets, [
             'data'  => $this->dataTeste,
             'turno' => 'matutino'
-        ]);
+        ]));
 
-        $this->assert(!empty($pdf), "PDF binário gerado não está vazio");
-        $this->assert(str_starts_with($pdf, '%PDF'), "Header oficial compatível %PDF presente");
-        $isThermalWidth = str_contains($pdf, '226.77') || str_contains($pdf, '226.8') || str_contains($pdf, 'MediaBox');
-        $this->assert($isThermalWidth, "Largura da página é compatível com 80mm");
-        $temCabecalho = str_contains($pdf, 'MONTEIRO LOBATO') || str_contains($pdf, 'Filter') || str_contains($pdf, 'FlateDecode');
-        $this->assert($temCabecalho, "Contém cabeçalho ou streams de conteúdo");
-        $this->assert(str_contains($pdf, 'startxref') || str_contains($pdf, '%%EOF'), "Estrutura PDF íntegra");
+        $this->assert(!empty($htmlLote), "Espelho HTML de lote gerado não está vazio");
+        $this->assert(str_contains($htmlLote, '80mm'), "Largura da página configurada para bobina de 80mm");
+        $this->assert(str_contains($htmlLote, 'MONTEIRO LOBATO'), "Contém cabeçalho oficial da instituição");
+        $this->assert(str_contains($htmlLote, '@media print') && str_contains($htmlLote, 'window.print()'), "Gatilho nativo Print to PDF presente");
 
-        // Teste de ticket individual PDF
+        // Teste de ticket individual HTML Print to PDF
         $ticketSingle = Ticket::buscarPorId($this->ticketsCriados[2]);
-        $pdfSingle = PdfService::gerarTicketIndividualPdf($ticketSingle);
-        $this->assert(!empty($pdfSingle) && str_starts_with($pdfSingle, '%PDF'), "PDF de ticket individual gerado em 80mm com sucesso");
+        $htmlSingle = PdfService::injetarAutoPrint(PdfService::gerarEspelhoTicketIndividualHtml($ticketSingle));
+        $this->assert(!empty($htmlSingle) && str_contains($htmlSingle, '80mm') && str_contains($htmlSingle, 'window.print()'), "Espelho de ticket individual 80mm Print to PDF gerado com sucesso");
+        $this->assert(!method_exists(PdfService::class, 'gerarTicketsLotePdf'), "Gerador binário legado removido na Fase 29");
     }
 
     private function testarEspelhoHtml80mm(): void

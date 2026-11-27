@@ -170,10 +170,9 @@ assertCheck(
     $total
 );
 
-$pdfRetrato = PdfService::htmlToPdf($htmlRetrato, ['landscape' => false, 'preferCssPageSize' => 'true']);
 assertCheck(
-    $pdfRetrato === null && str_contains($htmlRetrato, 'window.print()'),
-    'PdfService::htmlToPdf retorna null e espelho Retrato utiliza Print to PDF nativo',
+    !method_exists(PdfService::class, 'htmlToPdf') && str_contains($htmlRetrato, 'window.print()'),
+    'PdfService sem htmlToPdf e espelho Retrato utiliza Print to PDF nativo',
     $passou,
     $total
 );
@@ -193,10 +192,9 @@ assertCheck(
     $total
 );
 
-$pdfPaisagem = PdfService::htmlToPdf($htmlPaisagem, ['landscape' => true, 'preferCssPageSize' => 'true']);
 assertCheck(
-    $pdfPaisagem === null && str_contains($htmlPaisagem, 'window.print()'),
-    'PdfService::htmlToPdf retorna null e espelho Paisagem utiliza Print to PDF nativo',
+    !method_exists(PdfService::class, 'htmlToPdf') && str_contains($htmlPaisagem, 'window.print()'),
+    'PdfService sem htmlToPdf e espelho Paisagem utiliza Print to PDF nativo',
     $passou,
     $total
 );

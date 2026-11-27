@@ -27,6 +27,8 @@ use App\Models\CalendarioEscolar;
 use App\Models\SessaoCaixa;
 use App\Models\Pedido;
 use App\Models\CobrancaPix;
+use App\Models\Usuario;
+use App\Models\Auditoria;
 use App\Services\SpreadsheetService;
 use App\Services\PdfService;
 
@@ -984,7 +986,8 @@ class AdminController extends Controller
             return;
         }
 
-        \App\Models\FornecedorRecibo::excluir($id, Auth::id());
+        $motivo = trim((string)$this->input('motivo', ''));
+        \App\Models\FornecedorRecibo::excluir($id, Auth::id(), $motivo !== '' ? $motivo : null, Auth::getClientIp());
         Session::setFlash('success', "Recibo [{$recibo['numero_recibo']}] cancelado/estornado com sucesso.");
         $this->redirect('/admin/fornecedores?filtrar=1');
     }
@@ -1457,6 +1460,381 @@ class AdminController extends Controller
         Aluno::reativar($id, Auth::id());
         Session::setFlash('success', "Aluno [{$aluno['nome']}] reativado com sucesso.");
         $this->redirect('/admin/alunos?filtrar=1');
+    }
+
+    /**
+     * Busca rápida em JSON de responsáveis para seleção em /admin/alunos
+     */
+    public function alunosBuscarResponsaveis(): void
+    {
+        $termo = trim((string)$this->input('q', ''));
+        $responsaveis = Responsavel::listarParaSelecao($termo, 100);
+        $this->json([
+            'sucesso'      => true,
+            'responsaveis' => $responsaveis
+        ]);
+    }
+
+    // =========================================================================
+    // GESTÃO DE USUÁRIOS DA EQUIPE DA CANTINA (LOG-09 / Fase 29)
+    // =========================================================================
+
+    /**
+     * Tela de gerenciamento de usuários internos (operadores e administradores)
+     */
+    public function equipe(): void
+    {
+        $busca = trim((string)$this->input('busca', ''));
+        $usuarios = Usuario::listarTodos(false, $busca);
+        $todosParaResumo = ($busca === '') ? $usuarios : Usuario::listarTodos(false, '');
+
+        $resumo = [
+            'total'           => count($todosParaResumo),
+            'ativos'          => 0,
+            'administradores' => 0,
+            'operadores'      => 0,
+        ];
+        foreach ($todosParaResumo as $u) {
+            if (!empty($u['ativo'])) {
+                $resumo['ativos']++;
+            }
+            if (($u['perfil'] ?? '') === 'administrador') {
+                $resumo['administradores']++;
+            } else {
+                $resumo['operadores']++;
+            }
+        }
+
+        $usuarioAtual = Auth::user();
+        $this->render('admin/equipe', [
+            'pageTitle'   => 'Equipe & Usuários da Cantina',
+            'pageHeading' => 'Equipe & Usuários da Cantina',
+            'activeMenu'  => 'equipe',
+            'usuarios'    => $usuarios,
+            'resumo'      => $resumo,
+            'busca'       => $busca,
+            'usuario'     => $usuarioAtual,
+            'user'        => $usuarioAtual
+        ], 'admin');
+    }
+
+    /**
+     * Criação ou edição de usuário da equipe
+     */
+    public function equipeSalvar(): void
+    {
+        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
+            Session::setFlash('danger', 'Validação de segurança expirou. Tente novamente.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        $id      = (int)$this->input('id', 0);
+        $usuario = strtolower(trim((string)$this->input('usuario', '')));
+        $nome    = trim((string)$this->input('nome', ''));
+        $email   = trim((string)$this->input('email', ''));
+        $perfil  = trim((string)$this->input('perfil', 'operador'));
+        $ativo   = (int)$this->input('ativo', 1) === 1 ? 1 : 0;
+        $senha   = (string)$this->input('senha', '');
+
+        if ($usuario === '' || !preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $usuario)) {
+            Session::setFlash('danger', 'Informe um identificador de usuário válido (3 a 50 caracteres: letras, números, ".", "_" ou "-").');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if ($nome === '' || mb_strlen($nome, 'UTF-8') < 3) {
+            Session::setFlash('danger', 'O nome completo do integrante da equipe é obrigatório.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Session::setFlash('danger', 'Informe um endereço de e-mail válido.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if (!in_array($perfil, ['operador', 'administrador'], true)) {
+            $perfil = 'operador';
+        }
+
+        $usuarioModel = new Usuario();
+        $duplicado = $usuarioModel->findByUsuario($usuario);
+        if ($duplicado && (int)$duplicado['id'] !== $id) {
+            Session::setFlash('danger', "O identificador de login [{$usuario}] já está em uso.");
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        $operadorAtualId = Auth::id();
+        $ip = Auth::getClientIp();
+
+        try {
+            if ($id > 0) {
+                if ($operadorAtualId !== null && $id === $operadorAtualId && ($perfil !== 'administrador' || $ativo !== 1)) {
+                    throw new \DomainException('Você não pode rebaixar ou inativar o seu próprio usuário enquanto estiver logado.');
+                }
+                if ($senha !== '' && mb_strlen($senha, 'UTF-8') < 8) {
+                    throw new \InvalidArgumentException('A nova senha deve possuir no mínimo 8 caracteres.');
+                }
+
+                Usuario::atualizarDados($id, [
+                    'usuario' => $usuario,
+                    'nome'    => $nome,
+                    'email'   => $email,
+                    'perfil'  => $perfil,
+                    'ativo'   => $ativo,
+                    'senha'   => $senha !== '' ? $senha : null
+                ], $operadorAtualId);
+
+                if ($operadorAtualId) {
+                    Auditoria::registrar(
+                        $operadorAtualId,
+                        Auditoria::ACAO_GESTAO_EQUIPE,
+                        'usuarios',
+                        $id,
+                        "Atualização cadastral do usuário {$usuario} ({$perfil}, ativo={$ativo}).",
+                        $ip
+                    );
+                }
+                Session::setFlash('success', "Usuário [{$nome}] atualizado com sucesso.");
+            } else {
+                if (mb_strlen($senha, 'UTF-8') < 8) {
+                    throw new \InvalidArgumentException('A senha inicial é obrigatória e deve ter no mínimo 8 caracteres.');
+                }
+
+                $novoId = $usuarioModel->createUsuario([
+                    'usuario' => $usuario,
+                    'nome'    => $nome,
+                    'email'   => $email,
+                    'senha'   => $senha,
+                    'perfil'  => $perfil,
+                    'ativo'   => $ativo
+                ], $operadorAtualId);
+
+                if ($operadorAtualId) {
+                    Auditoria::registrar(
+                        $operadorAtualId,
+                        Auditoria::ACAO_GESTAO_EQUIPE,
+                        'usuarios',
+                        $novoId,
+                        "Criação do usuário da equipe {$usuario} ({$perfil}).",
+                        $ip
+                    );
+                }
+                Session::setFlash('success', "Usuário [{$nome}] cadastrado com sucesso.");
+            }
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível salvar os dados do usuário.', 'ADMIN_EQUIPE_SALVAR'));
+        }
+
+        $this->redirect('/admin/equipe');
+    }
+
+    /**
+     * Ativa ou inativa um usuário da equipe
+     */
+    public function equipeToggleAtivo(): void
+    {
+        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
+            Session::setFlash('danger', 'Validação de segurança expirou. Tente novamente.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        $id = (int)$this->input('id', 0);
+        $operadorAtualId = Auth::id();
+        if ($id <= 0) {
+            Session::setFlash('danger', 'Usuário inválido.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if ($operadorAtualId !== null && $id === $operadorAtualId) {
+            Session::setFlash('danger', 'Você não pode inativar o seu próprio usuário em uso.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        try {
+            $alvo = Usuario::buscarPorId($id);
+            if (!$alvo) {
+                throw new \DomainException('Usuário não encontrado.');
+            }
+            $novoStatus = ((int)$alvo['ativo'] !== 1);
+            Usuario::alternarAtivo($id, $novoStatus, $operadorAtualId);
+
+            if ($operadorAtualId) {
+                $statusTexto = $novoStatus ? 'ativado' : 'inativado';
+                Auditoria::registrar(
+                    $operadorAtualId,
+                    Auditoria::ACAO_GESTAO_EQUIPE,
+                    'usuarios',
+                    $id,
+                    "Usuário {$alvo['usuario']} {$statusTexto}.",
+                    Auth::getClientIp()
+                );
+            }
+            Session::setFlash('success', "Status do usuário [{$alvo['nome']}] atualizado.");
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível alterar o status do usuário.', 'ADMIN_EQUIPE_STATUS'));
+        }
+
+        $this->redirect('/admin/equipe');
+    }
+
+    /**
+     * Exclusão lógica (soft delete) de usuário da equipe
+     */
+    public function equipeExcluir(): void
+    {
+        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
+            Session::setFlash('danger', 'Validação de segurança expirou. Tente novamente.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        $id = (int)$this->input('id', 0);
+        $operadorAtualId = Auth::id();
+        if ($id <= 0) {
+            Session::setFlash('danger', 'Usuário inválido.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if ($operadorAtualId !== null && $id === $operadorAtualId) {
+            Session::setFlash('danger', 'Você não pode excluir o próprio usuário enquanto estiver conectado.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        try {
+            $alvo = Usuario::buscarPorId($id);
+            if (!$alvo) {
+                throw new \DomainException('Usuário não encontrado.');
+            }
+            Usuario::excluirLogicamente($id, $operadorAtualId);
+
+            if ($operadorAtualId) {
+                Auditoria::registrar(
+                    $operadorAtualId,
+                    Auditoria::ACAO_GESTAO_EQUIPE,
+                    'usuarios',
+                    $id,
+                    "Exclusão lógica do usuário {$alvo['usuario']}.",
+                    Auth::getClientIp()
+                );
+            }
+            Session::setFlash('success', "Usuário [{$alvo['nome']}] removido da equipe ativa.");
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível excluir o usuário.', 'ADMIN_EQUIPE_EXCLUIR'));
+        }
+
+        $this->redirect('/admin/equipe');
+    }
+
+    /**
+     * Troca segura da própria senha pelo administrador autenticado (validando a senha atual)
+     */
+    public function equipeAlterarSenha(): void
+    {
+        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
+            Session::setFlash('danger', 'Validação de segurança expirou. Tente novamente.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        $usuarioId = (int)(Auth::id() ?? 0);
+        $senhaAtual = (string)$this->input('senha_atual', '');
+        $novaSenha = (string)$this->input('nova_senha', '');
+        $confirmarSenha = (string)$this->input('confirmar_senha', '');
+
+        if ($usuarioId <= 0 || $senhaAtual === '' || $novaSenha === '') {
+            Session::setFlash('danger', 'Informe a senha atual e a nova senha.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if ($novaSenha !== $confirmarSenha) {
+            Session::setFlash('danger', 'A confirmação da nova senha não confere.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        try {
+            Usuario::trocarPropriaSenha($usuarioId, $senhaAtual, $novaSenha);
+            Session::regenerate(true);
+            Auditoria::registrar(
+                $usuarioId,
+                Auditoria::ACAO_ALTERACAO_SENHA,
+                'usuarios',
+                $usuarioId,
+                'Alteração da própria senha pelo usuário autenticado.',
+                Auth::getClientIp()
+            );
+            Auth::logSecurityEvent('senha_equipe_alterada', Auth::username(), ['usuario_id' => $usuarioId]);
+            Session::setFlash('success', 'Sua senha foi alterada com sucesso.');
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível alterar a sua senha.', 'ADMIN_EQUIPE_SENHA'));
+        }
+
+        $this->redirect('/admin/equipe');
+    }
+
+    /**
+     * Redefinição administrativa de senha de outro usuário da equipe
+     */
+    public function equipeRedefinirSenha(): void
+    {
+        if (!Session::validateCsrfToken((string)$this->input('csrf_token'))) {
+            Session::setFlash('danger', 'Validação de segurança expirou. Tente novamente.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        $id = (int)$this->input('id', 0);
+        $novaSenha = (string)$this->input('nova_senha', '');
+        $confirmarSenha = (string)$this->input('confirmar_senha', '');
+
+        if ($id <= 0 || mb_strlen($novaSenha, 'UTF-8') < 8) {
+            Session::setFlash('danger', 'Informe uma nova senha com pelo menos 8 caracteres.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        if ($novaSenha !== $confirmarSenha) {
+            Session::setFlash('danger', 'A confirmação da nova senha não confere.');
+            $this->redirect('/admin/equipe');
+            return;
+        }
+
+        try {
+            $alvo = Usuario::buscarPorId($id);
+            if (!$alvo) {
+                throw new \DomainException('Usuário não encontrado.');
+            }
+            $usuarioModel = new Usuario();
+            $usuarioModel->updatePassword($id, $novaSenha);
+
+            $operadorAtualId = Auth::id();
+            if ($operadorAtualId) {
+                Auditoria::registrar(
+                    $operadorAtualId,
+                    Auditoria::ACAO_ALTERACAO_SENHA,
+                    'usuarios',
+                    $id,
+                    "Redefinição administrativa de senha do usuário {$alvo['usuario']}.",
+                    Auth::getClientIp()
+                );
+            }
+            Auth::logSecurityEvent('senha_equipe_redefinida', $alvo['usuario'], ['alvo_id' => $id, 'por_id' => $operadorAtualId]);
+            Session::setFlash('success', "Senha do usuário [{$alvo['nome']}] redefinida com sucesso.");
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Não foi possível redefinir a senha.', 'ADMIN_EQUIPE_REDEFINIR'));
+        }
+
+        $this->redirect('/admin/equipe');
     }
 
     // =========================================================================

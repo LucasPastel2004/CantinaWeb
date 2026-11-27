@@ -140,6 +140,7 @@ class Router
     public function dispatch(?string $requestMethod = null, ?string $requestUri = null): void
     {
         $method = strtoupper($requestMethod ?? ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        $isHead = ($method === 'HEAD');
 
         // Suporte a emulação de métodos PUT/DELETE via POST com campo _method
         if ($method === 'POST' && isset($_POST['_method'])) {
@@ -164,34 +165,46 @@ class Router
             $path = rtrim($path, '/');
         }
 
-        $routesForMethod = $this->routes[$method] ?? [];
+        $lookupMethod = $isHead ? 'GET' : $method;
+        $routesForMethod = $this->routes[$lookupMethod] ?? [];
 
-        foreach ($routesForMethod as $route) {
-            if (preg_match($route['pattern'], $path, $matches)) {
-                // Filtra apenas parâmetros nomeados
-                $params = [];
-                foreach ($matches as $key => $value) {
-                    if (is_string($key)) {
-                        $params[$key] = $value;
-                    }
-                }
-
-                // Executa middlewares da rota
-                foreach ($route['middlewares'] as $middleware) {
-                    $middlewareResult = $this->executeMiddleware($middleware, $params);
-                    if ($middlewareResult === false) {
-                        return; // Interrompido pelo middleware
-                    }
-                }
-
-                // Executa o handler da rota
-                $this->executeHandler($route['handler'], $params);
-                return;
-            }
+        if ($isHead) {
+            // Descarta o corpo gerado na resposta HEAD mantendo cabeçalhos e código HTTP
+            ob_start(static fn(string $buffer): string => '');
         }
 
-        // Rota não encontrada (404)
-        $this->handleNotFound($path);
+        try {
+            foreach ($routesForMethod as $route) {
+                if (preg_match($route['pattern'], $path, $matches)) {
+                    // Filtra apenas parâmetros nomeados
+                    $params = [];
+                    foreach ($matches as $key => $value) {
+                        if (is_string($key)) {
+                            $params[$key] = $value;
+                        }
+                    }
+
+                    // Executa middlewares da rota
+                    foreach ($route['middlewares'] as $middleware) {
+                        $middlewareResult = $this->executeMiddleware($middleware, $params);
+                        if ($middlewareResult === false) {
+                            return; // Interrompido pelo middleware
+                        }
+                    }
+
+                    // Executa o handler da rota
+                    $this->executeHandler($route['handler'], $params);
+                    return;
+                }
+            }
+
+            // Rota não encontrada (404)
+            $this->handleNotFound($path);
+        } finally {
+            if ($isHead && ob_get_level() > 0) {
+                ob_end_clean();
+            }
+        }
     }
 
     /**

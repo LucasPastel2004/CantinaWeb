@@ -25,7 +25,6 @@ $dinheiroRecebido = (float)($venda['valor_dinheiro_recebido'] ?? $valorTotal);
 $troco = (float)($venda['troco_devolvido'] ?? 0.0);
 
 $logoDataUri = \App\Services\PdfService::getLogoDataUri(true);
-$urlPdf = (defined('CANTINA_URL') ? rtrim(CANTINA_URL, '/') : '') . '/operacional/pdv/comprovante/' . $id . '/pdf';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">

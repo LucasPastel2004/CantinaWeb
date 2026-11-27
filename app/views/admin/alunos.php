@@ -224,6 +224,7 @@ $filtros      = $filtros ?? ['busca' => '', 'turma_id' => 0, 'turno' => '', 'sta
 
                         <div class="col-12 col-md-6">
                             <label for="alunoResponsavelId" class="form-label text-microcopy text-uppercase font-weight-bold text-secondary">Responsável Familiar (Titular) *</label>
+                            <input type="text" id="filtroModalResponsavel" class="form-control form-control-sm mb-1" autocomplete="off" aria-label="Filtrar responsável por nome ou CPF" oninput="filtrarOpcoesResponsavelModal(this.value)">
                             <select name="responsavel_id" id="alunoResponsavelId" required class="form-select form-select-sm">
                                 <option value="">Selecione o Responsável...</option>
                                 <?php foreach ($responsaveis as $resp): ?>
@@ -287,11 +288,34 @@ $filtros      = $filtros ?? ['busca' => '', 'turma_id' => 0, 'turno' => '', 'sta
 </div>
 
 <script>
+function filtrarOpcoesResponsavelModal(termo) {
+    var select = document.getElementById('alunoResponsavelId');
+    if (!select) return;
+    var busca = (termo || '').toLowerCase().trim();
+    var buscaDigitos = busca.replace(/\D/g, '');
+
+    Array.from(select.options).forEach(function(opt, idx) {
+        if (idx === 0 || opt.selected) {
+            opt.hidden = false;
+            return;
+        }
+        var txt = (opt.textContent || '').toLowerCase();
+        var matchTexto = busca === '' || txt.indexOf(busca) !== -1;
+        var matchCpf = buscaDigitos.length >= 2 && txt.replace(/\D/g, '').indexOf(buscaDigitos) !== -1;
+        opt.hidden = !(matchTexto || matchCpf);
+    });
+}
+
 function abrirModalAlunoNovo() {
     document.getElementById('modalAlunoLabel').innerText = 'Cadastrar Aluno';
     document.getElementById('alunoId').value = '0';
     document.getElementById('alunoMatricula').value = '';
     document.getElementById('alunoNome').value = '';
+    var filtroResp = document.getElementById('filtroModalResponsavel');
+    if (filtroResp) {
+        filtroResp.value = '';
+        filtrarOpcoesResponsavelModal('');
+    }
     document.getElementById('alunoResponsavelId').value = '';
     document.getElementById('alunoTurmaId').value = '';
     document.getElementById('alunoTurno').value = 'matutino';
@@ -309,6 +333,11 @@ function abrirModalAlunoEditar(aluno) {
     document.getElementById('alunoId').value = aluno.id;
     document.getElementById('alunoMatricula').value = aluno.matricula;
     document.getElementById('alunoNome').value = aluno.nome;
+    var filtroResp = document.getElementById('filtroModalResponsavel');
+    if (filtroResp) {
+        filtroResp.value = '';
+        filtrarOpcoesResponsavelModal('');
+    }
     document.getElementById('alunoResponsavelId').value = aluno.responsavel_id;
     document.getElementById('alunoTurmaId').value = aluno.turma_id;
     document.getElementById('alunoTurno').value = aluno.turno;

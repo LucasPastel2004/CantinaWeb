@@ -415,16 +415,11 @@ class Fase24Test
             'baseUrl'     => 'http://localhost:8080',
         ]);
 
-        $pdfBinario = \App\Services\PdfService::htmlToPdf($html, [
-            'landscape'         => true,
-            'preferCssPageSize' => true,
-            'emulatedMediaType' => 'print',
-        ]);
-
-        $this->assert($pdfBinario === null, "PdfService::htmlToPdf retorna null garantindo emissão nativa Print to PDF do navegador.");
-        $tamanhoHtml = strlen($html);
+        $htmlAutoPrint = \App\Services\PdfService::injetarAutoPrint($html);
+        $this->assert(!method_exists(\App\Services\PdfService::class, 'htmlToPdf'), "PdfService sem método htmlToPdf/Gotenberg garantindo emissão nativa Print to PDF do navegador.");
+        $tamanhoHtml = strlen($htmlAutoPrint);
         $this->assert($tamanhoHtml > 15000, "Espelho HTML A4 do DRE possui tamanho consistente ({$tamanhoHtml} bytes > 15 KB).");
-        $this->assert(str_contains($html, 'window.print()'), "Espelho HTML A4 inclui acionador nativo window.print().");
+        $this->assert(str_contains($htmlAutoPrint, 'window.print()'), "Espelho HTML A4 inclui acionador nativo window.print().");
     }
 
     private function testIntegridadeSidebarEHub(): void

@@ -90,11 +90,11 @@ $verificar(strpos($html, 'SALDO INICIAL DO PERÍODO') !== false, "HTML contém a
 $verificar(strpos($html, 'TOTAIS DO PERÍODO:') !== false, "HTML contém rodapé 'TOTAIS DO PERÍODO:'");
 $verificar(strpos($html, 'Saldo Atual: R$') !== false, "HTML contém rodapé 'Saldo Atual: R$'");
 
-// 2. Geração do PDF Canônico Estruturado
-$pdfBinario = PdfService::gerarExtratoConsumoAlunoPdf($dados);
-$verificar(!empty($pdfBinario), "gerarExtratoConsumoAlunoPdf retornou binário de PDF");
-$verificar(str_starts_with($pdfBinario, '%PDF-'), "Binário gerado é um arquivo PDF válido (cabeçalho %PDF-)");
-$verificar(strlen($pdfBinario) > 1000, "Tamanho do PDF gerado é substancial (> 1000 bytes, gerou " . strlen($pdfBinario) . " bytes)");
+// 2. Verificação de Print to PDF nativo (Hostnet Compatible — Fase 29)
+$htmlPrint = PdfService::injetarAutoPrint($html);
+$verificar(!method_exists(PdfService::class, 'gerarExtratoConsumoAlunoPdf'), "Gerador binário legado gerarExtratoConsumoAlunoPdf removido na Fase 29");
+$verificar(str_contains($htmlPrint, 'window.print()') && str_contains($htmlPrint, '@media print'), "Espelho HTML preparado para Print to PDF nativo");
+$verificar(strlen($htmlPrint) > 2000, "Tamanho do espelho HTML gerado é substancial (> 2000 bytes, gerou " . strlen($htmlPrint) . " bytes)");
 
 // 3. Verificação da tela web de filtro atualizada
 $htmlWeb = PdfService::renderView('relatorios/extrato_aluno', [

@@ -408,13 +408,10 @@ class SalgadosFracionadosTest
             'status_corte'        => ['rotulo' => 'Corte Fechado']
         ];
 
-        // PDF binário
-        $pdf = PdfService::gerarRelatorioCortePdf($dadosCorte);
-        $this->assert(str_starts_with($pdf, '%PDF-1.4'), "PDF binário 1.4 gerado com sucesso");
-        $this->assert(strlen($pdf) > 1000, "Tamanho do PDF válido (" . strlen($pdf) . " bytes)");
-
-        // HTML A4
-        $html = PdfService::gerarHtmlRelatorioCorte($dadosCorte);
+        // HTML A4 Print to PDF Nativo
+        $html = PdfService::injetarAutoPrint(PdfService::gerarHtmlRelatorioCorte($dadosCorte));
+        $this->assert(!method_exists(PdfService::class, 'gerarRelatorioCortePdf'), "Gerador PDF binário legado removido na Fase 29");
+        $this->assert(str_contains($html, 'window.print()') && str_contains($html, '@media print'), "Relatório HTML pronto para Print to PDF nativo");
         $this->assert(str_contains($html, 'Esfiha de Carne (Grande)'), "HTML contém linha de Grandes");
         $this->assert(str_contains($html, 'Esfiha de Carne (Pequena)'), "HTML contém linha de Pequenos");
         $this->assert(str_contains($html, '8 PEÇAS'), "HTML totaliza 8 peças a entregar");

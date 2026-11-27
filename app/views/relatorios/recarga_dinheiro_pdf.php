@@ -24,7 +24,6 @@ $saldoAnterior = (float)($dados['saldo_anterior'] ?? 0.0);
 $saldoResultante = (float)($dados['saldo_resultante'] ?? 0.0);
 $dependentes = $dados['dependentes'] ?? [];
 $logoDataUri = \App\Services\PdfService::getLogoDataUri(true);
-$urlPdf = (defined('CANTINA_URL') ? rtrim(CANTINA_URL, '/') : '') . '/operacional/caixa/comprovante-recarga/' . $transacaoId . '/pdf';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">

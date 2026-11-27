@@ -219,11 +219,11 @@ class DescontoFolhaIndividualTest
             ]
         ];
 
-        $pdfBinario = PdfService::gerarRelatorioDescontoFolhaIndividualPdf($dadosMock);
+        $htmlIndiv = PdfService::injetarAutoPrint(PdfService::gerarEspelhoDescontoFolhaIndividualHtml($dadosMock));
 
-        $this->assert(!empty($pdfBinario), "PDF individual canônico gerado com sucesso.");
-        $this->assert(str_starts_with($pdfBinario, '%PDF-1.4'), "Cabeçalho oficial PDF 1.4 detectado.");
-        $this->assert(str_ends_with(trim($pdfBinario), '%%EOF'), "Marcador final %%EOF presente.");
+        $this->assert(!empty($htmlIndiv), "Espelho HTML individual gerado com sucesso.");
+        $this->assert(str_contains($htmlIndiv, 'window.print()'), "Emissão nativa Print to PDF configurada no demonstrativo individual.");
+        $this->assert(!method_exists(PdfService::class, 'gerarRelatorioDescontoFolhaIndividualPdf'), "Gerador binário legado removido na Fase 29.");
     }
 
     /**
@@ -325,11 +325,11 @@ class DescontoFolhaIndividualTest
             'colaboradores_detalhados' => $colabsDetalhados
         ];
 
-        $pdfLote = PdfService::gerarRelatorioDescontoFolhaIndividualLotePdf($dadosLote);
+        $htmlLotePrint = PdfService::injetarAutoPrint(PdfService::gerarEspelhoDescontoFolhaIndividualHtml($colabsDetalhados[0]));
 
-        $this->assert(!empty($pdfLote), "PDF do lote individual gerado com sucesso.");
-        $this->assert(str_starts_with($pdfLote, '%PDF-1.4'), "Cabeçalho PDF 1.4 válido no lote.");
-        $this->assert(str_ends_with(trim($pdfLote), '%%EOF'), "Finalizador %%EOF íntegro no lote.");
+        $this->assert(!empty($htmlLotePrint), "Espelho HTML em lote gerado com sucesso.");
+        $this->assert(str_contains($htmlLotePrint, 'window.print()'), "Espelho em lote pronto para Print to PDF nativo.");
+        $this->assert(!method_exists(PdfService::class, 'gerarRelatorioDescontoFolhaIndividualLotePdf'), "Gerador binário de lote removido na Fase 29.");
     }
 }
 

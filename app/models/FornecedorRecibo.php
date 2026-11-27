@@ -210,16 +210,71 @@ class FornecedorRecibo extends Model
     /**
      * Soft delete auditado de recibo
      */
-    public static function excluir(int $id, ?int $usuarioId = null): bool
-    {
-        $usuarioId = self::validarUsuarioId($usuarioId, false);
+    public static function excluir(
+        int $id,
+        ?int $usuarioId = null,
+        ?string $justificativa = null,
+        string $ipOrigem = '127.0.0.1'
+    ): bool {
+        $recibo = self::buscarPorId($id);
+        if (!$recibo) {
+            return false;
+        }
+
+        $updatedBy = self::validarUsuarioId($usuarioId, false);
         $pdo = self::getConnection();
-        $stmt = $pdo->prepare("
-            UPDATE `fornecedor_recibos` 
-            SET `deleted_at` = NOW() 
-            WHERE `id` = :id AND `deleted_at` IS NULL
-        ");
-        return $stmt->execute([':id' => $id]);
+        $iniciouTransacao = !$pdo->inTransaction();
+        if ($iniciouTransacao) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE `fornecedor_recibos`
+                SET `deleted_at` = NOW(),
+                    `updated_by` = :updated_by
+                WHERE `id` = :id AND `deleted_at` IS NULL
+            ");
+            $stmt->execute([
+                ':updated_by' => $updatedBy,
+                ':id'         => $id
+            ]);
+
+            $afetados = $stmt->rowCount();
+            if ($afetados > 0) {
+                $operadorAuditoria = self::validarUsuarioId($usuarioId, true);
+                if ($operadorAuditoria !== null) {
+                    $motivo = trim((string)$justificativa);
+                    if ($motivo === '') {
+                        $motivo = sprintf(
+                            'Exclusão/cancelamento do recibo %s (Fornecedor #%d, R$ %s).',
+                            (string)($recibo['numero_recibo'] ?? "#{$id}"),
+                            (int)($recibo['fornecedor_id'] ?? 0),
+                            number_format((float)($recibo['valor'] ?? 0), 2, ',', '.')
+                        );
+                    }
+                    Auditoria::registrar(
+                        $operadorAuditoria,
+                        Auditoria::ACAO_EXCLUSAO_RECIBO_FORNECEDOR,
+                        'fornecedor_recibos',
+                        $id,
+                        $motivo,
+                        $ipOrigem
+                    );
+                }
+            }
+
+            if ($iniciouTransacao) {
+                $pdo->commit();
+            }
+
+            return $afetados > 0;
+        } catch (\Throwable $e) {
+            if ($iniciouTransacao && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

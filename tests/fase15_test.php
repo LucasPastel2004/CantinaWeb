@@ -456,12 +456,11 @@ class Fase15Test
         $this->assert(str_contains($html, '80mm'), "HTML configurado com largura de 80mm");
         $this->assert(str_contains($html, $dadosRecarga['responsavel_nome']), "HTML exibe nome do titular");
 
-        // 2. Gerar Comprovante PDF binário puro de 80mm
-        $pdf = $this->pdfService->gerarComprovanteRecargaDinheiroPdf($dadosRecarga);
-        $this->assert(!empty($pdf), "Comprovante PDF binário de 80mm gerado");
-        $this->assert(str_starts_with($pdf, '%PDF-'), "PDF possui cabeçalho válido %PDF-");
-        $this->assert(str_contains($pdf, '226.77') || str_contains($pdf, '%%EOF'), "PDF dimensionado na largura de bobina de 80mm com precisão milimétrica");
-        $this->assert(str_contains($pdf, '%%EOF'), "PDF possui delimitador de fim de arquivo %%EOF");
+        // 2. Validar Print to PDF nativo 80mm (Hostnet Compatible)
+        $htmlPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(!method_exists(PdfService::class, 'gerarComprovanteRecargaDinheiroPdf'), "Gerador binário de comprovante 80mm removido na Fase 29");
+        $this->assert(str_contains($htmlPrint, '80mm'), "Largura de bobina térmica 80mm presente no CSS");
+        $this->assert(str_contains($htmlPrint, '@media print') && str_contains($htmlPrint, 'window.print()'), "Comprovante 80mm pronto para Print to PDF nativo");
     }
 
     /**
@@ -486,11 +485,10 @@ class Fase15Test
         $this->assert(stripos($htmlA4, 'Fechamento de Caixa') !== false, "HTML A4 contém cabeçalho oficial");
         $this->assert(str_contains($htmlA4, 'Operador de Caixa') && str_contains($htmlA4, 'Gerência'), "HTML A4 possui área de assinaturas do operador e gerente");
 
-        // 2. Gerar Espelho A4 em PDF binário
-        $pdfA4 = $this->pdfService->gerarEspelhoFechamentoCaixaPdf($sessao, $totais);
-        $this->assert(!empty($pdfA4), "Espelho A4 em PDF binário gerado com sucesso");
-        $this->assert(str_starts_with($pdfA4, '%PDF-'), "PDF A4 possui cabeçalho válido %PDF-");
-        $this->assert(str_contains($pdfA4, '595.28 841.89') || str_contains($pdfA4, '%%EOF'), "PDF dimensionado estritamente no padrão A4 oficial");
+        // 2. Validar Espelho A4 para Print to PDF nativo
+        $htmlA4Print = PdfService::injetarAutoPrint($htmlA4);
+        $this->assert(!method_exists(PdfService::class, 'gerarEspelhoFechamentoCaixaPdf'), "Gerador binário A4 de caixa removido na Fase 29");
+        $this->assert(str_contains($htmlA4Print, '@media print') && str_contains($htmlA4Print, 'window.print()'), "Espelho A4 dimensionado para Print to PDF nativo no navegador");
     }
 
     /**

@@ -557,11 +557,11 @@ class Fase13Test
         $this->assert(str_contains($html, 'Lucas Ferreira'), "HTML identifica o cliente aluno");
         $this->assert(str_contains($html, '80mm'), "HTML configurado com folha térmica de 80mm");
 
-        // Geração PDF
-        $pdfBin = PdfService::gerarComprovanteVendaBalcaoPdf($vendaMock);
-        $this->assert(!empty($pdfBin), "Conteúdo binário do PDF gerado");
-        $this->assert(str_starts_with($pdfBin, '%PDF-1.4'), "Assinatura do arquivo é um PDF 1.4 válido");
-        $this->assert(str_contains($pdfBin, '%%EOF'), "PDF contém marcador de encerramento %%EOF");
+        // Impressão nativa Print to PDF (substitui PDF binário removido na Fase 29)
+        $htmlAutoPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(!method_exists(PdfService::class, 'gerarComprovanteVendaBalcaoPdf'), "Gerador binário legado removido em favor de Print to PDF nativo");
+        $this->assert(str_contains($htmlAutoPrint, '@media print'), "Folha de estilo @media print presente no comprovante 80mm");
+        $this->assert(str_contains($htmlAutoPrint, 'window.print()'), "Gatilho nativo window.print() presente no comprovante 80mm");
     }
 }
 

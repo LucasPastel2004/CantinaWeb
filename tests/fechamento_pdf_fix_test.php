@@ -91,21 +91,14 @@ class FechamentoPdfFixTest
         // Simula chamada via query string ?id=X
         $_GET['id'] = $this->sessaoId;
         
-        // Testa buffer de saída de fechamentoPdf
-        ob_start();
-        try {
-            // Chamamos espelhoPdf diretamente ou fechamentoPdf
-            // Como ambos enviam header e exit, capturamos antes de disparar o exit se possível,
-            // ou testamos via reflection / simulação dos dados.
-            $sessao = SessaoCaixa::buscarPorId($this->sessaoId);
-            $pdf = \App\Services\PdfService::gerarEspelhoFechamentoCaixaPdf($sessao);
-        } finally {
-            ob_end_clean();
-        }
+        // Testa geração do espelho HTML oficial Print to PDF (substitui PDF binário legado)
+        $sessao = SessaoCaixa::buscarPorId($this->sessaoId);
+        $htmlPrint = \App\Services\PdfService::injetarAutoPrint(\App\Services\PdfService::gerarEspelhoFechamentoCaixaHtml($sessao));
 
-        $this->assert(str_starts_with($pdf, '%PDF-1.4'), "PDF binário gerado começa com %PDF-1.4");
-        $this->assert(str_contains($pdf, '%%EOF'), "PDF binário contém marcador %%EOF");
-        $this->assert(strlen($pdf) > 20000, "PDF oficial contém todas as tabelas e dados renderizados via Chromium (" . strlen($pdf) . " bytes)");
+        $this->assert(!method_exists(\App\Services\PdfService::class, 'gerarEspelhoFechamentoCaixaPdf'), "Gerador PDF binário legado removido na Fase 29");
+        $this->assert(str_contains($htmlPrint, '@media print'), "Espelho HTML oficial contém regras @media print A4");
+        $this->assert(str_contains($htmlPrint, 'window.print()'), "Espelho HTML oficial aciona Print to PDF nativo");
+        $this->assert(strlen($htmlPrint) > 5000, "Espelho HTML oficial contém todas as tabelas e dados renderizados (" . strlen($htmlPrint) . " bytes)");
     }
 
     private function testarHtmlEspelhoEBotaoFechar(): void

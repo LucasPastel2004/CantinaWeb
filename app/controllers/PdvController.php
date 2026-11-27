@@ -524,7 +524,7 @@ class PdvController extends Controller
     }
 
     /**
-     * Emissão em PDF binário do comprovante térmico de 80mm
+     * Emissão do comprovante térmico de 80mm via Print to PDF nativo
      */
     public function comprovantePdf(mixed $params): void
     {
@@ -537,11 +537,18 @@ class PdvController extends Controller
             return;
         }
 
-        $pdfBin = PdfService::gerarComprovanteVendaBalcaoPdf($venda);
+        $html = PdfService::gerarEspelhoComprovanteVendaBalcaoHtml($venda);
+        $html = PdfService::injetarAutoPrint($html);
 
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="comprovante_venda_' . $id . '.pdf"');
-        header('Content-Length: ' . strlen($pdfBin));
-        echo $pdfBin;
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+        }
+
+        echo $html;
+        if (!defined('CANTINA_TEST_MODE')) {
+            exit;
+        }
     }
 }

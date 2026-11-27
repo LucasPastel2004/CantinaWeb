@@ -116,9 +116,9 @@ class Fase8Test
         // Cria arquivo CSV temporário de teste
         $testeCsv = $tempDir . '/teste_previa_' . uniqid() . '.csv';
         $conteudo = "nome_responsavel;cpf_responsavel;whatsapp;matricula;nome_aluno;serie;turma;turno;alergias\r\n";
-        $conteudo .= "Responsável Válido 1;11122233344;(11) 98888-1111;MAT-TEST-001;Aluno Válido 1;6º Ano;6º Ano A;matutino;Lactose\r\n";
+        $conteudo .= "Responsável Válido 1;52998224725;(11) 98888-1111;MAT-TEST-001;Aluno Válido 1;6º Ano;6º Ano A;matutino;Lactose\r\n";
         $conteudo .= "Responsável Inválido 2;123;(11) 98888-2222;MAT-TEST-002;Aluno Inválido 2;6º Ano;6º Ano A;matutino;\r\n"; // CPF inválido
-        $conteudo .= "Responsável Válido 3;33344455566;(11) 98888-3333;MAT-TEST-001;Aluno Duplicado;6º Ano;6º Ano A;matutino;\r\n"; // Matrícula duplicada no arquivo
+        $conteudo .= "Responsável Válido 3;15350946056;(11) 98888-3333;MAT-TEST-001;Aluno Duplicado;6º Ano;6º Ano A;matutino;\r\n"; // Matrícula duplicada no arquivo
 
         file_put_contents($testeCsv, $conteudo);
 
@@ -146,9 +146,23 @@ class Fase8Test
         $tempDir = dirname(__DIR__) . '/storage/uploads/private';
         $testeCsv = $tempDir . '/teste_import_' . uniqid() . '.csv';
 
+        $gerarCpfValido = static function (string $prefixo): string {
+            do {
+                $base = $prefixo . sprintf('%06d', random_int(1, 999999));
+            } while (count(array_unique(str_split($base))) === 1);
+            for ($t = 9; $t < 11; $t++) {
+                $soma = 0;
+                for ($c = 0; $c < $t; $c++) {
+                    $soma += (int)$base[$c] * (($t + 1) - $c);
+                }
+                $d = ((10 * $soma) % 11) % 10;
+                $base .= (string)$d;
+            }
+            return $base;
+        };
         $sufixo = random_int(1000, 9999);
-        $cpfResp1 = "888" . sprintf('%06d', random_int(1, 999999)) . "11";
-        $cpfResp2 = "777" . sprintf('%06d', random_int(1, 999999)) . "22";
+        $cpfResp1 = $gerarCpfValido('888');
+        $cpfResp2 = $gerarCpfValido('777');
         $matAluno1 = "MAT-IMP-" . $sufixo . "-A";
         $matAluno2 = "MAT-IMP-" . $sufixo . "-B";
         $matAluno3 = "MAT-IMP-" . $sufixo . "-C";
@@ -197,8 +211,22 @@ class Fase8Test
         $tempDir = dirname(__DIR__) . '/storage/uploads/private';
         $testeCsv = $tempDir . '/teste_reimport_' . uniqid() . '.csv';
 
+        $gerarCpfValido = static function (string $prefixo): string {
+            do {
+                $base = $prefixo . sprintf('%06d', random_int(1, 999999));
+            } while (count(array_unique(str_split($base))) === 1);
+            for ($t = 9; $t < 11; $t++) {
+                $soma = 0;
+                for ($c = 0; $c < $t; $c++) {
+                    $soma += (int)$base[$c] * (($t + 1) - $c);
+                }
+                $d = ((10 * $soma) % 11) % 10;
+                $base .= (string)$d;
+            }
+            return $base;
+        };
         $sufixo = random_int(1000, 9999);
-        $cpfResp = "666" . sprintf('%06d', random_int(1, 999999)) . "33";
+        $cpfResp = $gerarCpfValido('666');
         $matAluno = "MAT-PRESERV-" . $sufixo;
 
         // 1. Cria manualmente o responsável com saldo R$ 75,50 e senha criptografada

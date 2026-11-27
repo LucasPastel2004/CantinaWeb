@@ -366,7 +366,7 @@ class CaixaController extends Controller
                     'transacao_id'       => $resultado['transacao_id'],
                     'forma_pagamento'    => $resultado['forma_pagamento'],
                     'comprovante_url'    => '/operacional/caixa/comprovante-recarga/' . $resultado['transacao_id'],
-                    'comprovante_pdf'    => '/operacional/caixa/comprovante-recarga/' . $resultado['transacao_id'] . '/pdf',
+                    'comprovante_pdf'    => '/operacional/caixa/comprovante-recarga/' . $resultado['transacao_id'] . '?autoprint=1',
                     'responsavel_nome'   => $resultado['responsavel_nome'],
                     'valor_creditado'    => $resultado['valor'],
                     'novo_saldo'         => $resultado['saldo_resultante'],
@@ -492,7 +492,7 @@ class CaixaController extends Controller
     }
 
     /**
-     * Emissão de PDF binário (80mm) de Comprovante Térmico de Recarga em Dinheiro
+     * Emissão do comprovante térmico (80mm) de Recarga em Dinheiro/Pix via Print to PDF nativo
      */
     public function comprovanteRecargaPdf(array $params): void
     {
@@ -502,19 +502,24 @@ class CaixaController extends Controller
         if (!$dados) {
             http_response_code(404);
             echo "Recarga em dinheiro #{$transacaoId} não encontrada.";
-            exit;
+            if (!defined('CANTINA_TEST_MODE')) {
+                exit;
+            }
+            return;
         }
 
-        $pdfBinary = PdfService::gerarComprovanteRecargaDinheiroPdf($dados);
-        $filename = "recarga_{$transacaoId}_" . date('Ymd_His') . ".pdf";
+        $html = PdfService::gerarComprovanteRecargaDinheiroHtml($dados);
+        $html = PdfService::injetarAutoPrint($html);
 
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="' . $filename . '"');
-        header('Content-Length: ' . strlen($pdfBinary));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+        }
 
-        echo $pdfBinary;
-        exit;
+        echo $html;
+        if (!defined('CANTINA_TEST_MODE')) {
+            exit;
+        }
     }
 }

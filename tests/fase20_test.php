@@ -95,8 +95,8 @@ class Fase20Test
 
         $this->assert($linhas < 1200, "PdfService reduzido de ~5.750 linhas para {$linhas} linhas (< 1.200).");
         $this->assert(str_contains($content, 'renderView'), "Método renderView presente para compilação de views HTML.");
-        $this->assert(str_contains($content, 'htmlToPdf'), "Método htmlToPdf presente para compatibilidade e contingência.");
-        $this->assert(str_contains($content, 'montarPdfEstruturado'), "Gerador canônico de contingência estruturado implementado.");
+        $this->assert(str_contains($content, 'injetarAutoPrint'), "Método injetarAutoPrint presente para emissão nativa Print to PDF.");
+        $this->assert(!str_contains($content, 'function htmlToPdf') && !str_contains($content, 'function montarPdfEstruturado'), "Compilador binário legado e stubs Gotenberg removidos na Fase 29.");
         $this->assert(str_contains($content, 'getLogoDataUri'), "Método getLogoDataUri implementado para embutir logotipo local.");
     }
 
@@ -258,11 +258,9 @@ class Fase20Test
         $this->assert(!str_contains($html, 'Crédito'), "Resumo do caixa NÃO contém menção a 'Crédito'.");
         $this->assert(!str_contains($html, 'Débito'), "Resumo do caixa NÃO contém menção a 'Débito'.");
 
-        // Gera o PDF
-        $pdf = PdfService::gerarRelatorioFechamentoCaixaPdf($dadosMock['sessao'], $dadosMock);
-        $this->assert(!empty($pdf), "PDF do Fechamento de Caixa gerado com sucesso.");
-        $this->assert(str_starts_with($pdf, '%PDF-1.4'), "Cabeçalho PDF 1.4 válido.");
-        $this->assert(str_ends_with(trim($pdf), '%%EOF'), "Finalizador %%EOF íntegro.");
+        // Verifica emissão nativa Print to PDF
+        $htmlPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(str_contains($htmlPrint, '@media print') && str_contains($htmlPrint, 'window.print()'), "Espelho de Fechamento de Caixa configurado para Print to PDF nativo.");
     }
 
     /**
@@ -299,8 +297,8 @@ class Fase20Test
         $this->assert(str_contains($html, 'Relatório de Corte') || str_contains($html, 'Consolidação de Compra'), "Título de Corte do Turno presente no HTML.");
         $this->assert(str_contains($html, 'Mini Pizza Mussarela'), "Item de fornecedor listado.");
 
-        $pdf = PdfService::gerarRelatorioCortePdf($dadosCorte);
-        $this->assert(!empty($pdf) && str_starts_with($pdf, '%PDF-1.4'), "PDF de Corte 1.4 gerado com sucesso.");
+        $htmlCortePrint = PdfService::injetarAutoPrint($html);
+        $this->assert(str_contains($htmlCortePrint, 'window.print()') && str_contains($htmlCortePrint, '@media print'), "Relatório de Corte pronto para Print to PDF nativo.");
     }
 
     /**
@@ -330,8 +328,8 @@ class Fase20Test
         $this->assert(str_contains($html, 'Bernardo Souza'), "Nome do aluno presente no ticket.");
         $this->assert(str_contains($html, '80mm') || str_contains($html, '76mm'), "CSS ajustado para bobina térmica.");
 
-        $pdf = PdfService::gerarTicketsLotePdf($tickets);
-        $this->assert(!empty($pdf) && str_starts_with($pdf, '%PDF-1.4'), "PDF de tickets gerado com sucesso.");
+        $htmlTicketsPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(str_contains($htmlTicketsPrint, 'window.print()') && str_contains($htmlTicketsPrint, '@media print'), "Tickets 80mm configurados para Print to PDF nativo.");
     }
 
     /**
@@ -369,8 +367,8 @@ class Fase20Test
         $this->assert(str_contains($html, 'Comprovante de Venda'), "Título de cupom balcão presente.");
         $this->assert(str_contains($html, 'Coxinha com Catupiry'), "Item consumido presente no cupom.");
 
-        $pdf = PdfService::gerarComprovanteVendaBalcaoPdf($venda);
-        $this->assert(!empty($pdf) && str_starts_with($pdf, '%PDF-1.4'), "PDF térmico de venda gerado com sucesso.");
+        $htmlVendaPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(str_contains($htmlVendaPrint, 'window.print()') && str_contains($htmlVendaPrint, '@media print'), "Cupom balcão 80mm configurado para Print to PDF nativo.");
     }
 
     /**
@@ -399,8 +397,8 @@ class Fase20Test
         $this->assert(str_contains($html, 'Comprovante de Recarga'), "Título do comprovante de recarga presente.");
         $this->assert(str_contains($html, 'Gabriel Pereira'), "Nome do aluno vinculado presente.");
 
-        $pdf = PdfService::gerarComprovanteRecargaDinheiroPdf($transacao);
-        $this->assert(!empty($pdf) && str_starts_with($pdf, '%PDF-1.4'), "PDF do comprovante de recarga gerado.");
+        $htmlRecargaPrint = PdfService::injetarAutoPrint($html);
+        $this->assert(str_contains($htmlRecargaPrint, 'window.print()') && str_contains($htmlRecargaPrint, '@media print'), "Comprovante de recarga configurado para Print to PDF nativo.");
     }
 
     /**
@@ -432,8 +430,8 @@ class Fase20Test
         $htmlGeral = PdfService::renderView('relatorios/desconto_folha_pdf', ['dados' => $dadosGeral]);
         $this->assert(str_contains($htmlGeral, 'Desconto em Folha'), "View de desconto em folha consolidado renderizada.");
 
-        $pdfGeral = PdfService::gerarRelatorioDescontoFolhaPdf($dadosGeral);
-        $this->assert(!empty($pdfGeral) && str_starts_with($pdfGeral, '%PDF-1.4'), "PDF de desconto em folha geral gerado.");
+        $htmlGeralPrint = PdfService::injetarAutoPrint($htmlGeral);
+        $this->assert(str_contains($htmlGeralPrint, 'window.print()') && str_contains($htmlGeralPrint, '@media print'), "Desconto em folha geral configurado para Print to PDF nativo.");
 
         $dadosIndividual = [
             'colaborador' => [
@@ -464,8 +462,8 @@ class Fase20Test
         $this->assert(str_contains($htmlIndiv, 'Demonstrativo Individual'), "Título formal na barra de ação do individual presente.");
         $this->assert(str_contains($htmlIndiv, 'Assinatura') || str_contains($htmlIndiv, 'Ciente do Consumo'), "Termo de ciência ou assinatura do colaborador presente.");
 
-        $pdfIndiv = PdfService::gerarRelatorioDescontoFolhaIndividualPdf($dadosIndividual);
-        $this->assert(!empty($pdfIndiv) && str_starts_with($pdfIndiv, '%PDF-1.4'), "PDF individual gerado com sucesso.");
+        $htmlIndivPrint = PdfService::injetarAutoPrint($htmlIndiv);
+        $this->assert(str_contains($htmlIndivPrint, 'window.print()') && str_contains($htmlIndivPrint, '@media print'), "Demonstrativo individual configurado para Print to PDF nativo.");
     }
 
     /**
@@ -490,8 +488,8 @@ class Fase20Test
         ];
         $htmlMed = PdfService::renderView('relatorios/med_negativados_pdf', ['dados' => $dadosMed]);
         $this->assert(str_contains($htmlMed, 'Saldo Devedor') || str_contains($htmlMed, 'MED'), "Relatório de MED renderizado com sucesso.");
-        $pdfMed = PdfService::gerarRelatorioMedNegativadosPdf($dadosMed);
-        $this->assert(!empty($pdfMed) && str_starts_with($pdfMed, '%PDF-1.4'), "PDF de MED gerado.");
+        $htmlMedPrint = PdfService::injetarAutoPrint($htmlMed);
+        $this->assert(str_contains($htmlMedPrint, 'window.print()') && str_contains($htmlMedPrint, '@media print'), "Relatório de MED configurado para Print to PDF nativo.");
 
         // Vendas por Alimento
         $dadosAlimento = [
@@ -510,8 +508,8 @@ class Fase20Test
         ];
         $htmlAlimento = PdfService::renderView('relatorios/vendas_alimento_pdf', ['dados' => $dadosAlimento]);
         $this->assert(str_contains($htmlAlimento, 'Vendas por Alimento') || str_contains($htmlAlimento, 'Vendas da Cantina por Alimento'), "Relatório de Alimento renderizado.");
-        $pdfAlimento = PdfService::gerarRelatorioVendasAlimentoPdf($dadosAlimento);
-        $this->assert(!empty($pdfAlimento) && str_starts_with($pdfAlimento, '%PDF-1.4'), "PDF de Alimento gerado.");
+        $htmlAlimentoPrint = PdfService::injetarAutoPrint($htmlAlimento);
+        $this->assert(str_contains($htmlAlimentoPrint, 'window.print()') && str_contains($htmlAlimentoPrint, '@media print'), "Relatório de Alimento configurado para Print to PDF nativo.");
 
         // Extrato do Aluno
         $dadosExtrato = [
@@ -533,8 +531,8 @@ class Fase20Test
         ];
         $htmlExtrato = PdfService::renderView('relatorios/extrato_aluno_pdf', ['dados' => $dadosExtrato]);
         $this->assert(str_contains($htmlExtrato, 'Extrato Analítico de Consumo'), "Extrato do Aluno renderizado.");
-        $pdfExtrato = PdfService::gerarExtratoAlunoPdf($dadosExtrato);
-        $this->assert(!empty($pdfExtrato) && str_starts_with($pdfExtrato, '%PDF-1.4'), "PDF de Extrato do Aluno gerado.");
+        $htmlExtratoPrint = PdfService::injetarAutoPrint($htmlExtrato);
+        $this->assert(str_contains($htmlExtratoPrint, 'window.print()') && str_contains($htmlExtratoPrint, '@media print'), "Extrato do Aluno configurado para Print to PDF nativo.");
     }
 }
 

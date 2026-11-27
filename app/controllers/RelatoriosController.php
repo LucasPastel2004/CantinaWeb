@@ -854,7 +854,7 @@ class RelatoriosController extends Controller
     {
         $pdo = \App\Core\Model::getPdo();
 
-        // 1. Localiza Aluno com Turma e Responsável
+        // 1. Localiza Aluno com Turma e Conta Familiar (Titular)
         $sqlAluno = "
             SELECT 
                 a.*,
@@ -864,10 +864,12 @@ class RelatoriosController extends Controller
                 r.nome AS responsavel_nome,
                 r.cpf AS responsavel_cpf,
                 r.whatsapp AS responsavel_whatsapp,
-                r.saldo_atual AS responsavel_saldo
+                COALESCE(r.titular_id, r.id) AS conta_familiar_id,
+                COALESCE(rt.saldo_atual, r.saldo_atual, 0.00) AS responsavel_saldo
             FROM alunos a
             LEFT JOIN turmas t ON t.id = a.turma_id
             LEFT JOIN responsaveis r ON r.id = a.responsavel_id
+            LEFT JOIN responsaveis rt ON rt.id = r.titular_id
             WHERE a.id = :id
         ";
         $stmtA = $pdo->prepare($sqlAluno);
@@ -878,41 +880,147 @@ class RelatoriosController extends Controller
             return null;
         }
 
-        $respId = (int)($aluno['responsavel_id'] ?? 0);
+        $respId = (int)($aluno['conta_familiar_id'] ?? $aluno['responsavel_id'] ?? 0);
         $saldoAtual = (float)($aluno['responsavel_saldo'] ?? 0.0);
 
-        // 2. Itens individuais de Pedidos Online Agendados / Entregues
-        $sqlPedidos = "
-            SELECT 
-                ip.id AS item_id,
-                p.id AS referencia_id,
-                p.data_consumo,
-                p.created_at,
-                COALESCE(NULLIF(TRIM(pr.descricao), ''), 'Item Sem Descrição') AS produto_nome,
-                ip.quantidade,
-                ip.preco_unitario,
-                ip.subtotal AS valor_total,
-                'Saldo' AS forma_pagamento,
-                'consumo' AS tipo,
-                p.status,
-                'Agendamento Online' AS canal
-            FROM pedidos p
-            INNER JOIN itens_pedido ip ON ip.pedido_id = p.id
-            INNER JOIN produtos pr ON pr.id = ip.produto_id
-            WHERE p.aluno_id = :aluno_id
-              AND p.status IN ('agendado', 'editado', 'entregue')
-              AND p.data_consumo BETWEEN :data_ini AND :data_fim
-        ";
-        $stmtPed = $pdo->prepare($sqlPedidos);
-        $stmtPed->execute([
-            'aluno_id' => $alunoId,
-            'data_ini' => $dataInicio,
-            'data_fim' => $dataFim
-        ]);
-        $pedidos = $stmtPed->fetchAll(\PDO::FETCH_ASSOC);
+        $stmtDepCount = $pdo->prepare("
+            SELECT COUNT(DISTINCT a.id)
+            FROM alunos a
+            LEFT JOIN responsaveis r ON r.id = a.responsavel_id
+            WHERE a.deleted_at IS NULL
+              AND (a.responsavel_id = :cf1 OR r.titular_id = :cf2)
+        ");
+        $stmtDepCount->execute(['cf1' => $respId, 'cf2' => $respId]);
+        $qtdDependentesFamilia = (int)$stmtDepCount->fetchColumn();
+        $carteiraCompartilhada = ($qtdDependentesFamilia > 1);
 
-        // 3. Itens individuais de Vendas de Balcão (PDV)
-        $sqlBalcao = "
+        // 2. Ledger canônico da carteira familiar (transacoes_carteira) no período
+        $sqlLedger = "
+            SELECT 
+                tc.*,
+                a_tx.nome AS tx_aluno_nome
+            FROM transacoes_carteira tc
+            LEFT JOIN alunos a_tx ON a_tx.id = tc.aluno_id
+            WHERE tc.responsavel_id = :resp_id
+              AND DATE(tc.created_at) BETWEEN :data_ini AND :data_fim
+            ORDER BY tc.created_at ASC, tc.id ASC
+        ";
+        $stmtLed = $pdo->prepare($sqlLedger);
+        $stmtLed->execute([
+            'resp_id'  => $respId,
+            'data_ini' => $dataInicio,
+            'data_fim' => $dataFim,
+        ]);
+        $transacoesLedger = $stmtLed->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+
+        // Pré-carrega em lote os itens de pedidos e vendas balcão referenciados pelo aluno
+        $codigosPedidosRef = [];
+        $idsVendasRef = [];
+        foreach ($transacoesLedger as $tc) {
+            $txAlunoId = !empty($tc['aluno_id']) ? (int)$tc['aluno_id'] : 0;
+            if ($txAlunoId !== $alunoId) {
+                continue;
+            }
+            $ref = trim((string)($tc['referencia_id'] ?? ''));
+            if ($ref === '') {
+                continue;
+            }
+            if ($tc['tipo_transacao'] === 'debito_pedido') {
+                $codigosPedidosRef[] = $ref;
+            } elseif ($tc['tipo_transacao'] === 'debito_balcao' && preg_match('/^PDV-(\d+)$/', $ref, $mPdv)) {
+                $idsVendasRef[] = (int)$mPdv[1];
+            }
+        }
+
+        $mapaPedidosPorCodigo = [];
+        $codigosPedidosRef = array_values(array_unique($codigosPedidosRef));
+        if (!empty($codigosPedidosRef)) {
+            $phPed = implode(',', array_fill(0, count($codigosPedidosRef), '?'));
+            $stmtPed = $pdo->prepare("
+                SELECT 
+                    p.id AS pedido_id,
+                    p.codigo_pedido,
+                    p.data_consumo,
+                    p.status AS pedido_status,
+                    p.valor_total AS pedido_valor_total,
+                    ip.id AS item_id,
+                    ip.quantidade,
+                    ip.preco_unitario,
+                    ip.subtotal,
+                    COALESCE(NULLIF(TRIM(pr.descricao), ''), 'Item Sem Descrição') AS produto_nome
+                FROM pedidos p
+                INNER JOIN itens_pedido ip ON ip.pedido_id = p.id
+                INNER JOIN produtos pr ON pr.id = ip.produto_id
+                WHERE p.aluno_id = ?
+                  AND p.codigo_pedido IN ({$phPed})
+                ORDER BY ip.id ASC
+            ");
+            $stmtPed->execute(array_merge([$alunoId], $codigosPedidosRef));
+            foreach ($stmtPed->fetchAll(\PDO::FETCH_ASSOC) as $rowPed) {
+                $cod = (string)$rowPed['codigo_pedido'];
+                if (!isset($mapaPedidosPorCodigo[$cod])) {
+                    $mapaPedidosPorCodigo[$cod] = [
+                        'pedido_id'   => (int)$rowPed['pedido_id'],
+                        'data_consumo'=> $rowPed['data_consumo'],
+                        'status'      => $rowPed['pedido_status'],
+                        'valor_total' => (float)$rowPed['pedido_valor_total'],
+                        'itens'       => [],
+                        'soma_itens'  => 0.0,
+                        'expandido'   => false,
+                    ];
+                }
+                $mapaPedidosPorCodigo[$cod]['itens'][] = $rowPed;
+                $mapaPedidosPorCodigo[$cod]['soma_itens'] = round(
+                    $mapaPedidosPorCodigo[$cod]['soma_itens'] + (float)$rowPed['subtotal'],
+                    2
+                );
+            }
+        }
+
+        $mapaVendasPorId = [];
+        $idsVendasRef = array_values(array_unique(array_filter($idsVendasRef)));
+        if (!empty($idsVendasRef)) {
+            $phVb = implode(',', array_fill(0, count($idsVendasRef), '?'));
+            $stmtVb = $pdo->prepare("
+                SELECT 
+                    vb.id AS venda_id,
+                    vb.status AS venda_status,
+                    vb.valor_total AS venda_valor_total,
+                    ivb.id AS item_id,
+                    ivb.quantidade,
+                    ivb.preco_unitario,
+                    ivb.subtotal,
+                    COALESCE(NULLIF(TRIM(pr.descricao), ''), 'Item Sem Descrição') AS produto_nome
+                FROM vendas_balcao vb
+                INNER JOIN itens_venda_balcao ivb ON ivb.venda_balcao_id = vb.id
+                INNER JOIN produtos pr ON pr.id = ivb.produto_id
+                WHERE vb.aluno_id = ?
+                  AND vb.id IN ({$phVb})
+                ORDER BY ivb.id ASC
+            ");
+            $stmtVb->execute(array_merge([$alunoId], $idsVendasRef));
+            foreach ($stmtVb->fetchAll(\PDO::FETCH_ASSOC) as $rowVb) {
+                $vid = (int)$rowVb['venda_id'];
+                if (!isset($mapaVendasPorId[$vid])) {
+                    $mapaVendasPorId[$vid] = [
+                        'venda_id'   => $vid,
+                        'status'     => $rowVb['venda_status'] ?? 'concluida',
+                        'valor_total'=> (float)$rowVb['venda_valor_total'],
+                        'itens'      => [],
+                        'soma_itens' => 0.0,
+                        'expandido'  => false,
+                    ];
+                }
+                $mapaVendasPorId[$vid]['itens'][] = $rowVb;
+                $mapaVendasPorId[$vid]['soma_itens'] = round(
+                    $mapaVendasPorId[$vid]['soma_itens'] + (float)$rowVb['subtotal'],
+                    2
+                );
+            }
+        }
+
+        // 3. Vendas presenciais no balcão pagas fora da carteira (Dinheiro ou Pix) para o aluno
+        $sqlBalcaoDireto = "
             SELECT 
                 ivb.id AS item_id,
                 vb.id AS referencia_id,
@@ -924,84 +1032,34 @@ class RelatoriosController extends Controller
                 ivb.subtotal AS valor_total,
                 CASE 
                     WHEN vb.forma_pagamento = 'dinheiro' THEN 'Dinheiro'
-                    WHEN vb.forma_pagamento = 'pix_balcao' THEN 'Pix'
+                    WHEN vb.forma_pagamento IN ('pix', 'pix_balcao') THEN 'Pix'
                     ELSE 'Saldo'
                 END AS forma_pagamento,
                 'consumo' AS tipo,
-                'concluida' AS status,
+                COALESCE(vb.status, 'concluida') AS status,
                 'PDV Balcão' AS canal
             FROM vendas_balcao vb
             INNER JOIN itens_venda_balcao ivb ON ivb.venda_balcao_id = vb.id
             INNER JOIN produtos pr ON pr.id = ivb.produto_id
             WHERE vb.aluno_id = :aluno_id
+              AND vb.forma_pagamento IN ('dinheiro', 'pix', 'pix_balcao')
               AND (vb.status IS NULL OR vb.status = 'concluida')
               AND DATE(vb.created_at) BETWEEN :data_ini AND :data_fim
+            ORDER BY vb.created_at ASC, ivb.id ASC
         ";
-        $stmtBal = $pdo->prepare($sqlBalcao);
-        $stmtBal->execute([
+        $stmtBalDir = $pdo->prepare($sqlBalcaoDireto);
+        $stmtBalDir->execute([
             'aluno_id' => $alunoId,
             'data_ini' => $dataInicio,
-            'data_fim' => $dataFim
+            'data_fim' => $dataFim,
         ]);
-        $balcao = $stmtBal->fetchAll(\PDO::FETCH_ASSOC);
+        $balcaoDireto = $stmtBalDir->fetchAll(\PDO::FETCH_ASSOC) ?: [];
 
-        // 4. Recargas e Créditos da Carteira no Período
-        $sqlRecargas = "
-            SELECT 
-                tc.id AS referencia_id,
-                DATE(tc.created_at) AS data_consumo,
-                tc.created_at,
-                CASE 
-                    WHEN tc.tipo_transacao IN ('recarga_pix', 'recarga_dinheiro') THEN 'Recarga'
-                    WHEN tc.tipo_transacao = 'estorno_cancelamento' THEN 'Estorno de Cancelamento'
-                    WHEN tc.tipo_transacao = 'estorno_balcao' THEN 'Estorno de Balcão'
-                    ELSE 'Ajuste de Saldo'
-                END AS produto_nome,
-                '~' AS quantidade,
-                '~' AS preco_unitario,
-                tc.valor AS valor_total,
-                CASE 
-                    WHEN tc.tipo_transacao = 'recarga_pix' THEN 'Pix'
-                    WHEN tc.tipo_transacao = 'recarga_dinheiro' THEN 'Dinheiro'
-                    WHEN tc.tipo_transacao LIKE '%estorno%' THEN 'Estorno'
-                    ELSE 'Saldo'
-                END AS forma_pagamento,
-                'recarga' AS tipo,
-                'concluida' AS status,
-                'Carteira Familiar' AS canal,
-                tc.tipo_transacao,
-                tc.descricao AS transacao_desc
-            FROM transacoes_carteira tc
-            WHERE (tc.aluno_id = :aluno_id OR tc.responsavel_id = :resp_id)
-              AND tc.tipo_transacao IN ('recarga_pix', 'recarga_dinheiro', 'estorno_cancelamento', 'estorno_balcao', 'ajuste_manual')
-              AND DATE(tc.created_at) BETWEEN :data_ini AND :data_fim
-        ";
-        $stmtRec = $pdo->prepare($sqlRecargas);
-        $stmtRec->execute([
-            'aluno_id' => $alunoId,
-            'resp_id'  => $respId,
-            'data_ini' => $dataInicio,
-            'data_fim' => $dataFim
-        ]);
-        $recargas = $stmtRec->fetchAll(\PDO::FETCH_ASSOC);
-
-        // 5. Mescla todas as movimentações e ordena cronologicamente crescente (ASC)
-        $movimentacoes = array_merge($pedidos, $balcao, $recargas);
-        usort($movimentacoes, function($a, $b) {
-            $cmp = strcmp($a['data_consumo'], $b['data_consumo']);
-            if ($cmp !== 0) return $cmp;
-            // Recargas antes de consumo na mesma data
-            if ($a['tipo'] === 'recarga' && $b['tipo'] !== 'recarga') return -1;
-            if ($b['tipo'] === 'recarga' && $a['tipo'] !== 'recarga') return 1;
-            return strcmp($a['created_at'], $b['created_at']);
-        });
-
-        // 6. Cálculo do Saldo Inicial anterior ao período
+        // 4. Cálculo exato do Saldo Inicial anterior ao período (com base na Conta Familiar)
         $saldoInicial = 0.0;
         if ($saldoApenasPeriodo) {
             $saldoInicial = 0.0;
         } else {
-            // Busca última transação antes da data_inicio
             $sqlSaldoAnt = "
                 SELECT saldo_resultante 
                 FROM transacoes_carteira 
@@ -1013,72 +1071,418 @@ class RelatoriosController extends Controller
             $stmtAnt = $pdo->prepare($sqlSaldoAnt);
             $stmtAnt->execute([
                 'resp_id'     => $respId,
-                'data_ini_ts' => $dataInicio . ' 00:00:00'
+                'data_ini_ts' => $dataInicio . ' 00:00:00',
             ]);
             $rowAnt = $stmtAnt->fetch(\PDO::FETCH_ASSOC);
             if ($rowAnt && isset($rowAnt['saldo_resultante'])) {
                 $saldoInicial = (float)$rowAnt['saldo_resultante'];
             } else {
-                // Cálculo retroativo seguro
-                $sqlMovPosterior = "
-                    SELECT 
-                        COALESCE(SUM(CASE WHEN tipo_transacao IN ('recarga_pix', 'recarga_dinheiro', 'estorno_cancelamento', 'estorno_balcao', 'ajuste_manual') THEN valor ELSE 0 END), 0) AS total_cred,
-                        COALESCE(SUM(CASE WHEN tipo_transacao IN ('debito_pedido', 'debito_contestacao_med') THEN valor ELSE 0 END), 0) AS total_deb
+                $sqlPrimeiraPost = "
+                    SELECT saldo_anterior
                     FROM transacoes_carteira
                     WHERE responsavel_id = :resp_id
                       AND created_at >= :data_ini_ts
+                    ORDER BY created_at ASC, id ASC
+                    LIMIT 1
                 ";
-                $stmtPost = $pdo->prepare($sqlMovPosterior);
-                $stmtPost->execute([
+                $stmtPrim = $pdo->prepare($sqlPrimeiraPost);
+                $stmtPrim->execute([
                     'resp_id'     => $respId,
-                    'data_ini_ts' => $dataInicio . ' 00:00:00'
+                    'data_ini_ts' => $dataInicio . ' 00:00:00',
                 ]);
-                $rowPost = $stmtPost->fetch(\PDO::FETCH_ASSOC);
-                if ($rowPost) {
-                    $saldoInicial = max(0.0, $saldoAtual - (float)$rowPost['total_cred'] + (float)$rowPost['total_deb']);
+                $rowPrim = $stmtPrim->fetch(\PDO::FETCH_ASSOC);
+                if ($rowPrim && isset($rowPrim['saldo_anterior'])) {
+                    $saldoInicial = (float)$rowPrim['saldo_anterior'];
                 } else {
                     $saldoInicial = $saldoAtual;
                 }
             }
         }
 
-        // 7. Cálculo do Saldo Progressivo Linha a Linha e Totais
-        $saldoProg = $saldoInicial;
+        // 5. Mescla cronológica entre ledger da carteira e compras diretas no balcão (Dinheiro/Pix)
+        $eventos = [];
+        $ordemSeq = 0;
+        foreach ($transacoesLedger as $tc) {
+            $eventos[] = [
+                'origem'     => 'ledger',
+                'created_at' => (string)$tc['created_at'],
+                'seq'        => $ordemSeq++,
+                'dados'      => $tc,
+            ];
+        }
+        foreach ($balcaoDireto as $bd) {
+            $eventos[] = [
+                'origem'     => 'balcao_direto',
+                'created_at' => (string)$bd['created_at'],
+                'seq'        => $ordemSeq++,
+                'dados'      => $bd,
+            ];
+        }
+        usort($eventos, function (array $a, array $b): int {
+            $cmp = strcmp($a['created_at'], $b['created_at']);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            return $a['seq'] <=> $b['seq'];
+        });
+
+        // 6. Construção do Saldo Progressivo Linha a Linha (Ledger Canônico) e Totalizadores Reais
+        $saldoProg = round($saldoInicial, 2);
         $totalRecargas = 0.0;
-        $totalGasto = 0.0;
+        $totalGastoBruto = 0.0;
+        $totalEstornosAluno = 0.0;
+        $totalMed = 0.0;
         $totalLanches = 0;
 
         $linhas = [];
-        foreach ($movimentacoes as $m) {
-            $valor = (float)$m['valor_total'];
-            $ehCredito = ($m['tipo'] === 'recarga' || $m['forma_pagamento'] === 'Estorno');
+        $recargasLista = [];
+        $consumoLista = [];
 
-            if ($ehCredito) {
-                $saldoProg += $valor;
-                $totalRecargas += $valor;
-            } else {
-                if ($m['forma_pagamento'] === 'Saldo') {
-                    $saldoProg -= $valor;
-                }
-                $totalGasto += $valor;
-                $totalLanches += (int)($m['quantidade'] ?? 1);
+        $adicionarLinha = function (array $item) use (&$linhas): void {
+            $linhas[] = $item;
+        };
+
+        foreach ($eventos as $ev) {
+            if ($ev['origem'] === 'balcao_direto') {
+                $m = $ev['dados'];
+                $valor = round((float)$m['valor_total'], 2);
+                $qtdItem = (int)($m['quantidade'] ?? 1);
+                $totalGastoBruto = round($totalGastoBruto + $valor, 2);
+                $totalLanches += $qtdItem;
+
+                $linhaBalcao = [
+                    'data'            => $m['data_consumo'],
+                    'data_formatada'  => date('d/m/Y', strtotime($m['data_consumo'])),
+                    'created_at'      => $m['created_at'],
+                    'tipo'            => 'consumo',
+                    'direcao'         => 'neutro',
+                    'afeta_saldo'     => false,
+                    'descricao'       => mb_strtoupper((string)$m['produto_nome'], 'UTF-8'),
+                    'quantidade'      => $qtdItem,
+                    'valor_unitario'  => (float)$m['preco_unitario'],
+                    'valor_total'     => $valor,
+                    'forma_pagamento' => $m['forma_pagamento'],
+                    'saldo'           => $saldoProg,
+                    'canal'           => 'PDV Balcão',
+                    'status'          => $m['status'] ?? 'concluida',
+                ];
+                $adicionarLinha($linhaBalcao);
+                $consumoLista[] = $linhaBalcao;
+                continue;
             }
 
-            $linhas[] = [
-                'data'            => $m['data_consumo'],
-                'data_formatada'  => date('d/m/Y', strtotime($m['data_consumo'])),
-                'created_at'      => $m['created_at'],
-                'tipo'            => $m['tipo'],
-                'descricao'       => mb_strtoupper($m['produto_nome'], 'UTF-8'),
-                'quantidade'      => $m['quantidade'],
-                'valor_unitario'  => $m['preco_unitario'],
-                'valor_total'     => $valor,
-                'forma_pagamento' => $m['forma_pagamento'],
-                'saldo'           => $saldoProg,
-                'canal'           => $m['canal'] ?? 'Cantina Web',
-                'status'          => $m['status'] ?? 'concluida'
-            ];
+            $tc = $ev['dados'];
+            $tipoTx = (string)$tc['tipo_transacao'];
+            $dataTx = substr((string)$tc['created_at'], 0, 10);
+            $dataFmtTx = date('d/m/Y', strtotime($dataTx));
+            $valorAbs = round(abs((float)$tc['valor']), 2);
+            $deltaLedger = round((float)$tc['saldo_resultante'] - (float)$tc['saldo_anterior'], 2);
+            $txAlunoId = !empty($tc['aluno_id']) ? (int)$tc['aluno_id'] : 0;
+            $ehOutroIrmao = ($txAlunoId > 0 && $txAlunoId !== $alunoId);
+            $nomeIrmao = trim((string)($tc['tx_aluno_nome'] ?? 'Dependente'));
+
+            if (in_array($tipoTx, ['recarga_pix', 'recarga_dinheiro'], true)) {
+                $saldoProg = round($saldoProg + $valorAbs, 2);
+                $totalRecargas = round($totalRecargas + $valorAbs, 2);
+                $formaPgto = ($tipoTx === 'recarga_pix') ? 'Pix' : 'Dinheiro';
+
+                $linhaRec = [
+                    'data'            => $dataTx,
+                    'data_formatada'  => $dataFmtTx,
+                    'created_at'      => $tc['created_at'],
+                    'tipo'            => 'recarga',
+                    'direcao'         => 'credito',
+                    'afeta_saldo'     => true,
+                    'descricao'       => 'RECARGA',
+                    'quantidade'      => '~',
+                    'valor_unitario'  => '~',
+                    'valor_total'     => $valorAbs,
+                    'forma_pagamento' => $formaPgto,
+                    'saldo'           => $saldoProg,
+                    'canal'           => 'Carteira Familiar',
+                    'status'          => 'concluida',
+                ];
+                $adicionarLinha($linhaRec);
+                $recargasLista[] = $linhaRec;
+                continue;
+            }
+
+            if ($tipoTx === 'debito_pedido') {
+                if ($ehOutroIrmao) {
+                    $saldoProg = round($saldoProg - $valorAbs, 2);
+                    $adicionarLinha([
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'consumo_compartilhado',
+                        'direcao'         => 'debito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => 'CONSUMO CARTEIRA COMPARTILHADA — ' . mb_strtoupper($nomeIrmao, 'UTF-8'),
+                        'quantidade'      => '~',
+                        'valor_unitario'  => '~',
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Saldo',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Carteira Familiar',
+                        'status'          => 'concluida',
+                    ]);
+                    continue;
+                }
+
+                $refCod = trim((string)($tc['referencia_id'] ?? ''));
+                $pedInfo = ($refCod !== '' && isset($mapaPedidosPorCodigo[$refCod])) ? $mapaPedidosPorCodigo[$refCod] : null;
+                if ($pedInfo && !$pedInfo['expandido'] && abs($pedInfo['soma_itens'] - $valorAbs) <= 0.009) {
+                    $mapaPedidosPorCodigo[$refCod]['expandido'] = true;
+                    $pedStatus = (string)($pedInfo['status'] ?? 'agendado');
+                    $pedAtivo = in_array($pedStatus, ['agendado', 'editado', 'entregue'], true);
+                    $sufixoStatus = !$pedAtivo ? ' (' . mb_strtoupper($pedStatus, 'UTF-8') . ')' : '';
+
+                    foreach ($pedInfo['itens'] as $it) {
+                        $sub = round((float)$it['subtotal'], 2);
+                        $qtdIt = (int)$it['quantidade'];
+                        $saldoProg = round($saldoProg - $sub, 2);
+                        $totalGastoBruto = round($totalGastoBruto + $sub, 2);
+                        if ($pedAtivo) {
+                            $totalLanches += $qtdIt;
+                        }
+                        $linhaPed = [
+                            'data'            => $dataTx,
+                            'data_formatada'  => $dataFmtTx,
+                            'created_at'      => $tc['created_at'],
+                            'tipo'            => 'consumo',
+                            'direcao'         => 'debito',
+                            'afeta_saldo'     => true,
+                            'descricao'       => mb_strtoupper((string)$it['produto_nome'], 'UTF-8') . $sufixoStatus,
+                            'quantidade'      => $qtdIt,
+                            'valor_unitario'  => (float)$it['preco_unitario'],
+                            'valor_total'     => $sub,
+                            'forma_pagamento' => 'Saldo',
+                            'saldo'           => $saldoProg,
+                            'canal'           => 'Agendamento Online',
+                            'status'          => $pedStatus,
+                        ];
+                        $adicionarLinha($linhaPed);
+                        $consumoLista[] = $linhaPed;
+                    }
+                } else {
+                    $saldoProg = round($saldoProg - $valorAbs, 2);
+                    $totalGastoBruto = round($totalGastoBruto + $valorAbs, 2);
+                    $descTx = trim((string)($tc['descricao'] ?? 'AGENDAMENTO DE LANCHE'));
+                    $linhaPed = [
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'consumo',
+                        'direcao'         => 'debito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => mb_strtoupper($descTx !== '' ? $descTx : 'AGENDAMENTO DE LANCHE', 'UTF-8'),
+                        'quantidade'      => 1,
+                        'valor_unitario'  => $valorAbs,
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Saldo',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Agendamento Online',
+                        'status'          => $pedInfo['status'] ?? 'concluida',
+                    ];
+                    $adicionarLinha($linhaPed);
+                    $consumoLista[] = $linhaPed;
+                }
+                continue;
+            }
+
+            if ($tipoTx === 'debito_balcao') {
+                if ($ehOutroIrmao) {
+                    $saldoProg = round($saldoProg - $valorAbs, 2);
+                    $adicionarLinha([
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'consumo_compartilhado',
+                        'direcao'         => 'debito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => 'CONSUMO BALCÃO COMPARTILHADO — ' . mb_strtoupper($nomeIrmao, 'UTF-8'),
+                        'quantidade'      => '~',
+                        'valor_unitario'  => '~',
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Saldo',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Carteira Familiar',
+                        'status'          => 'concluida',
+                    ]);
+                    continue;
+                }
+
+                $ref = trim((string)($tc['referencia_id'] ?? ''));
+                $vendaIdRef = preg_match('/^PDV-(\d+)$/', $ref, $mPdv) ? (int)$mPdv[1] : 0;
+                $vbInfo = ($vendaIdRef > 0 && isset($mapaVendasPorId[$vendaIdRef])) ? $mapaVendasPorId[$vendaIdRef] : null;
+
+                if ($vbInfo && !$vbInfo['expandido'] && abs($vbInfo['soma_itens'] - $valorAbs) <= 0.009) {
+                    $mapaVendasPorId[$vendaIdRef]['expandido'] = true;
+                    $vbStatus = (string)($vbInfo['status'] ?? 'concluida');
+                    $vbAtiva = ($vbStatus !== 'estornada');
+                    $sufixoStatus = !$vbAtiva ? ' (ESTORNADA)' : '';
+
+                    foreach ($vbInfo['itens'] as $it) {
+                        $sub = round((float)$it['subtotal'], 2);
+                        $qtdIt = (int)$it['quantidade'];
+                        $saldoProg = round($saldoProg - $sub, 2);
+                        $totalGastoBruto = round($totalGastoBruto + $sub, 2);
+                        if ($vbAtiva) {
+                            $totalLanches += $qtdIt;
+                        }
+                        $linhaVb = [
+                            'data'            => $dataTx,
+                            'data_formatada'  => $dataFmtTx,
+                            'created_at'      => $tc['created_at'],
+                            'tipo'            => 'consumo',
+                            'direcao'         => 'debito',
+                            'afeta_saldo'     => true,
+                            'descricao'       => mb_strtoupper((string)$it['produto_nome'], 'UTF-8') . $sufixoStatus,
+                            'quantidade'      => $qtdIt,
+                            'valor_unitario'  => (float)$it['preco_unitario'],
+                            'valor_total'     => $sub,
+                            'forma_pagamento' => 'Saldo',
+                            'saldo'           => $saldoProg,
+                            'canal'           => 'PDV Balcão',
+                            'status'          => $vbStatus,
+                        ];
+                        $adicionarLinha($linhaVb);
+                        $consumoLista[] = $linhaVb;
+                    }
+                } else {
+                    $saldoProg = round($saldoProg - $valorAbs, 2);
+                    $totalGastoBruto = round($totalGastoBruto + $valorAbs, 2);
+                    $descTx = trim((string)($tc['descricao'] ?? 'COMPRA NO BALCÃO (PDV)'));
+                    $linhaVb = [
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'consumo',
+                        'direcao'         => 'debito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => mb_strtoupper($descTx !== '' ? $descTx : 'COMPRA NO BALCÃO (PDV)', 'UTF-8'),
+                        'quantidade'      => 1,
+                        'valor_unitario'  => $valorAbs,
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Saldo',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'PDV Balcão',
+                        'status'          => $vbInfo['status'] ?? 'concluida',
+                    ];
+                    $adicionarLinha($linhaVb);
+                    $consumoLista[] = $linhaVb;
+                }
+                continue;
+            }
+
+            if (in_array($tipoTx, ['estorno_cancelamento', 'estorno_balcao'], true)) {
+                $saldoProg = round($saldoProg + $valorAbs, 2);
+                if ($ehOutroIrmao) {
+                    $adicionarLinha([
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'estorno_compartilhado',
+                        'direcao'         => 'credito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => 'ESTORNO CARTEIRA COMPARTILHADA — ' . mb_strtoupper($nomeIrmao, 'UTF-8'),
+                        'quantidade'      => '~',
+                        'valor_unitario'  => '~',
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Estorno',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Carteira Familiar',
+                        'status'          => 'concluida',
+                    ]);
+                } else {
+                    $totalEstornosAluno = round($totalEstornosAluno + $valorAbs, 2);
+                    $descEstorno = ($tipoTx === 'estorno_cancelamento') ? 'ESTORNO DE CANCELAMENTO' : 'ESTORNO DE BALCÃO';
+                    $adicionarLinha([
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'estorno',
+                        'direcao'         => 'credito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => $descEstorno,
+                        'quantidade'      => '~',
+                        'valor_unitario'  => '~',
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Estorno',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Carteira Familiar',
+                        'status'          => 'concluida',
+                    ]);
+                }
+                continue;
+            }
+
+            if (in_array($tipoTx, ['debito_contestacao_med', 'estorno_med'], true)) {
+                $saldoProg = round($saldoProg - $valorAbs, 2);
+                $totalMed = round($totalMed + $valorAbs, 2);
+                $adicionarLinha([
+                    'data'            => $dataTx,
+                    'data_formatada'  => $dataFmtTx,
+                    'created_at'      => $tc['created_at'],
+                    'tipo'            => 'debito_med',
+                    'direcao'         => 'debito',
+                    'afeta_saldo'     => true,
+                    'descricao'       => 'ESTORNO / CONTESTAÇÃO PIX (MED)',
+                    'quantidade'      => '~',
+                    'valor_unitario'  => '~',
+                    'valor_total'     => $valorAbs,
+                    'forma_pagamento' => 'MED (Débito)',
+                    'saldo'           => $saldoProg,
+                    'canal'           => 'Carteira Familiar',
+                    'status'          => 'concluida',
+                ]);
+                continue;
+            }
+
+            if ($tipoTx === 'ajuste_manual') {
+                $ehDebitoManual = ($deltaLedger < -0.0001) || ((float)$tc['valor'] < 0);
+                if ($ehDebitoManual) {
+                    $saldoProg = round($saldoProg - $valorAbs, 2);
+                    $adicionarLinha([
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'ajuste_debito',
+                        'direcao'         => 'debito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => 'AJUSTE DE SALDO (DÉBITO)',
+                        'quantidade'      => '~',
+                        'valor_unitario'  => '~',
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Ajuste (Débito)',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Carteira Familiar',
+                        'status'          => 'concluida',
+                    ]);
+                } else {
+                    $saldoProg = round($saldoProg + $valorAbs, 2);
+                    $adicionarLinha([
+                        'data'            => $dataTx,
+                        'data_formatada'  => $dataFmtTx,
+                        'created_at'      => $tc['created_at'],
+                        'tipo'            => 'ajuste_credito',
+                        'direcao'         => 'credito',
+                        'afeta_saldo'     => true,
+                        'descricao'       => 'AJUSTE DE SALDO (CRÉDITO)',
+                        'quantidade'      => '~',
+                        'valor_unitario'  => '~',
+                        'valor_total'     => $valorAbs,
+                        'forma_pagamento' => 'Ajuste (Crédito)',
+                        'saldo'           => $saldoProg,
+                        'canal'           => 'Carteira Familiar',
+                        'status'          => 'concluida',
+                    ]);
+                }
+            }
         }
+
+        $totalGasto = max(0.0, round($totalGastoBruto - $totalEstornosAluno, 2));
+        $saldoProg  = round($saldoProg, 2);
 
         // Se a opção da aba Leiaute "Emitir apenas saldo do Aluno" estiver ativa,
         // suprime a listagem analítica detalhada dos itens conforme guideline oficial
@@ -1087,15 +1491,14 @@ class RelatoriosController extends Controller
         }
 
         // Listas legadas agrupadas para manter retrocompatibilidade com telas antigas
-        $consumoAgrupado = array_merge($pedidos, $balcao);
-        $totalRegistrosRecargas = count($recargas);
-        $totalRegistrosConsumo  = count($consumoAgrupado);
+        $totalRegistrosRecargas = count($recargasLista);
+        $totalRegistrosConsumo  = count($consumoLista);
 
         $totalPaginasRecargas = (int)ceil(max(1, $totalRegistrosRecargas) / $porPagina);
         $totalPaginasConsumo  = (int)ceil(max(1, $totalRegistrosConsumo) / $porPagina);
 
-        $recargasExibicao = $paginar ? array_slice($recargas, ($paginaRecargas - 1) * $porPagina, $porPagina) : $recargas;
-        $consumoExibicao  = $paginar ? array_slice($consumoAgrupado, ($paginaConsumo - 1) * $porPagina, $porPagina) : $consumoAgrupado;
+        $recargasExibicao = $paginar ? array_slice($recargasLista, ($paginaRecargas - 1) * $porPagina, $porPagina) : $recargasLista;
+        $consumoExibicao  = $paginar ? array_slice($consumoLista, ($paginaConsumo - 1) * $porPagina, $porPagina) : $consumoLista;
 
         $periodoFmt = date('d/m/Y', strtotime($dataInicio)) . ' a ' . date('d/m/Y', strtotime($dataFim));
 
@@ -1106,10 +1509,13 @@ class RelatoriosController extends Controller
             'data_fim'                 => $dataFim,
             'apenas_saldo'             => $apenasSaldo,
             'saldo_apenas_periodo'     => $saldoApenasPeriodo,
+            'carteira_compartilhada'   => $carteiraCompartilhada,
             'saldo_inicial'            => $saldoInicial,
             'saldo_atual'              => $saldoAtual,
             'saldo_final'              => $saldoProg,
             'total_recargas'           => $totalRecargas,
+            'total_estornos'           => $totalEstornosAluno,
+            'total_med'                => $totalMed,
             'total_consumo'            => $totalGasto,
             'total_gasto'              => $totalGasto,
             'total_lanches'            => $totalLanches,
@@ -2986,17 +3392,39 @@ class RelatoriosController extends Controller
         $sqlSaidasAnt = "
             SELECT 
                 (SELECT COALESCE(SUM(valor), 0) FROM fornecedor_recibos WHERE deleted_at IS NULL AND data_pagamento < :ini1) +
-                (SELECT COALESCE(SUM(valor), 0) FROM despesas_operacionais WHERE deleted_at IS NULL AND status = 'pago' AND data_pagamento < :ini2)
+                (
+                    SELECT COALESCE(SUM(d.valor), 0)
+                    FROM despesas_operacionais d
+                    WHERE d.deleted_at IS NULL
+                      AND d.status = 'pago'
+                      AND d.data_pagamento < :ini2
+                      AND NOT (
+                          d.categoria = 'pagamento_fornecedores'
+                          AND EXISTS (
+                              SELECT 1
+                              FROM fornecedor_recibos fr
+                              WHERE fr.deleted_at IS NULL
+                                AND DATE_FORMAT(fr.data_pagamento, '%Y-%m') = DATE_FORMAT(d.data_pagamento, '%Y-%m')
+                          )
+                      )
+                ) +
+                (
+                    SELECT COALESCE(SUM(valor), 0)
+                    FROM transacoes_carteira
+                    WHERE tipo_transacao IN ('debito_contestacao_med', 'estorno_med')
+                      AND DATE(created_at) < :ini3
+                )
             AS total_saidas_ant
         ";
         $stmtSaidasAnt = $pdo->prepare($sqlSaidasAnt);
         $stmtSaidasAnt->execute([
             ':ini1' => $dataInicio,
             ':ini2' => $dataInicio,
+            ':ini3' => $dataInicio,
         ]);
         $totalSaidasAnt = (float)$stmtSaidasAnt->fetchColumn();
 
-        $saldoAnterior = $totalEntradasAnt - $totalSaidasAnt;
+        $saldoAnterior = round($totalEntradasAnt - $totalSaidasAnt, 2);
         $saldoCorrente = $saldoAnterior;
 
         // 2. Entradas no Período
@@ -3095,20 +3523,46 @@ class RelatoriosController extends Controller
             $recibosPeriodo[$rec['data_pagamento']][] = $rec;
         }
 
-        // 4. Despesas Operacionais Pagas
+        // 4. Despesas Operacionais Pagas (sem dupla contagem com fornecedor_recibos na mesma competência mensal)
         $sqlDespesas = "
-            SELECT *
-            FROM despesas_operacionais
-            WHERE deleted_at IS NULL
-              AND status = 'pago'
-              AND data_pagamento BETWEEN :ini AND :fim
-            ORDER BY data_pagamento ASC, id ASC
+            SELECT d.*
+            FROM despesas_operacionais d
+            WHERE d.deleted_at IS NULL
+              AND d.status = 'pago'
+              AND d.data_pagamento BETWEEN :ini AND :fim
+              AND NOT (
+                  d.categoria = 'pagamento_fornecedores'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM fornecedor_recibos fr
+                      WHERE fr.deleted_at IS NULL
+                        AND DATE_FORMAT(fr.data_pagamento, '%Y-%m') = DATE_FORMAT(d.data_pagamento, '%Y-%m')
+                  )
+              )
+            ORDER BY d.data_pagamento ASC, d.id ASC
         ";
         $stmt = $pdo->prepare($sqlDespesas);
         $stmt->execute([':ini' => $dataInicio, ':fim' => $dataFim]);
         $despesasPeriodo = [];
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $desp) {
             $despesasPeriodo[$desp['data_pagamento']][] = $desp;
+        }
+
+        // 4b. Contestações e Estornos Pix (MED) no Período
+        $sqlMedPeriodo = "
+            SELECT tc.id, DATE(tc.created_at) AS dia, tc.valor, tc.referencia_id, tc.descricao,
+                   r.nome AS responsavel_nome
+            FROM transacoes_carteira tc
+            LEFT JOIN responsaveis r ON r.id = tc.responsavel_id
+            WHERE tc.tipo_transacao IN ('debito_contestacao_med', 'estorno_med')
+              AND DATE(tc.created_at) BETWEEN :ini AND :fim
+            ORDER BY tc.created_at ASC, tc.id ASC
+        ";
+        $stmtMed = $pdo->prepare($sqlMedPeriodo);
+        $stmtMed->execute([':ini' => $dataInicio, ':fim' => $dataFim]);
+        $medPeriodo = [];
+        foreach ($stmtMed->fetchAll(\PDO::FETCH_ASSOC) as $medRow) {
+            $medPeriodo[$medRow['dia']][] = $medRow;
         }
 
         // 5. Linhas do Livro Caixa
@@ -3136,6 +3590,7 @@ class RelatoriosController extends Controller
             'vendas_dinheiro_pdv' => 0.0,
             'pagamento_pix'       => 0.0,
             'pagamento_dinheiro'  => 0.0,
+            'estornos_med'        => 0.0,
             'credito'             => 0.0,
             'debito'              => 0.0,
         ];
@@ -3155,10 +3610,11 @@ class RelatoriosController extends Controller
 
             $recibosDia  = $recibosPeriodo[$diaIso] ?? [];
             $despesasDia = $despesasPeriodo[$diaIso] ?? [];
+            $medDia      = $medPeriodo[$diaIso] ?? [];
 
             // Linha de Crédito (Entradas) do Dia
             if ($creditoDia > 0) {
-                $saldoCorrente += $creditoDia;
+                $saldoCorrente = round($saldoCorrente + $creditoDia, 2);
                 $linhas[] = [
                     'data'                 => $dataFormatada,
                     'dia_semana'           => $diaSemana,
@@ -3191,7 +3647,7 @@ class RelatoriosController extends Controller
                 $pagtoPix = $isPix ? $vlr : 0.0;
                 $pagtoDin = !$isPix ? $vlr : 0.0;
 
-                $saldoCorrente -= $vlr;
+                $saldoCorrente = round($saldoCorrente - $vlr, 2);
 
                 $descRecibo = trim($rec['descricao']);
                 if (!empty($rec['fornecedor_nome']) && stripos($descRecibo, $rec['fornecedor_nome']) === false) {
@@ -3228,7 +3684,7 @@ class RelatoriosController extends Controller
                 $pagtoPix = $isPix ? $vlr : 0.0;
                 $pagtoDin = !$isPix ? $vlr : 0.0;
 
-                $saldoCorrente -= $vlr;
+                $saldoCorrente = round($saldoCorrente - $vlr, 2);
 
                 $linhas[] = [
                     'data'                 => $dataFormatada,
@@ -3250,6 +3706,41 @@ class RelatoriosController extends Controller
                 $totais['pagamento_pix']      += $pagtoPix;
                 $totais['pagamento_dinheiro'] += $pagtoDin;
                 $totais['debito']             += $vlr;
+            }
+
+            // Débitos: Contestações e Estornos Pix (MED)
+            foreach ($medDia as $medRow) {
+                $vlr = round((float)$medRow['valor'], 2);
+                $saldoCorrente = round($saldoCorrente - $vlr, 2);
+
+                $descMed = 'Contestação / Estorno Pix (MED)';
+                if (!empty($medRow['responsavel_nome'])) {
+                    $descMed .= ' — ' . trim((string)$medRow['responsavel_nome']);
+                }
+                if (!empty($medRow['referencia_id'])) {
+                    $descMed .= ' [' . trim((string)$medRow['referencia_id']) . ']';
+                }
+
+                $linhas[] = [
+                    'data'                 => $dataFormatada,
+                    'dia_semana'           => $diaSemana,
+                    'descricao'            => $descMed,
+                    'tipo'                 => 'debito_med',
+                    'recargas_pix_online'  => 0.0,
+                    'recargas_pix_pdv'     => 0.0,
+                    'recargas_dinheiro'    => 0.0,
+                    'vendas_pix_pdv'       => 0.0,
+                    'vendas_dinheiro_pdv'  => 0.0,
+                    'pagamento_pix'        => $vlr,
+                    'pagamento_dinheiro'   => 0.0,
+                    'credito'              => 0.0,
+                    'debito'               => $vlr,
+                    'saldo'                => $saldoCorrente,
+                ];
+
+                $totais['pagamento_pix'] += $vlr;
+                $totais['estornos_med']  += $vlr;
+                $totais['debito']        += $vlr;
             }
         }
 

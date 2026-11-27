@@ -162,7 +162,7 @@ $saldoConsistente = true;
 foreach ($dadosLivro['linhas'] as $idx => $lin) {
     if ($lin['tipo'] === 'credito') {
         $saldoEsperado += $lin['credito'];
-    } elseif ($lin['tipo'] === 'debito_recibo' || $lin['tipo'] === 'debito_despesa') {
+    } elseif (in_array($lin['tipo'], ['debito_recibo', 'debito_despesa', 'debito_med'], true)) {
         $saldoEsperado -= $lin['debito'];
     }
     if (abs($saldoEsperado - $lin['saldo']) > 0.001) {

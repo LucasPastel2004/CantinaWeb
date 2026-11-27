@@ -134,18 +134,18 @@ class ArrecadacaoDreRegimesTest
         $this->assert(isset($dreUnif['recargas_pix_pdv']), "DRE Unificado segrega recargas_pix_pdv");
 
         // Prova Matemática Anti-Duplicidade:
-        // Receita Bruta de Vendas + Variação Líquida de Carteira (Recargas - Gasto Saldo) == Arrecadação Bruta na Conta
-        $ponteConciliacao = round((float)$dreUnif['receita_bruta'] + (float)$dreUnif['diferenca_recarga_consumo'], 2);
+        // Receita Líquida de Vendas + Variação Líquida de Carteira (Recargas - Gasto Saldo) == Arrecadação Bruta na Conta
+        $ponteConciliacao = round((float)$dreUnif['receita_liquida'] + (float)$dreUnif['diferenca_recarga_consumo'], 2);
         $this->assert(
             abs($ponteConciliacao - (float)$dreUnif['arrecadacao_bruta']) < 0.01,
-            "Ponte Contábil Unificada: Receita de Vendas + (Recargas - Gasto Saldo) fecha exatamente com Arrecadação Real na Conta (Zero Duplicidade)"
+            "Ponte Contábil Unificada: Receita Líquida de Vendas + (Recargas - Gasto Saldo) fecha exatamente com Arrecadação Bruta na Conta (Zero Duplicidade)"
         );
 
-        // Resultado Financeiro em Conta == Resultado Operacional (Vendas) + Variação Líquida de Carteira
-        $caixaEsperado = round((float)$dreUnif['resultado_liquido'] + (float)$dreUnif['diferenca_recarga_consumo'], 2);
+        // Resultado Financeiro em Conta == Resultado Operacional (Vendas) + Variação Líquida de Carteira - Contestações MED
+        $caixaEsperado = round((float)$dreUnif['resultado_liquido'] + (float)$dreUnif['diferenca_recarga_consumo'] - (float)($dreUnif['estornos_med'] ?? 0), 2);
         $this->assert(
             abs($caixaEsperado - (float)$dreUnif['resultado_caixa']) < 0.01,
-            "Fechamento Unificado: Resultado Financeiro em Conta = Lucro Operacional de Vendas + Variação de Saldo em Carteira"
+            "Fechamento Unificado: Resultado Financeiro em Conta = Lucro Operacional de Vendas + Variação de Saldo em Carteira - Estornos MED"
         );
 
         // 1.4 Ano comparativo nos regimes

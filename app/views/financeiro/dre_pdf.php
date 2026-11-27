@@ -708,6 +708,13 @@ $regime = $regime ?? 'unificado';
                 <?php endfor; ?>
                 <td class="col-total font-tabular"><?php echo number_format((float)($totais['consumo_saldo_total'] ?? 0), 2, ',', '.'); ?></td>
             </tr>
+            <tr class="row-subitem">
+                <td class="col-desc">(-) Contestações / Estornos Pix (MED)</td>
+                <?php for ($m = 1; $m <= 12; $m++): ?>
+                    <td class="col-mes font-tabular"><?php echo number_format((float)($meses[$m]['estornos_med'] ?? 0), 2, ',', '.'); ?></td>
+                <?php endfor; ?>
+                <td class="col-total font-tabular"><?php echo number_format((float)($totais['estornos_med'] ?? 0), 2, ',', '.'); ?></td>
+            </tr>
             <tr class="row-subitem" style="font-weight: 700;">
                 <td class="col-desc">(=) Variação Líquida de Saldo em Conta</td>
                 <?php for ($m = 1; $m <= 12; $m++): 

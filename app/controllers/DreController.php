@@ -311,8 +311,9 @@ class DreController extends Controller
         $escreverLinha('    Recargas Pix no Balcão (PDV)', 'recargas_pix_pdv');
         $escreverLinha('    Recargas em Dinheiro no Balcão (PDV)', 'recargas_dinheiro');
         $escreverLinha('[-] ABATIMENTO DO SALDO CONSUMIDO EM VENDAS (JÁ COMPUTADO NA RECEITA ACIMA)', 'consumo_saldo_total');
+        $escreverLinha('[-] CONTESTAÇÕES / ESTORNOS PIX (MED)', 'estornos_med');
         $escreverLinha('[=] VARIAÇÃO LÍQUIDA DE SALDO EM CUSTÓDIA (RECARGAS - CONSUMO DE SALDO)', 'diferenca_recarga_consumo');
-        $escreverLinha('[=] ARRECADAÇÃO LÍQUIDA REAL NA CONTA (RECARGAS + VENDAS DIRETAS - ESTORNOS)', 'arrecadacao_liquida');
+        $escreverLinha('[=] ARRECADAÇÃO LÍQUIDA REAL NA CONTA (RECARGAS + VENDAS DIRETAS - MED)', 'arrecadacao_liquida');
         $escreverLinha('[=] RESULTADO FINANCEIRO LÍQUIDO EM CONTA (CAIXA REAL DO EXERCÍCIO)', 'resultado_caixa');
 
         // Margem Financeira de Caixa

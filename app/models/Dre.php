@@ -69,7 +69,7 @@ class Dre extends Model
         $dataInicio = sprintf('%04d-%02d-01', $ano, $mes);
         $dataFim    = date('Y-m-t', strtotime($dataInicio));
 
-        // 2. Receita Bruta de Vendas Online (Pedidos) — 100% via Saldo da Carteira
+        // 2. Receita Efetiva Líquida de Vendas Online (Pedidos) — 100% via Saldo da Carteira
         $sqlOnline = "SELECT 
                         COALESCE(SUM(p.valor_total), 0.00) as total,
                         COUNT(p.id) as qtd_pedidos
@@ -79,9 +79,9 @@ class Dre extends Model
         $stmtOnline = $pdo->prepare($sqlOnline);
         $stmtOnline->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $resOnline = $stmtOnline->fetch(\PDO::FETCH_ASSOC);
-        $vendasOnline = (float)($resOnline['total'] ?? 0.00);
+        $vendasOnlineLiquida = (float)($resOnline['total'] ?? 0.00);
 
-        // 3. Receita Bruta de Vendas Presenciais (Balcão)
+        // 3. Receita Efetiva Líquida de Vendas Presenciais (Balcão)
         $sqlBalcao = "SELECT 
                         COALESCE(SUM(vb.valor_total), 0.00) as total,
                         COUNT(vb.id) as qtd_vendas
@@ -92,7 +92,7 @@ class Dre extends Model
         $stmtBalcao = $pdo->prepare($sqlBalcao);
         $stmtBalcao->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $resBalcao = $stmtBalcao->fetch(\PDO::FETCH_ASSOC);
-        $vendasBalcaoTotal = (float)($resBalcao['total'] ?? 0.00);
+        $vendasBalcaoLiquida = (float)($resBalcao['total'] ?? 0.00);
 
         // Vendas Balcão em Saldo (Consumo de Carteira no PDV)
         $sqlBalcaoSaldo = "SELECT COALESCE(SUM(vb.valor_total), 0.00)
@@ -104,7 +104,7 @@ class Dre extends Model
         $stmtBS = $pdo->prepare($sqlBalcaoSaldo);
         $stmtBS->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $consumoSaldoBalcao = (float)$stmtBS->fetchColumn();
-        $consumoSaldoOnline = $vendasOnline;
+        $consumoSaldoOnline = $vendasOnlineLiquida;
         $consumoSaldoTotal  = round($consumoSaldoOnline + $consumoSaldoBalcao, 2);
 
         // Vendas Diretas no Balcão (Dinheiro e Pix — Entrada Direta sem passar por Recarga)
@@ -161,40 +161,20 @@ class Dre extends Model
         $recargasBalcao = round($recargasPixPdv + $recargasDinheiro, 2);
         $totalRecargas  = round($recargasPix + $recargasDinheiro, 2);
 
-        // Arrecadação Real na Conta (Cash-In Bruto: Recargas de Saldo + Vendas Diretas no Balcão)
-        // Nota: O consumo de saldo NÃO entra aqui porque o dinheiro já entrou via Recargas.
-        $arrecadacaoBruta = round($totalRecargas + $vendasDiretasBalcao, 2);
-
-        // Faturamento Bruto de Vendas e Consumo (Lanches Entregues: Consumo de Saldo + Vendas Diretas)
-        $receitaVendasBruta = round($vendasOnline + $vendasBalcaoTotal, 2);
-
-        if ($regime === 'caixa') {
-            $receitaOnline = $recargasPix;
-            $receitaBalcao = round($recargasDinheiro + $vendasDiretasBalcao, 2);
-            $receitaBruta  = $arrecadacaoBruta;
-        } else {
-            // No DRE Unificado (e Competência): A linha de topo do Bloco 1 é a Receita Bruta de Vendas (Consumo Real)
-            $receitaOnline = $vendasOnline;
-            $receitaBalcao = $vendasBalcaoTotal;
-            $receitaBruta  = $receitaVendasBruta;
-        }
-
-        // 4. Deduções e Abatimentos (Estornos)
+        // 4. Deduções e Abatimentos (Estornos de Vendas + Contestações MED)
         // 4.1 Estornos de Balcão
         $sqlEstornoBalcao = "SELECT COALESCE(SUM(vb.valor_total), 0.00)
                              FROM `vendas_balcao` vb
-                             WHERE DATE(vb.estornado_em) BETWEEN :dt_inicio AND :dt_fim
-                                OR (vb.status = 'estornada' AND DATE(vb.created_at) BETWEEN :dt_inicio2 AND :dt_fim2)";
+                             WHERE (vb.status = 'estornada' OR vb.estornado_em IS NOT NULL)
+                               AND DATE(COALESCE(vb.estornado_em, vb.created_at)) BETWEEN :dt_inicio AND :dt_fim";
         $stmtEstornoB = $pdo->prepare($sqlEstornoBalcao);
         $stmtEstornoB->execute([
-            ':dt_inicio'  => $dataInicio,
-            ':dt_fim'     => $dataFim,
-            ':dt_inicio2' => $dataInicio,
-            ':dt_fim2'    => $dataFim,
+            ':dt_inicio' => $dataInicio,
+            ':dt_fim'    => $dataFim,
         ]);
         $estornosBalcao = (float)$stmtEstornoB->fetchColumn();
 
-        // 4.2 Estornos / Cancelamentos de Pedidos Online
+        // 4.2 Estornos de Pedidos Online
         $sqlEstornoOnline = "SELECT COALESCE(SUM(p.valor_total), 0.00)
                              FROM `pedidos` p
                              WHERE p.data_consumo BETWEEN :dt_inicio AND :dt_fim
@@ -203,12 +183,40 @@ class Dre extends Model
         $stmtEstornoO->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $estornosOnline = (float)$stmtEstornoO->fetchColumn();
 
-        $totalDeducoes = round($estornosBalcao + $estornosOnline, 2);
+        // 4.3 Contestações / Estornos Pix MED
+        $sqlEstornoMed = "SELECT COALESCE(SUM(tc.valor), 0.00)
+                          FROM `transacoes_carteira` tc
+                          WHERE tc.tipo_transacao IN ('debito_contestacao_med', 'estorno_med')
+                            AND DATE(tc.created_at) BETWEEN :dt_inicio AND :dt_fim";
+        $stmtEstornoMed = $pdo->prepare($sqlEstornoMed);
+        $stmtEstornoMed->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
+        $estornosMed = (float)$stmtEstornoMed->fetchColumn();
 
-        // 5. Receita Líquida de Vendas e Arrecadação Líquida em Conta
-        $receitaLiquida     = max(0.00, round($receitaBruta - $totalDeducoes, 2));
-        $receitaVendasLiq   = max(0.00, round($receitaVendasBruta - $totalDeducoes, 2));
-        $arrecadacaoLiquida = max(0.00, round($arrecadacaoBruta - $totalDeducoes, 2));
+        // Receita Bruta de Vendas compõe vendas efetivas + estornos para que as deduções sejam abatidas uma única vez
+        $vendasOnlineBruta  = round($vendasOnlineLiquida + $estornosOnline, 2);
+        $vendasBalcaoBruta  = round($vendasBalcaoLiquida + $estornosBalcao, 2);
+        $receitaVendasBruta = round($vendasOnlineBruta + $vendasBalcaoBruta, 2);
+        $deducoesVendas     = round($estornosBalcao + $estornosOnline, 2);
+        $receitaVendasLiq   = round($receitaVendasBruta - $deducoesVendas, 2);
+
+        // Arrecadação Real na Conta (Cash-In Bruto e Líquido após Contestações MED)
+        $arrecadacaoBruta   = round($totalRecargas + $vendasDiretasBalcao, 2);
+        $arrecadacaoLiquida = round($arrecadacaoBruta - $estornosMed, 2);
+
+        if ($regime === 'caixa') {
+            $receitaOnline  = $recargasPix;
+            $receitaBalcao  = round($recargasDinheiro + $vendasDiretasBalcao, 2);
+            $receitaBruta   = $arrecadacaoBruta;
+            $totalDeducoes  = $estornosMed;
+            $receitaLiquida = $arrecadacaoLiquida;
+        } else {
+            // No DRE Unificado (e Competência): A linha de topo do Bloco 1 é a Receita Bruta de Vendas (incluindo estornos abatidos uma única vez abaixo)
+            $receitaOnline  = $vendasOnlineBruta;
+            $receitaBalcao  = $vendasBalcaoBruta;
+            $receitaBruta   = $receitaVendasBruta;
+            $totalDeducoes  = $deducoesVendas;
+            $receitaLiquida = $receitaVendasLiq;
+        }
 
         // 6. Pagamento de Fornecedores (Recibos Emitidos em fornecedor_recibos) — Substitui o CMV teórico (Zero Duplicidade)
         $despesasFornecedores = $this->calcularRecibosFornecedoresPeriodo($dataInicio, $dataFim);
@@ -231,7 +239,10 @@ class Dre extends Model
         $stmtDesp->execute([':comp' => $competencia]);
         $despPorCat = $stmtDesp->fetchAll(\PDO::FETCH_KEY_PAIR) ?: [];
 
-        $despesasPagFornecedores = (float)($despPorCat[DespesaOperacional::CATEGORIA_PAGAMENTO_FORNECEDORES] ?? 0.00);
+        // Evita dupla contagem: quando existem recibos em fornecedor_recibos no mês, eles já representam o bloco de fornecedores no CMV
+        $despesasPagFornecedores = $despesasFornecedores > 0.00
+            ? 0.00
+            : (float)($despPorCat[DespesaOperacional::CATEGORIA_PAGAMENTO_FORNECEDORES] ?? 0.00);
         $despesasRepasseEscola   = (float)($despPorCat[DespesaOperacional::CATEGORIA_REPASSE_ESCOLA] ?? 0.00);
         $despesasEmbalagens      = (float)($despPorCat[DespesaOperacional::CATEGORIA_EMBALAGENS] ?? 0.00);
         $despesasCompraMercado   = (float)($despPorCat[DespesaOperacional::CATEGORIA_COMPRA_MERCADO] ?? 0.00);
@@ -254,11 +265,9 @@ class Dre extends Model
         // Variação Líquida de Saldo em Conta = (+) Recargas Recebidas - (-) Consumo de Saldo em Vendas
         $diferencaRecargaConsumo = round($totalRecargas - $consumoSaldoTotal, 2);
 
-        // Resultado Operacional de Vendas puro (independente do filtro de regime legado)
-        $lucroVendasPuro = round(($receitaVendasLiq - $cmv) - $totalDespesasOperacionais, 2);
-        // Resultado Financeiro Líquido em Conta = Lucro Operacional de Vendas + Variação Líquida de Saldo em Carteira
-        // Matematicamente idêntico a: (Recargas + Vendas Diretas - Deduções) - CMV - Despesas Operacionais (ZERO duplicação)
-        $resultadoCaixa = round($lucroVendasPuro + $diferencaRecargaConsumo, 2);
+        // Resultado Financeiro Líquido em Conta = Arrecadação Líquida (após MED) - CMV (Fornecedores) - Despesas Operacionais
+        // Equivalente matematicamente a: Lucro Operacional de Vendas + Variação Líquida de Carteira - Contestações MED
+        $resultadoCaixa = round($arrecadacaoLiquida - $cmv - $totalDespesasOperacionais, 2);
         $margemCaixaPercent = $arrecadacaoLiquida > 0 ? ($resultadoCaixa / $arrecadacaoLiquida) * 100 : 0.0;
 
         return [
@@ -298,6 +307,7 @@ class Dre extends Model
             // (-) DEDUÇÕES
             'estornos_balcao'          => $estornosBalcao,
             'estornos_online'          => $estornosOnline,
+            'estornos_med'             => $estornosMed,
             'total_deducoes'           => $totalDeducoes,
             
             // (=) RECEITA LÍQUIDA
@@ -341,7 +351,7 @@ class Dre extends Model
     {
         $pdo = self::getConnection();
 
-        // 1. Receita Bruta de Vendas Online (Pedidos) — 100% via Saldo da Carteira
+        // 1. Receita Efetiva Líquida de Vendas Online (Pedidos) — 100% via Saldo da Carteira
         $sqlOnline = "SELECT 
                         COALESCE(SUM(p.valor_total), 0.00) as total,
                         COUNT(p.id) as qtd_pedidos
@@ -351,9 +361,9 @@ class Dre extends Model
         $stmtOnline = $pdo->prepare($sqlOnline);
         $stmtOnline->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $resOnline = $stmtOnline->fetch(\PDO::FETCH_ASSOC);
-        $vendasOnline = (float)($resOnline['total'] ?? 0.00);
+        $vendasOnlineLiquida = (float)($resOnline['total'] ?? 0.00);
 
-        // 2. Receita Bruta de Vendas Presenciais (Balcão)
+        // 2. Receita Efetiva Líquida de Vendas Presenciais (Balcão)
         $sqlBalcao = "SELECT 
                         COALESCE(SUM(vb.valor_total), 0.00) as total,
                         COUNT(vb.id) as qtd_vendas
@@ -364,7 +374,7 @@ class Dre extends Model
         $stmtBalcao = $pdo->prepare($sqlBalcao);
         $stmtBalcao->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $resBalcao = $stmtBalcao->fetch(\PDO::FETCH_ASSOC);
-        $vendasBalcaoTotal = (float)($resBalcao['total'] ?? 0.00);
+        $vendasBalcaoLiquida = (float)($resBalcao['total'] ?? 0.00);
 
         // Vendas Balcão em Saldo (Consumo de Carteira no PDV)
         $sqlBalcaoSaldo = "SELECT COALESCE(SUM(vb.valor_total), 0.00)
@@ -376,7 +386,7 @@ class Dre extends Model
         $stmtBS = $pdo->prepare($sqlBalcaoSaldo);
         $stmtBS->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $consumoSaldoBalcao = (float)$stmtBS->fetchColumn();
-        $consumoSaldoOnline = $vendasOnline;
+        $consumoSaldoOnline = $vendasOnlineLiquida;
         $consumoSaldoTotal  = round($consumoSaldoOnline + $consumoSaldoBalcao, 2);
 
         // Vendas Diretas no Balcão (Dinheiro e Pix — Entrada Direta sem passar por Recarga)
@@ -433,34 +443,15 @@ class Dre extends Model
         $recargasBalcao = round($recargasPixPdv + $recargasDinheiro, 2);
         $totalRecargas  = round($recargasPix + $recargasDinheiro, 2);
 
-        // Arrecadação Real na Conta (Cash-In Bruto: Recargas de Saldo + Vendas Diretas no Balcão)
-        $arrecadacaoBruta = round($totalRecargas + $vendasDiretasBalcao, 2);
-
-        // Faturamento Bruto de Vendas e Consumo (Lanches Entregues: Consumo de Saldo + Vendas Diretas)
-        $receitaVendasBruta = round($vendasOnline + $vendasBalcaoTotal, 2);
-
-        if ($regime === 'caixa') {
-            $receitaOnline = $recargasPix;
-            $receitaBalcao = round($recargasDinheiro + $vendasDiretasBalcao, 2);
-            $receitaBruta  = $arrecadacaoBruta;
-        } else {
-            // No DRE Unificado (e Competência): Receita Bruta do Bloco 1 são as Vendas de Lanches
-            $receitaOnline = $vendasOnline;
-            $receitaBalcao = $vendasBalcaoTotal;
-            $receitaBruta  = $receitaVendasBruta;
-        }
-
-        // 3. Deduções e Abatimentos (Estornos)
+        // 3. Deduções e Abatimentos (Estornos de Vendas + Contestações MED)
         $sqlEstornoBalcao = "SELECT COALESCE(SUM(vb.valor_total), 0.00)
                              FROM `vendas_balcao` vb
-                             WHERE DATE(vb.estornado_em) BETWEEN :dt_inicio AND :dt_fim
-                                OR (vb.status = 'estornada' AND DATE(vb.created_at) BETWEEN :dt_inicio2 AND :dt_fim2)";
+                             WHERE (vb.status = 'estornada' OR vb.estornado_em IS NOT NULL)
+                               AND DATE(COALESCE(vb.estornado_em, vb.created_at)) BETWEEN :dt_inicio AND :dt_fim";
         $stmtEstornoB = $pdo->prepare($sqlEstornoBalcao);
         $stmtEstornoB->execute([
-            ':dt_inicio'  => $dataInicio,
-            ':dt_fim'     => $dataFim,
-            ':dt_inicio2' => $dataInicio,
-            ':dt_fim2'    => $dataFim,
+            ':dt_inicio' => $dataInicio,
+            ':dt_fim'    => $dataFim,
         ]);
         $estornosBalcao = (float)$stmtEstornoB->fetchColumn();
 
@@ -472,10 +463,39 @@ class Dre extends Model
         $stmtEstornoO->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
         $estornosOnline = (float)$stmtEstornoO->fetchColumn();
 
-        $totalDeducoes      = round($estornosBalcao + $estornosOnline, 2);
-        $receitaLiquida     = max(0.00, round($receitaBruta - $totalDeducoes, 2));
-        $receitaVendasLiq   = max(0.00, round($receitaVendasBruta - $totalDeducoes, 2));
-        $arrecadacaoLiquida = max(0.00, round($arrecadacaoBruta - $totalDeducoes, 2));
+        $sqlEstornoMed = "SELECT COALESCE(SUM(tc.valor), 0.00)
+                          FROM `transacoes_carteira` tc
+                          WHERE tc.tipo_transacao IN ('debito_contestacao_med', 'estorno_med')
+                            AND DATE(tc.created_at) BETWEEN :dt_inicio AND :dt_fim";
+        $stmtEstornoMed = $pdo->prepare($sqlEstornoMed);
+        $stmtEstornoMed->execute([':dt_inicio' => $dataInicio, ':dt_fim' => $dataFim]);
+        $estornosMed = (float)$stmtEstornoMed->fetchColumn();
+
+        // Receita Bruta de Vendas compõe vendas efetivas + estornos para que sejam abatidos uma única vez
+        $vendasOnlineBruta  = round($vendasOnlineLiquida + $estornosOnline, 2);
+        $vendasBalcaoBruta  = round($vendasBalcaoLiquida + $estornosBalcao, 2);
+        $receitaVendasBruta = round($vendasOnlineBruta + $vendasBalcaoBruta, 2);
+        $deducoesVendas     = round($estornosBalcao + $estornosOnline, 2);
+        $receitaVendasLiq   = round($receitaVendasBruta - $deducoesVendas, 2);
+
+        // Arrecadação Real na Conta (Cash-In Bruto e Líquido após Contestações MED)
+        $arrecadacaoBruta   = round($totalRecargas + $vendasDiretasBalcao, 2);
+        $arrecadacaoLiquida = round($arrecadacaoBruta - $estornosMed, 2);
+
+        if ($regime === 'caixa') {
+            $receitaOnline  = $recargasPix;
+            $receitaBalcao  = round($recargasDinheiro + $vendasDiretasBalcao, 2);
+            $receitaBruta   = $arrecadacaoBruta;
+            $totalDeducoes  = $estornosMed;
+            $receitaLiquida = $arrecadacaoLiquida;
+        } else {
+            // No DRE Unificado (e Competência): Receita Bruta do Bloco 1 são as Vendas de Lanches (incluindo estornos abatidos uma única vez)
+            $receitaOnline  = $vendasOnlineBruta;
+            $receitaBalcao  = $vendasBalcaoBruta;
+            $receitaBruta   = $receitaVendasBruta;
+            $totalDeducoes  = $deducoesVendas;
+            $receitaLiquida = $receitaVendasLiq;
+        }
 
         // 4. Pagamento de Fornecedores (Recibos Emitidos em fornecedor_recibos) — Substitui o CMV teórico (Zero Duplicidade)
         $despesasFornecedores = $this->calcularRecibosFornecedoresPeriodo($dataInicio, $dataFim);
@@ -483,29 +503,29 @@ class Dre extends Model
         $lucroBruto = round($receitaLiquida - $cmv, 2);
         $margemBrutaPercent = $receitaLiquida > 0 ? ($lucroBruto / $receitaLiquida) * 100 : 0.0;
 
-        // 5. Despesas Operacionais por Categoria no Período (Bloco separado de Pagamento de Fornecedores)
-        $compIni = substr($dataInicio, 0, 7);
-        $compFim = substr($dataFim, 0, 7);
+        // 5. Despesas Operacionais por Categoria no Período exato de datas (sem filtro OR por competência mensal)
+        // Evita dupla contagem com fornecedor_recibos dentro da respectiva competência mensal
         $sqlDespesas = "SELECT 
                             d.categoria,
                             COALESCE(SUM(d.valor), 0.00) as total
                         FROM `despesas_operacionais` d
-                        WHERE (
-                            (d.competencia_mes_ano BETWEEN :comp_ini AND :comp_fim)
-                            OR (d.data_vencimento BETWEEN :dt_inicio AND :dt_fim)
-                            OR (d.data_pagamento BETWEEN :dt_inicio2 AND :dt_fim2)
-                        )
+                        WHERE COALESCE(d.data_pagamento, d.data_vencimento) BETWEEN :dt_inicio AND :dt_fim
                           AND d.status != 'cancelado'
                           AND d.deleted_at IS NULL
+                          AND NOT (
+                              d.categoria = 'pagamento_fornecedores'
+                              AND EXISTS (
+                                  SELECT 1
+                                  FROM `fornecedor_recibos` fr
+                                  WHERE fr.deleted_at IS NULL
+                                    AND DATE_FORMAT(fr.data_pagamento, '%Y-%m') = DATE_FORMAT(COALESCE(d.data_pagamento, d.data_vencimento), '%Y-%m')
+                              )
+                          )
                         GROUP BY d.categoria";
         $stmtDesp = $pdo->prepare($sqlDespesas);
         $stmtDesp->execute([
-            ':comp_ini'   => $compIni,
-            ':comp_fim'   => $compFim,
-            ':dt_inicio'  => $dataInicio,
-            ':dt_fim'     => $dataFim,
-            ':dt_inicio2' => $dataInicio,
-            ':dt_fim2'    => $dataFim,
+            ':dt_inicio' => $dataInicio,
+            ':dt_fim'    => $dataFim,
         ]);
         $despPorCat = $stmtDesp->fetchAll(\PDO::FETCH_KEY_PAIR) ?: [];
 
@@ -529,8 +549,7 @@ class Dre extends Model
 
         // 6. Ponte de Conciliação da Carteira Pré-Paga e Resultado Financeiro em Conta (Caixa Real)
         $diferencaRecargaConsumo = round($totalRecargas - $consumoSaldoTotal, 2);
-        $lucroVendasPuro = round(($receitaVendasLiq - $cmv) - $totalDespesasOperacionais, 2);
-        $resultadoCaixa = round($lucroVendasPuro + $diferencaRecargaConsumo, 2);
+        $resultadoCaixa = round($arrecadacaoLiquida - $cmv - $totalDespesasOperacionais, 2);
         $margemCaixaPercent = $arrecadacaoLiquida > 0 ? ($resultadoCaixa / $arrecadacaoLiquida) * 100 : 0.0;
 
         // Identifica os meses participantes do período
@@ -591,6 +610,7 @@ class Dre extends Model
             // (-) DEDUÇÕES
             'estornos_balcao'          => $estornosBalcao,
             'estornos_online'          => $estornosOnline,
+            'estornos_med'             => $estornosMed,
             'total_deducoes'           => $totalDeducoes,
 
             // (=) RECEITA LÍQUIDA
@@ -655,6 +675,7 @@ class Dre extends Model
             'arrecadacao_liquida'      => 0.00,
             'estornos_balcao'          => 0.00,
             'estornos_online'          => 0.00,
+            'estornos_med'             => 0.00,
             'total_deducoes'           => 0.00,
             'receita_liquida'          => 0.00,
             'cmv'                      => 0.00,
@@ -794,7 +815,7 @@ class Dre extends Model
                             pr.codigo_interno,
                             pr.descricao,
                             pr.preco_venda,
-                            COALESCE(pr.preco_custo, pr.preco_venda * 0.45) as preco_custo,
+                            COALESCE(NULLIF(pr.preco_custo, 0), pr.preco_venda * 0.45) as preco_custo,
                             SUM(t.qtd) as total_qtd,
                             SUM(t.subtotal) as total_receita
                            FROM (
@@ -825,7 +846,7 @@ class Dre extends Model
                             pr.codigo_interno,
                             pr.descricao,
                             pr.preco_venda,
-                            COALESCE(pr.preco_custo, pr.preco_venda * 0.45) as preco_custo,
+                            COALESCE(NULLIF(pr.preco_custo, 0), pr.preco_venda * 0.45) as preco_custo,
                             SUM(t.qtd) as total_qtd,
                             SUM(t.subtotal) as total_receita
                            FROM (

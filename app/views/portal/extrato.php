@@ -20,6 +20,8 @@ $filtroGeral = (bool)($filtroGeral ?? false);
 
 $saldoInicial = (float)($dadosExtrato['saldo_inicial'] ?? 0.0);
 $saldoAtual = (float)($dadosExtrato['saldo_atual'] ?? ($saldoAtual ?? 0.0));
+$saldoFinal = (float)($dadosExtrato['saldo_final'] ?? $saldoAtual);
+$carteiraCompartilhada = !empty($dadosExtrato['carteira_compartilhada']);
 $totalRecargas = (float)($dadosExtrato['total_recargas'] ?? 0.0);
 $totalGasto = (float)($dadosExtrato['total_gasto'] ?? ($dadosExtrato['total_consumo'] ?? 0.0));
 $totalLanches = (int)($dadosExtrato['total_lanches'] ?? 0);
@@ -158,6 +160,11 @@ $linhas = $dadosExtrato['linhas'] ?? ($dadosExtrato['movimentacoes'] ?? []);
                     <?php echo !empty($jaFiltrado) ? count($linhas) : 0; ?> lançamento(s)
                 </span>
             </div>
+            <?php if ($carteiraCompartilhada): ?>
+                <div class="px-3 py-2 border-bottom text-secondary" style="background-color: #f8fafc; font-size: 11px;">
+                    Carteira familiar compartilhada entre dependentes: movimentações de saldo de outros irmãos e eventos da conta aparecem na evolução do saldo.
+                </div>
+            <?php endif; ?>
             <div class="table-responsive">
                 <table class="table table-enterprise table-data-grid table-hover mb-0">
                     <thead>
@@ -208,10 +215,13 @@ $linhas = $dadosExtrato['linhas'] ?? ($dadosExtrato['movimentacoes'] ?? []);
 
                             <?php foreach ($linhas as $l): ?>
                                 <?php 
-                                    $isRec = ($l['tipo'] === 'recarga');
-                                    $bgClass = $isRec ? 'style="background-color: #f0fdf4;"' : '';
+                                    $tipoLinha = (string)($l['tipo'] ?? '');
+                                    $ehCreditoLinha = in_array($tipoLinha, ['recarga', 'estorno', 'estorno_compartilhado', 'ajuste_credito'], true)
+                                        || (($l['direcao'] ?? '') === 'credito');
+                                    $ehDebitoEspecial = in_array($tipoLinha, ['debito_med', 'ajuste_debito'], true);
+                                    $valorClass = $ehCreditoLinha ? 'text-success font-weight-bold' : ($ehDebitoEspecial ? 'text-danger font-weight-bold' : '');
                                 ?>
-                                <tr <?php echo $bgClass; ?>>
+                                <tr>
                                     <td class="cell-center font-tabular">
                                         <?php echo htmlspecialchars($l['data_formatada'] ?? date('d/m/Y', strtotime($l['data']))); ?>
                                     </td>
@@ -230,8 +240,8 @@ $linhas = $dadosExtrato['linhas'] ?? ($dadosExtrato['movimentacoes'] ?? []);
                                             }
                                         ?>
                                     </td>
-                                    <td class="cell-right font-tabular <?php echo $isRec ? 'text-success font-weight-bold' : ''; ?>">
-                                        R$ <?php echo number_format((float)$l['valor_total'], 2, ',', '.'); ?>
+                                    <td class="cell-right font-tabular <?php echo $valorClass; ?>">
+                                        <?php echo $ehCreditoLinha ? '+' : ($ehDebitoEspecial ? '-' : ''); ?>R$ <?php echo number_format((float)$l['valor_total'], 2, ',', '.'); ?>
                                     </td>
                                     <td class="cell-center">
                                         <span class="code-tag font-tabular" style="font-size: 11px;">
@@ -253,7 +263,7 @@ $linhas = $dadosExtrato['linhas'] ?? ($dadosExtrato['movimentacoes'] ?? []);
                                     R$ <?php echo number_format($totalGasto, 2, ',', '.'); ?>
                                 </td>
                                 <td colspan="2" class="cell-right font-tabular text-primary">
-                                    Saldo Final: R$ <?php echo number_format($saldoAtual, 2, ',', '.'); ?>
+                                    Saldo Final: R$ <?php echo number_format($saldoFinal, 2, ',', '.'); ?>
                                 </td>
                             </tr>
                         </tfoot>

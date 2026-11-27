@@ -202,10 +202,17 @@ class Fase22Test
             $consistente = true;
 
             foreach ($dados['lancamentos'] as $lanc) {
-                if ($lanc['tipo'] === 'recarga' || $lanc['forma_pagamento'] === 'Estorno') {
-                    $saldoEsperado += (float)$lanc['valor_total'];
-                } elseif ($lanc['forma_pagamento'] === 'Saldo') {
-                    $saldoEsperado -= (float)$lanc['valor_total'];
+                $direcao = $lanc['direcao'] ?? null;
+                if ($direcao === 'credito') {
+                    $saldoEsperado = round($saldoEsperado + (float)$lanc['valor_total'], 2);
+                } elseif ($direcao === 'debito') {
+                    $saldoEsperado = round($saldoEsperado - (float)$lanc['valor_total'], 2);
+                } elseif ($direcao === null) {
+                    if ($lanc['tipo'] === 'recarga' || $lanc['forma_pagamento'] === 'Estorno') {
+                        $saldoEsperado = round($saldoEsperado + (float)$lanc['valor_total'], 2);
+                    } elseif ($lanc['forma_pagamento'] === 'Saldo') {
+                        $saldoEsperado = round($saldoEsperado - (float)$lanc['valor_total'], 2);
+                    }
                 }
 
                 // Tolerância de 1 centavo para arredondamento

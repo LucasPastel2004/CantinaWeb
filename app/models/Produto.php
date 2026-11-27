@@ -290,11 +290,11 @@ class Produto extends Model
         $now = date('Y-m-d H:i:s');
 
         $sql = "INSERT INTO produtos (
-                    categoria_id, codigo_interno, descricao, preco_venda, tipo,
+                    categoria_id, codigo_interno, descricao, preco_venda, preco_custo, tipo,
                     fracionado_salgado_grande, turno_disponibilidade, foto_url, estoque_atual, estoque_reservado,
                     estoque_minimo, status_pausa, created_by, updated_by, created_at, updated_at
                 ) VALUES (
-                    :categoria_id, :codigo_interno, :descricao, :preco_venda, :tipo,
+                    :categoria_id, :codigo_interno, :descricao, :preco_venda, :preco_custo, :tipo,
                     :fracionado_salgado_grande, :turno_disponibilidade, :foto_url, :estoque_atual, :estoque_reservado,
                     :estoque_minimo, :status_pausa, :created_by, :updated_by, :created_at, :updated_at
                 )";
@@ -310,6 +310,7 @@ class Produto extends Model
             'codigo_interno'            => $codigoInterno,
             'descricao'                 => $descricao,
             'preco_venda'               => (float)($dados['preco_venda'] ?? 0),
+            'preco_custo'               => max(0.00, round((float)($dados['preco_custo'] ?? 0.00), 2)),
             'tipo'                      => $dados['tipo'] ?? 'salgado_diario',
             'fracionado_salgado_grande' => !empty($dados['fracionado_salgado_grande']) ? 1 : 0,
             'turno_disponibilidade'     => $dados['turno_disponibilidade'] ?? 'ambos',
@@ -378,6 +379,11 @@ class Produto extends Model
         if (array_key_exists('foto_url', $dados)) {
             $campos[] = 'foto_url = :foto_url';
             $params['foto_url'] = !empty($dados['foto_url']) ? trim($dados['foto_url']) : null;
+        }
+
+        if (array_key_exists('preco_custo', $dados)) {
+            $campos[] = 'preco_custo = :preco_custo';
+            $params['preco_custo'] = max(0.00, round((float)$dados['preco_custo'], 2));
         }
 
         $sql = "UPDATE produtos SET " . implode(', ', $campos) . " WHERE id = :id AND deleted_at IS NULL";

@@ -184,6 +184,11 @@ $csrfToken = $csrf_token ?? '';
                                 </td>
                                 <td class="cell-right font-tabular font-weight-bold text-dark">
                                     R$ <?php echo number_format((float)$prod['preco_venda'], 2, ',', '.'); ?>
+                                    <?php if ((float)($prod['preco_custo'] ?? 0) > 0): ?>
+                                        <div class="text-secondary fw-normal" style="font-size: 11px;">
+                                            Custo: R$ <?php echo number_format((float)$prod['preco_custo'], 2, ',', '.'); ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="cell-center font-tabular" style="font-size: 12px;">
                                     <?php if ($prod['tipo'] === 'salgado_diario'): ?>
@@ -301,12 +306,18 @@ $csrfToken = $csrf_token ?? '';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-12 col-sm-6">
+                        <div class="col-6 col-sm-3">
                             <label for="prod_preco_venda" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
                                 Preço de Venda (R$) <span class="text-danger">*</span>
                             </label>
                             <input type="text" class="form-control form-control-sm font-tabular text-end" id="prod_preco_venda" name="preco_venda" 
                                    required>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label for="prod_preco_custo" class="form-label font-weight-semibold text-secondary" style="font-size: 11px; text-transform: uppercase;">
+                                Preço de Custo (R$)
+                            </label>
+                            <input type="text" class="form-control form-control-sm font-tabular text-end" id="prod_preco_custo" name="preco_custo" value="0,00">
                         </div>
                     </div>
 
@@ -447,6 +458,7 @@ function abrirModalProduto() {
     document.getElementById('prod_descricao').value = '';
     document.getElementById('prod_categoria_id').value = '';
     document.getElementById('prod_preco_venda').value = '0,00';
+    document.getElementById('prod_preco_custo').value = '0,00';
     document.getElementById('prod_tipo').value = 'salgado_diario';
     document.getElementById('prod_turno').value = 'ambos';
     document.getElementById('prod_status_pausa').value = 'ativo';
@@ -482,6 +494,8 @@ function editarProduto(prod) {
     
     var precoFormatado = parseFloat(prod.preco_venda).toFixed(2).replace('.', ',');
     document.getElementById('prod_preco_venda').value = precoFormatado;
+    var precoCustoFormatado = parseFloat(prod.preco_custo || 0).toFixed(2).replace('.', ',');
+    document.getElementById('prod_preco_custo').value = precoCustoFormatado;
     
     document.getElementById('prod_tipo').value = prod.tipo;
     document.getElementById('prod_turno').value = prod.turno_disponibilidade;

@@ -39,6 +39,7 @@ $receitaOnline           = (float)($totais['receita_online'] ?? $consumoSaldoOnl
 $receitaBalcao           = (float)($totais['receita_balcao'] ?? ($consumoSaldoBalcao + $vendasDiretasBalcao));
 $receitaBruta            = (float)($totais['receita_bruta'] ?? ($receitaOnline + $receitaBalcao));
 $totalDeducoes           = (float)($totais['total_deducoes'] ?? 0.00);
+$estornosMed             = (float)($totais['estornos_med'] ?? 0.00);
 $receitaLiquida          = (float)($totais['receita_liquida'] ?? 0.00);
 $cmv                     = (float)($totais['cmv'] ?? 0.00);
 $lucroBruto              = (float)($totais['lucro_bruto'] ?? 0.00);
@@ -877,7 +878,7 @@ $pctLucro    = $receitaLiquida > 0 && $resultadoLiquido > 0 ? min(100.0, ($resul
                     * Como o gráfico circular representa proporções positivas de giro (Entradas vs Saídas), os totalizadores, deduções e resultados líquidos (inclusive saldos negativos) são demonstrados abaixo:
                 </div>
                 <div class="legend-explain-row font-tabular">
-                    <span>(=) Arrecadação Real na Conta (Recargas R$ <?php echo number_format($totalRecargas, 2, ',', '.'); ?> + Direto R$ <?php echo number_format($vendasDiretasBalcao, 2, ',', '.'); ?>):</span>
+                    <span>(=) Arrecadação Real na Conta (Recargas R$ <?php echo number_format($totalRecargas, 2, ',', '.'); ?> + Direto R$ <?php echo number_format($vendasDiretasBalcao, 2, ',', '.'); ?> − MED R$ <?php echo number_format($estornosMed, 2, ',', '.'); ?>):</span>
                     <span>R$ <?php echo number_format($arrecadacaoLiquida, 2, ',', '.'); ?></span>
                 </div>
                 <div class="legend-explain-row font-tabular">
@@ -893,7 +894,7 @@ $pctLucro    = $receitaLiquida > 0 && $resultadoLiquido > 0 ? min(100.0, ($resul
                     <span>R$ <?php echo number_format($resultadoLiquido, 2, ',', '.'); ?></span>
                 </div>
                 <div class="legend-explain-row font-tabular" style="padding-top: 2px;">
-                    <span>(=) RESULTADO FINANCEIRO LÍQUIDO EM CONTA (Lucro Vendas + Saldo Retido):</span>
+                    <span>(=) RESULTADO FINANCEIRO LÍQUIDO EM CONTA (Lucro Vendas + Saldo Retido − MED):</span>
                     <span>R$ <?php echo number_format($resultadoCaixa, 2, ',', '.'); ?></span>
                 </div>
             </div>

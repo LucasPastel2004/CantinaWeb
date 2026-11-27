@@ -606,7 +606,11 @@ $responsavelWhatsapp = $aluno['responsavel_whatsapp'] ?? '';
                     </tr>
                 <?php else: ?>
                     <?php foreach ($linhas as $l): 
-                        $isRecarga = ($l['tipo'] === 'recarga');
+                        $tipoLinha = (string)($l['tipo'] ?? '');
+                        $ehCreditoLinha = in_array($tipoLinha, ['recarga', 'estorno', 'estorno_compartilhado', 'ajuste_credito'], true)
+                            || (($l['direcao'] ?? '') === 'credito');
+                        $ehDebitoEspecial = in_array($tipoLinha, ['debito_med', 'ajuste_debito'], true);
+                        $sinalValor = $ehCreditoLinha ? '+' : ($ehDebitoEspecial ? '-' : '');
                         $valUnit = is_numeric($l['valor_unitario'] ?? null) ? number_format((float)$l['valor_unitario'], 2, ',', '.') : ($l['valor_unitario'] ?? '-');
                         $valTot = (float)($l['valor_total'] ?? 0.0);
                         $saldoLinha = (float)($l['saldo'] ?? 0.0);
@@ -624,7 +628,7 @@ $responsavelWhatsapp = $aluno['responsavel_whatsapp'] ?? '';
                                 <?php echo is_numeric($l['valor_unitario'] ?? null) ? 'R$ ' . $valUnit : $valUnit; ?>
                             </td>
                             <td class="text-center font-tabular">
-                                <strong>R$ <?php echo number_format($valTot, 2, ',', '.'); ?></strong>
+                                <strong><?php echo $sinalValor; ?>R$ <?php echo number_format($valTot, 2, ',', '.'); ?></strong>
                             </td>
                             <td class="text-center font-tabular">
                                 <?php echo htmlspecialchars($l['forma_pagamento'] ?? 'Saldo', ENT_QUOTES, 'UTF-8'); ?>

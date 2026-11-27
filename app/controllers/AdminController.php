@@ -381,6 +381,7 @@ class AdminController extends Controller
         $codigoInterno        = strtoupper(trim((string)$this->input('codigo_interno', '')));
         $descricao            = trim((string)$this->input('descricao', ''));
         $precoVendaRaw        = (string)$this->input('preco_venda', '0,00');
+        $precoCustoRaw        = (string)$this->input('preco_custo', '0,00');
         $tipo                 = (string)$this->input('tipo', 'salgado_diario');
         $turnoDisponibilidade = (string)$this->input('turno_disponibilidade', 'ambos');
         $estoqueAtual         = (int)$this->input('estoque_atual', 0);
@@ -396,6 +397,7 @@ class AdminController extends Controller
 
         // Converte formato monetário 'R$ 8,50', '1.250,00' ou '8,50' para float
         $precoVenda = $this->parseMoney($precoVendaRaw);
+        $precoCusto = max(0.00, round($this->parseMoney($precoCustoRaw), 2));
 
         if (empty($codigoInterno) || empty($descricao) || $categoriaId <= 0) {
             Session::setFlash('danger', 'Código interno, descrição e categoria são campos obrigatórios.');
@@ -416,6 +418,7 @@ class AdminController extends Controller
             'codigo_interno'            => $codigoInterno,
             'descricao'                 => $descricao,
             'preco_venda'               => max(0.01, $precoVenda),
+            'preco_custo'               => $precoCusto,
             'tipo'                      => in_array($tipo, ['salgado_diario', 'industrializado_continuo']) ? $tipo : 'salgado_diario',
             'fracionado_salgado_grande' => $fracionadoSalgadoGrande,
             'turno_disponibilidade'     => in_array($turnoDisponibilidade, ['matutino', 'vespertino', 'ambos']) ? $turnoDisponibilidade : 'ambos',

@@ -2677,6 +2677,24 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * `tests/fase14_test.php`: **35/35** asserções aprovadas;
   * `tests/entrada_estoque_manual_test.php`: **37/37** testes aprovados.
 
+### [x] Sustentação — Padronização Cromática Neutra nos Cards de Métricas (stat-strip) (2026-11-30)
+* **Objetivo:** Remover todas as cores semânticas/decorativas dos valores nos cards de métricas (`stat-strip`) nas telas de Fornecedores Parceiros, Demonstrativo de Fechamento de Caixa, Despesas Operacionais, Gestão e Impressão de Tickets Térmicos e Controle de Estoque, padronizando o texto dos valores no preto institucional do sistema (`#0f172a` / `text-dark`).
+* **Entregas Implementadas:**
+  * `app/views/admin/fornecedores.php`: remoção de `text-success` em "Fornecedores Ativos" e `text-secondary` em "Fornecedores Inativos", uniformizando os 3 valores com `stat-strip-value font-tabular`;
+  * `app/views/relatorios/fechamento_caixa.php`: substituição de `text-primary` em "Faturamento Total Declarado" e das classes condicionais (`text-danger`, `text-success`, `text-secondary`) em "Apuração Sobra / Quebra Líquida" por `text-dark`;
+  * `app/views/financeiro/despesas.php`: substituição de `text-success` + `style="color: #15803d !important;"` em "Total Pago / Liquidado" e `text-warning` + `style="color: #b45309 !important;"` em "Total a Pagar (Pendente)" por `text-dark`;
+  * `app/views/operacional/tickets.php`: remoção de `text-success` em "Tickets Impressos", remoção da condicional `text-warning`/`text-secondary` em "Alertas de Alérgenos" e uniformização de todos os 5 valores com `stat-strip-value font-tabular`;
+  * `app/views/estoque/index.php`: remoção de `text-success` em "Entradas no Mês", `text-danger` em "Perdas no Mês" e da condicional `text-warning`/`text-slate-900` em "Alerta Mínimo", uniformizando os 5 valores com `stat-strip-value font-tabular`.
+* **Testes Executados e Resultados:**
+  * Validação sintática (`php -l`) sem erros nas 5 views alteradas;
+  * `tests/test_fornecedores_crud.php`: **9/9** testes aprovados;
+  * `tests/fechamento_caixa_pagination_test.php`: **20/20** aprovados;
+  * `tests/carga_sob_demanda_test.php`: **28/28** aprovados;
+  * `tests/despesas_categorias_reais_test.php`: **66/66** asserções aprovadas;
+  * `tests/tickets_web_test.php`: **4/4** rotas web validadas;
+  * `tests/tickets_carga_sob_demanda_test.php`: **19/19** aprovados;
+  * `tests/estoque_web_test.php`: **44/44** aprovados.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

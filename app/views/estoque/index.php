@@ -33,15 +33,15 @@ $isAdmin = ($user['role'] ?? $user['perfil'] ?? '') === 'administrador';
         </div>
         <div class="stat-strip-item">
             <span class="stat-strip-label">Entradas no Mês</span>
-            <span class="stat-strip-value font-tabular text-success">+<?php echo number_format($metricas['entradas_mes'], 0, ',', '.'); ?> un</span>
+            <span class="stat-strip-value font-tabular">+<?php echo number_format($metricas['entradas_mes'], 0, ',', '.'); ?> un</span>
         </div>
         <div class="stat-strip-item">
             <span class="stat-strip-label">Perdas no Mês</span>
-            <span class="stat-strip-value font-tabular text-danger">-<?php echo number_format($metricas['perdas_mes'], 0, ',', '.'); ?> un</span>
+            <span class="stat-strip-value font-tabular">-<?php echo number_format($metricas['perdas_mes'], 0, ',', '.'); ?> un</span>
         </div>
         <div class="stat-strip-item" style="border-right: none;">
             <span class="stat-strip-label">Alerta Mínimo</span>
-            <span class="stat-strip-value font-tabular <?php echo $metricas['total_alertas_minimo'] > 0 ? 'text-warning' : 'text-slate-900'; ?>">
+            <span class="stat-strip-value font-tabular">
                 <?php echo $metricas['total_alertas_minimo']; ?> <?php echo $metricas['total_alertas_minimo'] === 1 ? 'item' : 'itens'; ?>
             </span>
         </div>

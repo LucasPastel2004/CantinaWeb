@@ -86,11 +86,11 @@ $csrfToken = $csrf_token ?? '';
     </div>
     <div class="stat-strip-item">
         <span class="stat-strip-label">Fornecedores Ativos</span>
-        <span class="stat-strip-value font-tabular text-success"><?php echo number_format($totalAtivos, 0, ',', '.'); ?></span>
+        <span class="stat-strip-value font-tabular"><?php echo number_format($totalAtivos, 0, ',', '.'); ?></span>
     </div>
     <div class="stat-strip-item" style="border-right: none;">
         <span class="stat-strip-label">Fornecedores Inativos</span>
-        <span class="stat-strip-value font-tabular text-secondary"><?php echo number_format(max(0, $totalGeral - $totalAtivos), 0, ',', '.'); ?></span>
+        <span class="stat-strip-value font-tabular"><?php echo number_format(max(0, $totalGeral - $totalAtivos), 0, ',', '.'); ?></span>
     </div>
 </div>
 

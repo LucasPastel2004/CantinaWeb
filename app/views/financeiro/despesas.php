@@ -72,7 +72,7 @@ rsort($anosModal, SORT_STRING);
 
         <div class="stat-item">
             <span class="stat-label">Total Pago / Liquidado</span>
-            <span class="stat-value font-tabular text-success" style="color: #15803d !important;">
+            <span class="stat-value font-tabular text-dark">
                 R$ <?php echo number_format((float)($resumo['total_pago'] ?? 0), 2, ',', '.'); ?>
             </span>
             <span class="text-secondary text-microcopy mt-1 font-tabular">
@@ -82,7 +82,7 @@ rsort($anosModal, SORT_STRING);
 
         <div class="stat-item">
             <span class="stat-label">Total a Pagar (Pendente)</span>
-            <span class="stat-value font-tabular text-warning" style="color: #b45309 !important;">
+            <span class="stat-value font-tabular text-dark">
                 R$ <?php echo number_format((float)($resumo['total_pendente'] ?? 0), 2, ',', '.'); ?>
             </span>
             <span class="text-secondary text-microcopy mt-1 font-tabular">

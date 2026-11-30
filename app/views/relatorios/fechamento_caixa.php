@@ -68,7 +68,7 @@ $baseUrl = $baseUrl ?? '';
 <div class="stat-strip mb-4">
     <div class="stat-item">
         <span class="stat-label">Faturamento Total Declarado</span>
-        <span class="stat-value font-tabular text-primary">
+        <span class="stat-value font-tabular text-dark">
             R$ <?php echo number_format((float)($totaisPeriodo['faturamento_total'] ?? 0.0), 2, ',', '.'); ?>
         </span>
         <span class="text-secondary text-microcopy mt-1 font-tabular">
@@ -98,7 +98,7 @@ $baseUrl = $baseUrl ?? '';
 
     <div class="stat-item">
         <span class="stat-label">Apuração Sobra / Quebra Líquida</span>
-        <span class="stat-value font-tabular <?php echo ($totaisPeriodo['saldo_quebra_sobra'] < 0) ? 'text-danger' : (($totaisPeriodo['saldo_quebra_sobra'] > 0) ? 'text-success' : 'text-secondary'); ?>">
+        <span class="stat-value font-tabular text-dark">
             <?php echo ($totaisPeriodo['saldo_quebra_sobra'] > 0 ? '+' : '') . 'R$ ' . number_format((float)($totaisPeriodo['saldo_quebra_sobra'] ?? 0.0), 2, ',', '.'); ?>
         </span>
         <span class="text-secondary text-microcopy mt-1 font-tabular">

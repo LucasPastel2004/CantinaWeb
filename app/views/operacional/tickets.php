@@ -115,19 +115,19 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
 
     <div class="stat-strip-item">
         <span class="stat-strip-label">Tickets Impressos</span>
-        <span class="stat-strip-value font-tabular text-success"><?php echo (int)$metricas['total_impressos']; ?></span>
+        <span class="stat-strip-value font-tabular"><?php echo (int)$metricas['total_impressos']; ?></span>
         <span class="stat-strip-sub">Já gerados na bobina</span>
     </div>
 
     <div class="stat-strip-item">
         <span class="stat-strip-label">Tickets Pendentes</span>
-        <span class="stat-strip-value font-tabular text-dark"><?php echo (int)$metricas['total_pendentes']; ?></span>
+        <span class="stat-strip-value font-tabular"><?php echo (int)$metricas['total_pendentes']; ?></span>
         <span class="stat-strip-sub">Aguardando impressão</span>
     </div>
 
     <div class="stat-strip-item">
         <span class="stat-strip-label">Alertas de Alérgenos</span>
-        <span class="stat-strip-value font-tabular <?php echo ($metricas['total_com_alergenos'] > 0) ? 'text-warning' : 'text-secondary'; ?>">
+        <span class="stat-strip-value font-tabular">
             <?php echo (int)$metricas['total_com_alergenos']; ?>
         </span>
         <span class="stat-strip-sub">Com restrições (RN-16/17)</span>
@@ -135,7 +135,7 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
 
     <div class="stat-strip-item">
         <span class="stat-strip-label">Turmas Atendidas</span>
-        <span class="stat-strip-value font-tabular text-dark"><?php echo (int)$metricas['total_turmas']; ?></span>
+        <span class="stat-strip-value font-tabular"><?php echo (int)$metricas['total_turmas']; ?></span>
         <span class="stat-strip-sub">Blocos de entrega</span>
     </div>
 </div>

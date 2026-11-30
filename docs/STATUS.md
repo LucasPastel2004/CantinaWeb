@@ -2629,6 +2629,15 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * `tests/pdv_web_test.php`: **31/31** testes aprovados;
   * `tests/recarga_dinheiro_post_test.php`: **22/22** asserções aprovadas.
 
+### [x] Sustentação — Padronização Cromática Neutra e Subtítulo dos Cards em Aprovação de Recargas Pix (2026-11-30)
+* **Objetivo:** Tornar inequívoco o indicador `QR Gerados s/ Aviso` na tela de aprovação manual de recargas Pix e padronizar os quatro valores da faixa `.stat-strip` sem cores chamativas (apenas preto/grafite corporativo `.text-dark`).
+* **Entregas Implementadas:**
+  * Atualização de `app/views/financeiro/recargas_pix.php`: substituição do subtítulo `Ativos no portal sem envio de comprovante` por `QR abertos sem clique em "Já fiz o Pix"` no card **QR Gerados s/ Aviso** e padronização dos quatro valores de métrica (`.stat-value`) com `class="stat-value font-tabular text-dark"`, removendo o destaque âmbar (`#92400e`), o verde (`#15803d`) e o `text-secondary`.
+* **Testes Executados e Resultados:**
+  * Validação sintática (`php -l app/views/financeiro/recargas_pix.php`) sem erros;
+  * `tests/pix_manual_approval_test.php`: **74/74** asserções aprovadas;
+  * `tests/contestacoes_estorno_manual_test.php`: **39/39** asserções aprovadas.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

@@ -71,7 +71,7 @@ $filtrosAbas = [
     <div class="stat-strip mb-4">
         <div class="stat-item">
             <span class="stat-label">Aguardando Conferência</span>
-            <span class="stat-value font-tabular" style="color: <?php echo ((int)$contadores['aguardando_aprovacao'] > 0) ? '#92400e' : '#0f172a'; ?>;">
+            <span class="stat-value font-tabular text-dark">
                 <?php echo (int)$contadores['aguardando_aprovacao']; ?> solicitação(ões)
             </span>
             <span class="text-secondary text-microcopy mt-1">
@@ -91,17 +91,17 @@ $filtrosAbas = [
 
         <div class="stat-item">
             <span class="stat-label">QR Gerados s/ Aviso</span>
-            <span class="stat-value font-tabular text-secondary">
+            <span class="stat-value font-tabular text-dark">
                 <?php echo (int)$contadores['pendente']; ?> código(s)
             </span>
             <span class="text-secondary text-microcopy mt-1">
-                Ativos no portal sem envio de comprovante
+                QR abertos sem clique em "Já fiz o Pix"
             </span>
         </div>
 
         <div class="stat-item">
             <span class="stat-label">Aprovadas Hoje</span>
-            <span class="stat-value font-tabular" style="color: #15803d;">
+            <span class="stat-value font-tabular text-dark">
                 <?php echo (int)$contadores['aprovadas_hoje_qtd']; ?> &bull; R$ <?php echo number_format((float)$contadores['aprovadas_hoje_valor'], 2, ',', '.'); ?>
             </span>
             <span class="text-secondary text-microcopy mt-1 font-tabular">

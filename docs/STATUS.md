@@ -2695,6 +2695,16 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * `tests/tickets_carga_sob_demanda_test.php`: **19/19** aprovados;
   * `tests/estoque_web_test.php`: **44/44** aprovados.
 
+### [x] Sustentação — Padronização Visual da Tela de Lançamento de Perdas (/estoque/perdas) (2026-11-30)
+* **Objetivo:** Remover o destaque vermelho do quadro informativo ("Diretriz Operacional — Prevenção de Desperdícios & Auditoria") e do botão principal ("Confirmar Baixa de Perda") em `app/views/estoque/perdas.php`, alinhando a tela ao azul institucional padrão do sistema (`#1d4ed8` / `text-primary` / `btn-primary`, idêntico à tela `/estoque/entrada`).
+* **Entregas Implementadas:**
+  * `app/views/estoque/perdas.php`: substituição de `border-left: 4px solid #b91c1c !important;` por `border-left: 4px solid #1d4ed8 !important;` e `text-danger` por `text-primary` no quadro informativo de Diretriz Operacional; substituição de `btn-danger` por `btn-primary` no botão "Confirmar Baixa de Perda" e ajuste do modal `window.confirmarAcao` de `tipo: 'danger'` para `tipo: 'primary'`.
+* **Testes Executados e Resultados:**
+  * Validação sintática (`php -l`) em `app/views/estoque/perdas.php` sem erros;
+  * `tests/estoque_web_test.php`: **44/44** testes aprovados;
+  * `tests/baixas_mercadorias_relatorio_test.php`: **21/21** asserções aprovadas;
+  * `tests/teste_modais_confirmacao.php`: **38/38** asserções aprovadas.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

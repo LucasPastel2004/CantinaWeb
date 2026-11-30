@@ -36,8 +36,8 @@ $motivosPerda = !empty($motivosPerda) ? $motivosPerda : \App\Models\Estoque::MOT
     </div>
 
     <!-- Diretriz Operacional — Prevenção de Desperdícios & Auditoria (Preenche toda a largura) -->
-    <div class="card-enterprise p-3 mb-3 bg-light border-0 w-100" style="border-left: 4px solid #b91c1c !important;">
-        <span class="small fw-bold text-danger d-block mb-1">Diretriz Operacional — Prevenção de Desperdícios & Auditoria</span>
+    <div class="card-enterprise p-3 mb-3 bg-light border-0 w-100" style="border-left: 4px solid #1d4ed8 !important;">
+        <span class="small fw-bold text-primary d-block mb-1">Diretriz Operacional — Prevenção de Desperdícios & Auditoria</span>
         <p class="text-secondary small mb-0" style="line-height: 1.45;">
             As baixas de perda afetam imediatamente o inventário físico da cantina e são confrontadas nos relatórios gerenciais e na apuração de quebras e sobras de caixa. Lance as perdas no exato momento em que forem identificadas (avarias, vencimentos ou produtos não consumidos).
         </p>
@@ -109,7 +109,7 @@ $motivosPerda = !empty($motivosPerda) ? $motivosPerda : \App\Models\Estoque::MOT
 
             <div class="pt-3 border-top mt-4 d-flex justify-content-end gap-2">
                 <a href="<?php echo $baseUrl; ?>/estoque" class="btn btn-enterprise btn-secondary btn-sm">Cancelar</a>
-                <button type="submit" class="btn btn-enterprise btn-danger btn-sm d-inline-flex align-items-center gap-1.5 px-3">
+                <button type="submit" class="btn btn-enterprise btn-primary btn-sm d-inline-flex align-items-center gap-1.5 px-3">
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>
                     <span>Confirmar Baixa de Perda</span>
                 </button>
@@ -175,7 +175,7 @@ function validarEnvioPerda(event) {
     window.confirmarAcao({
         titulo: 'Registro de Perda de Estoque',
         mensagem: 'Confirmar o registro da perda de ' + qtd + ' un deste produto? Esta ação debitará o estoque e gravará registro de auditoria.',
-        tipo: 'danger',
+        tipo: 'primary',
         textoConfirmar: 'Sim, Registrar Perda',
         textoCancelar: 'Cancelar'
     }).then(function(confirmado) {

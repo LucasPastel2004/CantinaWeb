@@ -2658,6 +2658,25 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * `tests/fase24_test.php`: **105/105** asserções aprovadas;
   * `tests/fase28_auditoria_contabil_test.php`: **54/54** asserções aprovadas.
 
+### [x] Sustentação — Remoção da Pausa Redundante na Tela de Controle de Estoque (2026-11-30)
+* **Objetivo:** Remover a coluna e o botão com falha de pausa rápida na grade de Controle de Estoque (`/estoque`), centralizando a pausa e liberação de itens exclusivamente na aba Cardápio & Produtos (`/admin/produtos`), conforme opção selecionada pelo usuário.
+* **Entregas Implementadas:**
+  * `app/views/estoque/index.php`: remoção da coluna `Pausa` no cabeçalho e nas linhas da grade de inventário, ajuste dos estados vazios de `colspan="10"` para `colspan="9"` e remoção da função JavaScript `togglePausaProduto()`, preservando `abrirModalMinimo()` e o botão `Perda`;
+  * `app/views/layouts/sidebar.php`: atualização do rótulo do menu no flyout de Estoque de `Saldos & Pausa` para `Saldos de Estoque`;
+  * `tests/teste_movimentacoes_fornecedores_estoque_dock.php` e `tests/estoque_web_test.php`: atualização da asserção do rótulo no flyout e inclusão de asserções garantindo a remoção de `togglePausaProduto`, `.btn-status-toggle`, coluna `Pausa` e uso de `colspan="9"`;
+  * Preservação integral da pausa rápida e do endpoint `/admin/produtos/toggle-pausa` em `app/views/admin/produtos.php` e `app/controllers/AdminController.php`.
+* **Testes Executados e Resultados:**
+  * Validação sintática (`php -l`) em `app/views/estoque/index.php`, `app/views/layouts/sidebar.php`, `tests/estoque_web_test.php` e `tests/teste_movimentacoes_fornecedores_estoque_dock.php` sem erros;
+  * `tests/estoque_web_test.php`: **44/44** testes aprovados;
+  * `tests/carga_sob_demanda_test.php`: **28/28** testes aprovados;
+  * `tests/teste_movimentacoes_fornecedores_estoque_dock.php`: **17/17** testes aprovados;
+  * `tests/sidebar_visibility_test.php`: **15/15** testes aprovados;
+  * `tests/dock_sidebar_flyout_test.php`: **52/52** testes aprovados;
+  * `tests/admin_web_test.php`: **11/11** verificações aprovadas;
+  * `tests/fase7_test.php`: **69/69** asserções aprovadas;
+  * `tests/fase14_test.php`: **35/35** asserções aprovadas;
+  * `tests/entrada_estoque_manual_test.php`: **37/37** testes aprovados.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

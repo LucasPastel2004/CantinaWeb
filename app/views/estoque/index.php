@@ -111,21 +111,20 @@ $isAdmin = ($user['role'] ?? $user['perfil'] ?? '') === 'administrador';
                         <th style="width: 65px;" class="text-end">Reserva</th>
                         <th style="width: 75px;" class="text-end">Disponível</th>
                         <th style="width: 65px;" class="text-end">Mínimo</th>
-                        <th style="width: 90px;" class="text-center">Pausa</th>
                         <th style="width: 105px;" class="text-end">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($jaFiltrado)): ?>
                         <tr>
-                            <td colspan="10" class="text-center py-4 text-secondary">
+                            <td colspan="9" class="text-center py-4 text-secondary">
                                 <p class="mb-1 fst-italic" style="font-size: 13px;">Não há nada para mostrar aqui</p>
                                 <span class="text-muted small">Utilize os filtros acima e clique em "Filtrar" para exibir a grade de produtos e inventário físico.</span>
                             </td>
                         </tr>
                     <?php elseif (empty($produtos)): ?>
                         <tr>
-                            <td colspan="10" class="text-center py-4 text-secondary">
+                            <td colspan="9" class="text-center py-4 text-secondary">
                                 <p class="mb-1 fst-italic" style="font-size: 13px;">Nenhum produto encontrado com os filtros aplicados</p>
                                 <span class="text-muted small">Tente ajustar os termos de busca ou filtros selecionados.</span>
                             </td>
@@ -173,16 +172,6 @@ $isAdmin = ($user['role'] ?? $user['perfil'] ?? '') === 'administrador';
                                 </td>
                                 <td class="text-end font-tabular text-muted">
                                     <?php echo $isIndustrializado ? (int)$p['estoque_minimo'] : '&mdash;'; ?>
-                                </td>
-                                <td class="text-center">
-                                    <button type="button" 
-                                            class="btn-status-toggle <?php echo ($p['status_pausa'] === 'ativo') ? 'active' : 'paused'; ?>" 
-                                            onclick="togglePausaProduto(<?php echo $p['id']; ?>, this)"
-                                            title="Clique para alternar pausa instantânea do produto"
-                                            style="padding: 2px 6px; font-size: 10.5px;">
-                                        <span class="status-bullet">●</span>
-                                        <span class="status-text"><?php echo ($p['status_pausa'] === 'ativo') ? 'Ativo' : 'Pausado'; ?></span>
-                                    </button>
                                 </td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
@@ -245,39 +234,6 @@ $isAdmin = ($user['role'] ?? $user['perfil'] ?? '') === 'administrador';
 <?php endif; ?>
 
 <script>
-function togglePausaProduto(produtoId, btnElement) {
-    btnElement.disabled = true;
-    const csrfToken = '<?php echo \App\Core\Session::getCsrfToken(); ?>';
-
-    fetch('<?php echo $baseUrl; ?>/admin/produtos/toggle-pausa', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: 'id=' + encodeURIComponent(produtoId) + '&csrf_token=' + encodeURIComponent(csrfToken)
-    })
-    .then(r => r.json())
-    .then(data => {
-        btnElement.disabled = false;
-        if (data.sucesso) {
-            if (data.novo_status === 'ativo') {
-                btnElement.className = 'btn-status-toggle active';
-                btnElement.querySelector('.status-text').textContent = 'Ativo';
-            } else {
-                btnElement.className = 'btn-status-toggle paused';
-                btnElement.querySelector('.status-text').textContent = 'Pausado';
-            }
-        } else {
-            window.alertaAcao({ titulo: 'Atualização de Status', mensagem: data.mensagem || 'Falha ao alternar pausa do produto.', tipo: 'warning' });
-        }
-    })
-    .catch(() => {
-        btnElement.disabled = false;
-        window.alertaAcao({ titulo: 'Erro de Comunicação', mensagem: 'Erro de comunicação ao alternar pausa do produto.', tipo: 'danger' });
-    });
-}
-
 function abrirModalMinimo(produtoId, descricao, minimoAtual) {
     document.getElementById('minimoProdutoId').value = produtoId;
     document.getElementById('minimoProdutoNome').textContent = descricao;

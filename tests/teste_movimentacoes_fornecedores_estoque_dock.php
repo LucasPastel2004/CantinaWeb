@@ -132,7 +132,7 @@ assertTeste(
 $htmlAdmin = $renderSidebar('estoque', 'administrador');
 $corpoEstoqueAdm = extrairBlocoFlyout($htmlAdmin, 'flyoutEstoque');
 
-assertTeste(str_contains($corpoEstoqueAdm, 'Saldos & Pausa'), "Flyout Estoque: Contém 'Saldos & Pausa'");
+assertTeste(str_contains($corpoEstoqueAdm, 'Saldos de Estoque'), "Flyout Estoque: Contém 'Saldos de Estoque'");
 assertTeste(str_contains($corpoEstoqueAdm, 'Lançamento de Perdas'), "Flyout Estoque: Contém 'Lançamento de Perdas'");
 assertTeste(str_contains($corpoEstoqueAdm, 'Entrada de Estoque'), "Flyout Estoque: Contém 'Entrada de Estoque'");
 assertTeste(str_contains($corpoEstoqueAdm, 'Movimentações de Estoque'), "Flyout Estoque: Contém 'Movimentações de Estoque'");

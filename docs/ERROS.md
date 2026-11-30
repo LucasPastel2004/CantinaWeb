@@ -3010,5 +3010,16 @@ Ao encontrar qualquer erro ou comportamento inesperado durante uma etapa de dese
   3. Criada a suíte automatizada `tests/extrato_conciliacao_saldo_test.php` (31/31 asserções aprovadas).
 - Como evitar no futuro: Nunca atualizar `responsaveis.saldo_atual` diretamente em seeders ou rotinas administrativas sem registrar a respectiva movimentação em `transacoes_carteira`; manter `tests/extrato_conciliacao_saldo_test.php` na bateria de regressão.
 
+---
+
+## 2026-11-30 - Erro "Falha ao alternar pausa do produto." na tela de Controle de Estoque (/estoque)
+
+- Sintoma: Ao clicar no botão de pausa (`Ativo` / `Pausado`) na coluna `Pausa` da tela `/estoque`, o sistema exibia o modal `Atualização de Status` com a mensagem `"Falha ao alternar pausa do produto."`, enquanto a mesma ação funcionava normalmente na aba `Cardápio & Produtos` (`/admin/produtos`).
+- Causa:
+  1. Divergência de chave no contrato JSON entre backend e frontend: `AdminController::produtosTogglePausa()` (`app/controllers/AdminController.php`) retornava `['success' => true, ...]` nas requisições AJAX, enquanto o script `togglePausaProduto()` em `app/views/estoque/index.php` verificava `if (data.sucesso)`, interpretando o retorno bem-sucedido como falha.
+  2. Na aba `/admin/produtos`, a ação era submetida por formulário HTML convencional (sem depender da chave JSON), motivo pelo qual não apresentava o defeito.
+- Solução aplicada: Conforme decisão do usuário (Opção 2) para evitar duplicidade operacional, a coluna `Pausa`, os botões de alternância e a função `togglePausaProduto()` foram removidos de `app/views/estoque/index.php` (ajustando os estados vazios para `colspan="9"`), e o rótulo no menu lateral (`app/views/layouts/sidebar.php`) foi alterado de `Saldos & Pausa` para `Saldos de Estoque`, centralizando a pausa de vendas exclusivamente em `/admin/produtos`. As suítes `tests/estoque_web_test.php` e `tests/teste_movimentacoes_fornecedores_estoque_dock.php` foram atualizadas e todas as 9 suítes relacionadas passaram com 100% de aprovação.
+- Como evitar no futuro: Padronizar o contrato de resposta JSON (`success`/`message`) em endpoints AJAX e evitar manter ações redundantes em duas telas quando um único ponto de gestão atende ao fluxo operacional.
+
 
 

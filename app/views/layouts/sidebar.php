@@ -210,7 +210,7 @@ $isProdutosActive = $isCardapioActive;
             <li class="flyout-item nav-item">
                 <a href="<?php echo $baseUrl; ?>/estoque" class="nav-link <?php echo ($activeMenu === 'estoque') ? 'active' : ''; ?>">
                     <span class="nav-bullet">●</span>
-                    <span class="nav-label">Saldos & Pausa</span>
+                    <span class="nav-label">Saldos de Estoque</span>
                 </a>
             </li>
             <li class="flyout-item nav-item">

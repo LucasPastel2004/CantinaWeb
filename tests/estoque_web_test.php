@@ -189,6 +189,10 @@ class EstoqueWebTest
         $this->assert(!str_contains($indexEstoque, 'Extrato de Movimentações'), "Botão 'Extrato de Movimentações' removido de app/views/estoque/index.php");
         $this->assert(!str_contains($indexEstoque, 'href="<?php echo $baseUrl; ?>/estoque/perdas" class="btn btn-enterprise btn-primary'), "Botão '+ Lançar Perda' do cabeçalho removido de app/views/estoque/index.php");
         $this->assert(!str_contains($indexEstoque, 'href="<?php echo $baseUrl; ?>/estoque/entrada" class="btn btn-enterprise btn-primary'), "Botão '+ Entrada de Estoque' do cabeçalho removido de app/views/estoque/index.php");
+        $this->assert(!str_contains($indexEstoque, 'togglePausaProduto'), "Função togglePausaProduto removida de app/views/estoque/index.php");
+        $this->assert(!str_contains($indexEstoque, 'btn-status-toggle'), "Botão btn-status-toggle removido de app/views/estoque/index.php");
+        $this->assert(!str_contains($indexEstoque, '>Pausa</th>'), "Coluna Pausa removida de app/views/estoque/index.php");
+        $this->assert(str_contains($indexEstoque, 'colspan="9"') && !str_contains($indexEstoque, 'colspan="10"'), "Estados vazios da grade de estoque usam colspan='9'");
 
         foreach ($views as $caminhoRelativo => $palavrasChave) {
             $caminhoCompleto = __DIR__ . '/../' . $caminhoRelativo;

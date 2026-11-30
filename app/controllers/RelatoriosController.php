@@ -1082,6 +1082,46 @@ class RelatoriosController extends Controller
             $linhas[] = $item;
         };
 
+        $emitirConciliacaoSaldo = function (float $saldoAlvo, string $dataIso, string $createdAt) use (&$saldoProg, $saldoApenasPeriodo, $adicionarLinha): void {
+            if ($saldoApenasPeriodo) {
+                return;
+            }
+            $gap = round($saldoAlvo - $saldoProg, 2);
+            if (abs($gap) < 0.01) {
+                return;
+            }
+            $saldoProg = round($saldoAlvo, 2);
+            $ehCredito = ($gap > 0);
+            $adicionarLinha([
+                'data'            => $dataIso,
+                'data_formatada'  => date('d/m/Y', strtotime($dataIso)),
+                'created_at'      => $createdAt,
+                'tipo'            => $ehCredito ? 'ajuste_credito' : 'ajuste_debito',
+                'direcao'         => $ehCredito ? 'credito' : 'debito',
+                'afeta_saldo'     => true,
+                'descricao'       => 'AJUSTE / CONCILIAÇÃO DE SALDO',
+                'quantidade'      => '~',
+                'valor_unitario'  => '~',
+                'valor_total'     => abs($gap),
+                'forma_pagamento' => $ehCredito ? 'Ajuste (Crédito)' : 'Ajuste (Débito)',
+                'saldo'           => $saldoProg,
+                'canal'           => 'Carteira Familiar',
+                'status'          => 'concluida',
+            ]);
+        };
+
+        $tiposTratadosLedger = [
+            'recarga_pix',
+            'recarga_dinheiro',
+            'debito_pedido',
+            'debito_balcao',
+            'estorno_cancelamento',
+            'estorno_balcao',
+            'debito_contestacao_med',
+            'estorno_med',
+            'ajuste_manual',
+        ];
+
         foreach ($eventos as $ev) {
             if ($ev['origem'] === 'balcao_direto') {
                 $m = $ev['dados'];
@@ -1115,6 +1155,15 @@ class RelatoriosController extends Controller
             $tipoTx = (string)$tc['tipo_transacao'];
             $dataTx = substr((string)$tc['created_at'], 0, 10);
             $dataFmtTx = date('d/m/Y', strtotime($dataTx));
+            if (
+                !$saldoApenasPeriodo
+                && in_array($tipoTx, $tiposTratadosLedger, true)
+                && isset($tc['saldo_anterior'])
+                && $tc['saldo_anterior'] !== null
+                && is_numeric($tc['saldo_anterior'])
+            ) {
+                $emitirConciliacaoSaldo((float)$tc['saldo_anterior'], $dataTx, (string)$tc['created_at']);
+            }
             $valorAbs = round(abs((float)$tc['valor']), 2);
             $deltaLedger = round((float)$tc['saldo_resultante'] - (float)$tc['saldo_anterior'], 2);
             $txAlunoId = !empty($tc['aluno_id']) ? (int)$tc['aluno_id'] : 0;
@@ -1418,6 +1467,25 @@ class RelatoriosController extends Controller
                         'status'          => 'concluida',
                     ]);
                 }
+            }
+        }
+
+        if (!$saldoApenasPeriodo && !empty($transacoesLedger)) {
+            $stmtPost = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM transacoes_carteira
+                WHERE responsavel_id = :resp_id
+                  AND DATE(created_at) > :data_fim
+            ");
+            $stmtPost->execute([
+                'resp_id'  => $respId,
+                'data_fim' => $dataFim,
+            ]);
+            $temTxPosterior = ((int)$stmtPost->fetchColumn() > 0);
+            if (!$temTxPosterior && abs(round($saldoAtual - $saldoProg, 2)) >= 0.01) {
+                $hojeIso = date('Y-m-d');
+                $dataConc = ($dataFim <= $hojeIso) ? $dataFim : $hojeIso;
+                $emitirConciliacaoSaldo($saldoAtual, $dataConc, $dataConc . ' 23:59:59');
             }
         }
 

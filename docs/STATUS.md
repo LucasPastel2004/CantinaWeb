@@ -2593,6 +2593,17 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * Atualização da seção `4. Ambientes do Projeto e Comandos Principais` em `AGENTS.md` documentando o uso do alias `hostnet-cantina`, diretório `~/www`, interpretador `/usr/bin/php8.4`, exemplo portátil de consulta somente leitura via `~/www/config/database.php` e regra de proibição de mutações em produção sem autorização explícita;
   * Validação prática do alias SSH e da consulta somente leitura no MySQL de produção da Hostnet.
 
+### [x] Sustentação — Conciliação Automática de Saldo no Extrato do Aluno e Correção do Seeder de Outubro (2026-11-30)
+* **Objetivo:** Corrigir a divergência entre `saldo_atual` e o saldo progressivo/final no Extrato Analítico do Aluno diante de saltos legados em `transacoes_carteira` e garantir que `database/seed_outubro_positivo.php` registre os ajustes no ledger.
+* **Entregas Implementadas:**
+  * `app/controllers/RelatoriosController.php` (`obterDadosExtratoAluno`): inclusão de conciliação automática pré-transação e pós-período (quando `!$saldoApenasPeriodo` e não há transações posteriores a `$dataFim`), emitindo linha `AJUSTE / CONCILIAÇÃO DE SALDO` apenas quando há diferença >= R$ 0,01, sem alterar `total_recargas`, `total_gasto` nem ledgers íntegros;
+  * `database/seed_outubro_positivo.php`: bloco `[7/7]` atualizado para gravar transação `ajuste_manual` em `transacoes_carteira` ao calibrar saldos para o piso de R$ 10,00;
+  * `tests/extrato_conciliacao_saldo_test.php`: criação da suíte cobrindo gap intermediário, gap pós-última transação, ledger íntegro sem gap, modo `saldoApenasPeriodo` e validação do seeder (**31/31** asserções aprovadas);
+  * `docs/ERROS.md`: registro do incidente e da prevenção.
+* **Testes Executados após as alterações:**
+  * Sintaxe PHP (`php -l`): `app/controllers/RelatoriosController.php`, `database/seed_outubro_positivo.php` e `tests/extrato_conciliacao_saldo_test.php` sem erros;
+  * `tests/extrato_conciliacao_saldo_test.php` (**31/31**), `tests/fase28_auditoria_contabil_test.php` (**54/54**), `tests/fase22_test.php` (**80/80**), `tests/extrato_aluno_pagination_test.php` (**16/16**), `tests/teste_extrato_pdf_render.php` (**26/26**) e `tests/teste_simulacao_extrato_anne.php` (aprovado).
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

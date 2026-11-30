@@ -2996,4 +2996,19 @@ Ao encontrar qualquer erro ou comportamento inesperado durante uma etapa de dese
 - Solução aplicada: Substituídos os sufixos de matrícula e código interno em `tests/edicao_pedido_estoque_test.php` por `strtoupper(bin2hex(random_bytes(4)))` (4,29 bilhões de combinações), cabendo no limite `VARCHAR(30)` de `produtos.codigo_interno`.
 - Como evitar no futuro: Utilizar sufixos de alta entropia (`random_bytes` / `uniqid` / UUID) ou limpeza determinística (`teardown`) para colunas `UNIQUE` em suítes automatizadas acumulativas.
 
+---
+
+## 2026-11-30 - Divergência entre Saldo Atual e Saldo Progressivo/Final no Extrato Analítico do Aluno
+
+- Sintoma: No Portal da Família (`/portal/extrato`) e no espelho do Extrato do Aluno, o card superior exibia o saldo real correto (`R$ 3,00` após uma compra de `R$ 7,00` sobre `R$ 10,00`), enquanto a coluna `Saldo` linha a linha e o rodapé `Saldo Final` exibiam `R$ -15,00`.
+- Causa:
+  1. O seeder de demonstração `database/seed_outubro_positivo.php` executava `UPDATE responsaveis SET saldo_atual = max(10.00, ...)` para calibrar saldos positivos sem inserir o lançamento correspondente de `ajuste_manual` em `transacoes_carteira`, criando saltos não registrados entre o saldo resultante de uma transação e o `saldo_anterior` da transação seguinte (ou o `saldo_atual` final).
+  2. Em `RelatoriosController::obterDadosExtratoAluno()` (`app/controllers/RelatoriosController.php`), o cálculo do saldo progressivo partia do `saldo_anterior` da primeira transação do período e acumulava apenas os valores das transações sem conciliar eventuais discrepâncias entre o saldo acumulado e o `saldo_anterior` gravado no ledger (ou o `saldo_atual` final quando não há transações posteriores a `dataFim`).
+- Solução aplicada:
+  1. Em `app/controllers/RelatoriosController.php`, adicionada a função de conciliação `$emitirConciliacaoSaldo` dentro de `obterDadosExtratoAluno()` (quando `!$saldoApenasPeriodo`) para emitir automaticamente uma linha neutra `AJUSTE / CONCILIAÇÃO DE SALDO` (`ajuste_credito` / `ajuste_debito`, sem inflar `total_recargas` nem `total_gasto`) sempre que houver diferença igual ou superior a R$ 0,01 entre o saldo progressivo e o `saldo_anterior` da transação do ledger, bem como ao final do período quando não existem transações posteriores e há divergência com `responsaveis.saldo_atual`. Ledgers íntegros não recebem linhas extras.
+  2. Em `database/seed_outubro_positivo.php`, o bloco `[7/7]` passou a inserir o lançamento `ajuste_manual` correspondente em `transacoes_carteira` sempre que aplicar ajuste positivo na calibragem de `saldo_atual`, além de considerar o sinal de `ajuste_manual` (`saldo_resultante - saldo_anterior`) e débitos de `debito_balcao` / `estorno_med` no cálculo.
+  3. Criada a suíte automatizada `tests/extrato_conciliacao_saldo_test.php` (31/31 asserções aprovadas).
+- Como evitar no futuro: Nunca atualizar `responsaveis.saldo_atual` diretamente em seeders ou rotinas administrativas sem registrar a respectiva movimentação em `transacoes_carteira`; manter `tests/extrato_conciliacao_saldo_test.php` na bateria de regressão.
+
+
 

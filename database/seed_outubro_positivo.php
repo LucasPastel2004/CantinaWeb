@@ -620,23 +620,51 @@ try {
     // Calcula o saldo resultante real somando créditos e subtraindo débitos por responsável
     $stmtSaldosResp = $pdo->query("
         SELECT responsavel_id,
+               MAX(created_at) AS ultima_data,
                SUM(CASE 
-                   WHEN tipo_transacao IN ('recarga_pix', 'recarga_dinheiro', 'estorno_cancelamento', 'estorno_balcao', 'ajuste_manual') THEN valor 
-                   WHEN tipo_transacao IN ('debito_pedido', 'debito_contestacao_med') THEN -valor 
+                   WHEN tipo_transacao IN ('recarga_pix', 'recarga_dinheiro', 'estorno_cancelamento', 'estorno_balcao') THEN valor 
+                   WHEN tipo_transacao IN ('debito_pedido', 'debito_balcao', 'debito_contestacao_med', 'estorno_med') THEN -valor 
+                   WHEN tipo_transacao = 'ajuste_manual' THEN (saldo_resultante - saldo_anterior)
                    ELSE 0 
                END) as saldo_calculado
         FROM transacoes_carteira
         GROUP BY responsavel_id
     ");
 
+    $stmtAjusteCalibragem = $pdo->prepare("
+        INSERT INTO transacoes_carteira
+            (responsavel_id, aluno_id, operador_id, tipo_transacao, valor, saldo_anterior, saldo_resultante, descricao, created_at)
+        VALUES
+            (:resp, NULL, NULL, 'ajuste_manual', :valor, :saldo_ant, :saldo_res, :desc, :created_at)
+    ");
+
     $stmtUpdSaldo = $pdo->prepare("UPDATE responsaveis SET saldo_atual = :saldo WHERE id = :id");
     $totalRespsAtualizados = 0;
+    $totalAjustesRegistrados = 0;
     while ($row = $stmtSaldosResp->fetch(\PDO::FETCH_ASSOC)) {
-        $saldoFinal = max(10.00, round((float)$row['saldo_calculado'], 2));
-        $stmtUpdSaldo->execute([':saldo' => $saldoFinal, ':id' => (int)$row['responsavel_id']]);
+        $respId = (int)$row['responsavel_id'];
+        $saldoCalculado = round((float)$row['saldo_calculado'], 2);
+        $saldoFinal = max(10.00, $saldoCalculado);
+        $diferenca = round($saldoFinal - $saldoCalculado, 2);
+
+        if ($diferenca >= 0.01) {
+            $tsBase = strtotime((string)($row['ultima_data'] ?? '2026-10-30 23:58:00'));
+            $tsAjuste = date('Y-m-d H:i:s', max(strtotime('2026-10-30 23:59:00'), $tsBase + 60));
+            $stmtAjusteCalibragem->execute([
+                ':resp'       => $respId,
+                ':valor'      => $diferenca,
+                ':saldo_ant'  => $saldoCalculado,
+                ':saldo_res'  => $saldoFinal,
+                ':desc'       => 'Ajuste de calibragem inicial de saldo (Seeder Outubro)',
+                ':created_at' => $tsAjuste,
+            ]);
+            $totalAjustesRegistrados++;
+        }
+
+        $stmtUpdSaldo->execute([':saldo' => $saldoFinal, ':id' => $respId]);
         $totalRespsAtualizados++;
     }
-    echo "  - Saldos de {$totalRespsAtualizados} responsáveis calibrados e positivos!\n";
+    echo "  - Saldos de {$totalRespsAtualizados} responsáveis calibrados e positivos ({$totalAjustesRegistrados} ajustes registrados em transacoes_carteira)!\n";
 
     $pdo->commit();
 

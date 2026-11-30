@@ -2587,10 +2587,11 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * Validação sintática JS (`node --check assets/js/app.js` — saída 0), atualização das suítes legadas impactadas e execução integral após a última edição de código: `tests/verification_audit.php` (**333/333** arquivos PHP válidos, **208/208** rotas válidas e **118/118** suítes aprovadas com 100% de sucesso), `tests/click_path_audit.php` (**224** links inspecionados, **84/84** formulários válidos), `tests/teste_modais_confirmacao.php` (**38/38** asserções aprovadas), `tests/teste_todos_pdfs.php` (**8/8** espelhos A4 gerados) e `tests/teste_validacao_relatorios_design.php` (**10/10** relatórios validados).
 
 ### [x] Sustentação — Documentação Padrão de Acesso SSH à Hostnet (2026-11-30)
-* **Objetivo:** Tornar o acesso SSH ao servidor de produção Hostnet (`web165.f1.k8.com.br`) conhecido por padrão em todos os chats e sessões de manutenção.
+* **Objetivo:** Tornar o acesso SSH ao servidor de produção Hostnet conhecido por padrão em todos os chats e sessões de manutenção, sem expor host, usuário ou nome de chave no repositório.
 * **Entregas Implementadas:**
-  * Atualização da seção `4. Ambientes do Projeto e Comandos Principais` em `AGENTS.md` documentando o uso da chave `~/.ssh/hostnet_deploy` (`$env:USERPROFILE\.ssh\hostnet_deploy` no PowerShell Windows), usuário `cantinawebmontei`, diretório `~/www`, interpretador `/usr/bin/php8.4`, exemplo portátil de consulta somente leitura via `~/www/config/database.php` e regra de proibição de mutações em produção sem autorização explícita;
-  * Validação prática da consulta somente leitura no MySQL de produção da Hostnet via SSH.
+  * Configuração local do alias `hostnet-cantina` em `~/.ssh/config` (fora do repositório Git);
+  * Atualização da seção `4. Ambientes do Projeto e Comandos Principais` em `AGENTS.md` documentando o uso do alias `hostnet-cantina`, diretório `~/www`, interpretador `/usr/bin/php8.4`, exemplo portátil de consulta somente leitura via `~/www/config/database.php` e regra de proibição de mutações em produção sem autorização explícita;
+  * Validação prática do alias SSH e da consulta somente leitura no MySQL de produção da Hostnet.
 
 ## Próximo Passo Recomendado
 

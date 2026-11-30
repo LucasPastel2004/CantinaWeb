@@ -37,10 +37,24 @@ class DespesasController extends Controller
      */
     public function index(): void
     {
-        $competencia = isset($_GET['competencia']) && is_string($_GET['competencia']) ? trim($_GET['competencia']) : 'todas';
-        if (!preg_match('/^(\d{4}-\d{2}|todas)$/', $competencia)) {
-            $competencia = 'todas';
+        $ano = isset($_GET['ano']) && is_string($_GET['ano']) ? trim($_GET['ano']) : '';
+        if (!preg_match('/^\d{4}$/', $ano)) {
+            $ano = '';
         }
+
+        $mes = isset($_GET['mes']) && is_string($_GET['mes']) ? trim($_GET['mes']) : '';
+        if (!preg_match('/^(0[1-9]|1[0-2])$/', $mes)) {
+            $mes = '';
+        }
+
+        // Retrocompatibilidade com URLs/parâmetros legados ?competencia=YYYY-MM
+        $competenciaParam = isset($_GET['competencia']) && is_string($_GET['competencia']) ? trim($_GET['competencia']) : '';
+        if ($ano === '' && $mes === '' && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $competenciaParam, $matchComp)) {
+            $ano = $matchComp[1];
+            $mes = $matchComp[2];
+        }
+
+        $competencia = ($ano !== '' && $mes !== '') ? "{$ano}-{$mes}" : 'todas';
         $categoria = isset($_GET['categoria']) && is_string($_GET['categoria']) ? trim($_GET['categoria']) : '';
         $status = isset($_GET['status']) && is_string($_GET['status']) ? trim($_GET['status']) : '';
         $busca = isset($_GET['busca']) && is_string($_GET['busca']) ? trim($_GET['busca']) : '';
@@ -49,9 +63,18 @@ class DespesasController extends Controller
         $limite = 20;
 
         // Determina se houve interação com os filtros para carga sob demanda
-        $jaFiltrado = $filtrar || !empty($categoria) || !empty($status) || !empty($busca) || (isset($_GET['competencia']) && $_GET['competencia'] !== 'todas') || isset($_GET['pagina']);
+        $jaFiltrado = $filtrar
+            || $ano !== ''
+            || $mes !== ''
+            || !empty($categoria)
+            || !empty($status)
+            || !empty($busca)
+            || isset($_GET['pagina'])
+            || ($competenciaParam !== '' && $competenciaParam !== 'todas');
 
         $filtros = [
+            'ano'         => $ano,
+            'mes'         => $mes,
             'competencia' => $competencia !== 'todas' ? $competencia : '',
             'categoria'   => $categoria,
             'status'      => $status,
@@ -72,25 +95,40 @@ class DespesasController extends Controller
             $totalPaginas = 1;
         }
 
-        $resumoCompetencia = $this->model->obterResumoCompetencia($competencia);
-        $competenciasDisponiveis = $this->model->obterCompetenciasDisponiveis();
+        $resumoCompetencia = $this->model->obterResumoPeriodo($ano !== '' ? $ano : null, $mes !== '' ? $mes : null);
+        $anosDisponiveis = $this->model->obterAnosDisponiveis();
+        $mesesLista = DespesaOperacional::getMeses();
+
+        if ($ano !== '' && $mes !== '') {
+            $rotuloPeriodo = ($mesesLista[$mes] ?? $mes) . '/' . $ano;
+        } elseif ($ano !== '') {
+            $rotuloPeriodo = "Ano de {$ano}";
+        } elseif ($mes !== '') {
+            $rotuloPeriodo = ($mesesLista[$mes] ?? $mes) . ' (Todos os Anos)';
+        } else {
+            $rotuloPeriodo = 'Todos os Períodos';
+        }
 
         $this->render('financeiro/despesas', [
-            'title'                   => 'Despesas Operacionais — Colégio Monteiro Lobato',
-            'activeMenu'              => 'despesas',
-            'jaFiltrado'              => $jaFiltrado,
-            'despesas'                => $despesas,
-            'totalRegistros'          => $totalRegistros,
-            'paginaAtual'             => $pagina,
-            'totalPaginas'            => $totalPaginas,
-            'filtros'                 => $filtros,
-            'competenciaAtual'        => $competencia,
-            'resumo'                  => $resumoCompetencia,
-            'competenciasDisponiveis' => $competenciasDisponiveis,
-            'categorias'              => DespesaOperacional::getCategorias(),
-            'statusList'              => DespesaOperacional::getStatusList(),
-            'csrf_token'              => Session::getCsrfToken(),
-            'csrf_field'              => Session::csrfField(),
+            'title'            => 'Despesas Operacionais — Colégio Monteiro Lobato',
+            'activeMenu'       => 'despesas',
+            'jaFiltrado'       => $jaFiltrado,
+            'despesas'         => $despesas,
+            'totalRegistros'   => $totalRegistros,
+            'paginaAtual'      => $pagina,
+            'totalPaginas'     => $totalPaginas,
+            'filtros'          => $filtros,
+            'anoAtual'         => $ano,
+            'mesAtual'         => $mes,
+            'competenciaAtual' => $competencia,
+            'rotuloPeriodo'    => $rotuloPeriodo,
+            'resumo'           => $resumoCompetencia,
+            'anosDisponiveis'  => $anosDisponiveis,
+            'mesesLista'       => $mesesLista,
+            'categorias'       => DespesaOperacional::getCategorias(),
+            'statusList'       => DespesaOperacional::getStatusList(),
+            'csrf_token'       => Session::getCsrfToken(),
+            'csrf_field'       => Session::csrfField(),
         ], 'admin');
     }
 
@@ -117,7 +155,7 @@ class DespesasController extends Controller
         }
 
         $competencia = $_POST['competencia_mes_ano'] ?? date('Y-m');
-        $this->redirect('/financeiro/despesas?filtrar=1&competencia=' . urlencode($competencia));
+        $this->redirect($this->montarUrlRedirecionamentoPorCompetencia($competencia));
     }
 
     /**
@@ -130,6 +168,14 @@ class DespesasController extends Controller
 
         if (!$despesa) {
             $this->json(['sucesso' => false, 'mensagem' => 'Despesa não localizada.'], 404);
+            return;
+        }
+
+        if (!empty($despesa['fornecedor_recibo_id'])) {
+            $this->json([
+                'sucesso'  => false,
+                'mensagem' => 'Esta despesa foi gerada automaticamente por um Recibo de Fornecedor e é somente leitura. Para alterar ou cancelar, gerencie o recibo em Estoque → Fornecedores.',
+            ], 403);
             return;
         }
 
@@ -162,6 +208,8 @@ class DespesasController extends Controller
 
             $this->model->atualizar($id, $dados, $usuarioId);
             Session::setFlash('success', 'Despesa operacional atualizada com sucesso!');
+        } catch (\DomainException $e) {
+            Session::setFlash('warning', $e->getMessage());
         } catch (\InvalidArgumentException $e) {
             Session::setFlash('danger', $e->getMessage());
         } catch (\Throwable $e) {
@@ -169,7 +217,7 @@ class DespesasController extends Controller
         }
 
         $competencia = $_POST['competencia_mes_ano'] ?? date('Y-m');
-        $this->redirect('/financeiro/despesas?filtrar=1&competencia=' . urlencode($competencia));
+        $this->redirect($this->montarUrlRedirecionamentoPorCompetencia($competencia));
     }
 
     /**
@@ -184,7 +232,7 @@ class DespesasController extends Controller
         $id = (int)($_POST['id'] ?? 0);
         $dataPagamento = !empty($_POST['data_pagamento']) ? trim($_POST['data_pagamento']) : date('Y-m-d');
         $formaPagamento = !empty($_POST['forma_pagamento']) ? trim($_POST['forma_pagamento']) : null;
-        $competencia = !empty($_POST['competencia_redirect']) ? trim($_POST['competencia_redirect']) : date('Y-m');
+        $urlRetorno = $this->montarUrlRedirecionamentoPost();
 
         if ($id <= 0) {
             Session::setFlash('danger', 'Identificador de despesa inválido.');
@@ -192,17 +240,23 @@ class DespesasController extends Controller
             return;
         }
 
-        $usuario = Auth::user();
-        $usuarioId = $usuario['id'] ?? null;
+        try {
+            $usuario = Auth::user();
+            $usuarioId = $usuario['id'] ?? null;
 
-        $sucesso = $this->model->marcarComoPaga($id, $dataPagamento, $formaPagamento, $usuarioId);
-        if ($sucesso) {
-            Session::setFlash('success', 'Despesa marcada como PAGA com sucesso!');
-        } else {
-            Session::setFlash('danger', 'Não foi possível liquidar a despesa.');
+            $sucesso = $this->model->marcarComoPaga($id, $dataPagamento, $formaPagamento, $usuarioId);
+            if ($sucesso) {
+                Session::setFlash('success', 'Despesa marcada como PAGA com sucesso!');
+            } else {
+                Session::setFlash('danger', 'Não foi possível liquidar a despesa.');
+            }
+        } catch (\DomainException $e) {
+            Session::setFlash('warning', $e->getMessage());
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Ocorreu um erro ao liquidar a despesa.', 'DESPESA_PAGAR'));
         }
 
-        $this->redirect('/financeiro/despesas?filtrar=1&competencia=' . urlencode($competencia));
+        $this->redirect($urlRetorno);
     }
 
     /**
@@ -215,7 +269,7 @@ class DespesasController extends Controller
         }
 
         $id = (int)($_POST['id'] ?? 0);
-        $competencia = !empty($_POST['competencia_redirect']) ? trim($_POST['competencia_redirect']) : date('Y-m');
+        $urlRetorno = $this->montarUrlRedirecionamentoPost();
 
         if ($id <= 0) {
             Session::setFlash('danger', 'Identificador de despesa inválido.');
@@ -223,17 +277,62 @@ class DespesasController extends Controller
             return;
         }
 
-        $usuario = Auth::user();
-        $usuarioId = $usuario['id'] ?? null;
+        try {
+            $usuario = Auth::user();
+            $usuarioId = $usuario['id'] ?? null;
 
-        $sucesso = $this->model->excluir($id, $usuarioId);
-        if ($sucesso) {
-            Session::setFlash('success', 'Despesa operacional removida com sucesso!');
-        } else {
-            Session::setFlash('danger', 'Não foi possível remover a despesa.');
+            $sucesso = $this->model->excluir($id, $usuarioId);
+            if ($sucesso) {
+                Session::setFlash('success', 'Despesa operacional removida com sucesso!');
+            } else {
+                Session::setFlash('danger', 'Não foi possível remover a despesa.');
+            }
+        } catch (\DomainException $e) {
+            Session::setFlash('warning', $e->getMessage());
+        } catch (\Throwable $e) {
+            Session::setFlash('danger', $this->mensagemErroSeguro($e, 'Ocorreu um erro ao remover a despesa.', 'DESPESA_EXCLUIR'));
         }
 
-        $this->redirect('/financeiro/despesas?filtrar=1&competencia=' . urlencode($competencia));
+        $this->redirect($urlRetorno);
+    }
+
+    /**
+     * Monta a URL de retorno preservando ano e mês a partir de uma competência YYYY-MM.
+     */
+    private function montarUrlRedirecionamentoPorCompetencia(string $competencia): string
+    {
+        if (preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim($competencia), $m)) {
+            return '/financeiro/despesas?filtrar=1&ano=' . urlencode($m[1]) . '&mes=' . urlencode($m[2]);
+        }
+
+        return '/financeiro/despesas?filtrar=1';
+    }
+
+    /**
+     * Monta a URL de retorno preservando ano_redirect e mes_redirect (ou competencia_redirect).
+     */
+    private function montarUrlRedirecionamentoPost(): string
+    {
+        $ano = trim((string)($_POST['ano_redirect'] ?? ''));
+        $mes = trim((string)($_POST['mes_redirect'] ?? ''));
+
+        if ($ano === '' && $mes === '' && !empty($_POST['competencia_redirect'])) {
+            $comp = trim((string)$_POST['competencia_redirect']);
+            if (preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $comp, $m)) {
+                $ano = $m[1];
+                $mes = $m[2];
+            }
+        }
+
+        $query = ['filtrar' => '1'];
+        if (preg_match('/^\d{4}$/', $ano)) {
+            $query['ano'] = $ano;
+        }
+        if (preg_match('/^(0[1-9]|1[0-2])$/', $mes)) {
+            $query['mes'] = $mes;
+        }
+
+        return '/financeiro/despesas?' . http_build_query($query);
     }
 
     /**

@@ -55,6 +55,27 @@ class DespesaOperacional extends Model
     }
 
     /**
+     * Retorna o mapa oficial de meses do ano (01 a 12).
+     */
+    public static function getMeses(): array
+    {
+        return [
+            '01' => 'Janeiro',
+            '02' => 'Fevereiro',
+            '03' => 'Março',
+            '04' => 'Abril',
+            '05' => 'Maio',
+            '06' => 'Junho',
+            '07' => 'Julho',
+            '08' => 'Agosto',
+            '09' => 'Setembro',
+            '10' => 'Outubro',
+            '11' => 'Novembro',
+            '12' => 'Dezembro',
+        ];
+    }
+
+    /**
      * Retorna o mapa de status de pagamento.
      */
     public static function getStatusList(): array
@@ -109,6 +130,11 @@ class DespesaOperacional extends Model
      */
     public function atualizar(int $id, array $dados, ?int $usuarioId = null): bool
     {
+        $existente = $this->buscarPorId($id);
+        if ($existente && !empty($existente['fornecedor_recibo_id'])) {
+            throw new \DomainException('Esta despesa foi lançada automaticamente por um Recibo de Fornecedor e é somente leitura. Para cancelar, estorne o recibo em Estoque → Fornecedores.');
+        }
+
         $this->validarDados($dados, true);
         $usuarioId = self::validarUsuarioId($usuarioId, false);
 
@@ -151,6 +177,11 @@ class DespesaOperacional extends Model
      */
     public function excluir(int $id, ?int $usuarioId = null): bool
     {
+        $existente = $this->buscarPorId($id);
+        if ($existente && !empty($existente['fornecedor_recibo_id'])) {
+            throw new \DomainException('Esta despesa foi lançada automaticamente por um Recibo de Fornecedor e é somente leitura. Para cancelar, estorne o recibo em Estoque → Fornecedores.');
+        }
+
         $usuarioId = self::validarUsuarioId($usuarioId, false);
         $pdo = self::getConnection();
         $stmt = $pdo->prepare("UPDATE `despesas_operacionais` SET `deleted_at` = NOW(), `updated_by` = :uid WHERE `id` = :id AND `deleted_at` IS NULL");
@@ -182,6 +213,11 @@ class DespesaOperacional extends Model
      */
     public function marcarComoPaga(int $id, ?string $dataPagamento = null, ?string $formaPagamento = null, ?int $usuarioId = null): bool
     {
+        $existente = $this->buscarPorId($id);
+        if ($existente && !empty($existente['fornecedor_recibo_id'])) {
+            throw new \DomainException('Esta despesa foi lançada automaticamente por um Recibo de Fornecedor e já consta como quitada em modo somente leitura.');
+        }
+
         $usuarioId = self::validarUsuarioId($usuarioId, false);
         $pdo = self::getConnection();
         $dataPagamento = $dataPagamento ?: date('Y-m-d');
@@ -204,48 +240,173 @@ class DespesaOperacional extends Model
     }
 
     /**
-     * Lista despesas operacionais com paginação e filtros.
+     * Cria (de forma idempotente) a despesa operacional vinculada a um recibo de fornecedor.
+     * Participa da conexão/transação ativa no PDO.
      */
-    public function listar(array $filtros = [], int $limite = 50, int $offset = 0): array
+    public function criarDeReciboFornecedor(array $recibo, ?int $usuarioId = null): int
     {
+        $reciboId = (int)($recibo['id'] ?? 0);
+        if ($reciboId <= 0) {
+            throw new \InvalidArgumentException('Identificador do recibo de fornecedor inválido para lançamento de despesa.');
+        }
+
         $pdo = self::getConnection();
-        $where = ["d.deleted_at IS NULL"];
+        $stmtExist = $pdo->prepare("SELECT `id` FROM `despesas_operacionais` WHERE `fornecedor_recibo_id` = :rid AND `deleted_at` IS NULL LIMIT 1");
+        $stmtExist->execute([':rid' => $reciboId]);
+        $existenteId = $stmtExist->fetchColumn();
+        if ($existenteId) {
+            return (int)$existenteId;
+        }
+
+        $usuarioId = self::validarUsuarioId($usuarioId, false);
+        $numeroRecibo = trim((string)($recibo['numero_recibo'] ?? ''));
+        $fornecedorNome = trim((string)($recibo['fornecedor_nome'] ?? ''));
+        $subcategoria = $fornecedorNome !== '' ? mb_substr($fornecedorNome, 0, 60) : null;
+
+        $descOriginal = trim((string)($recibo['descricao'] ?? ''));
+        $observacoesPartes = [];
+        if (mb_strlen($descOriginal) > 150) {
+            $descricao = mb_substr($descOriginal, 0, 147) . '...';
+            $observacoesPartes[] = 'Descrição completa: ' . $descOriginal;
+        } elseif (mb_strlen($descOriginal) < 3) {
+            $descricao = $numeroRecibo !== '' ? "Recibo {$numeroRecibo}" : 'Pagamento a Fornecedor';
+        } else {
+            $descricao = $descOriginal;
+        }
+
+        $obsOriginal = trim((string)($recibo['observacoes'] ?? ''));
+        if ($obsOriginal !== '') {
+            $observacoesPartes[] = $obsOriginal;
+        }
+        $observacoes = !empty($observacoesPartes) ? implode("\n", $observacoesPartes) : null;
+
+        $dataPagamento = trim((string)($recibo['data_pagamento'] ?? date('Y-m-d')));
+        $competencia = preg_match('/^\d{4}-\d{2}/', $dataPagamento)
+            ? substr($dataPagamento, 0, 7)
+            : date('Y-m');
+        $formaPagamento = strtolower(trim((string)($recibo['forma_pagamento'] ?? 'pix'))) === 'dinheiro'
+            ? 'Dinheiro'
+            : 'Pix';
+
+        $sql = "INSERT INTO `despesas_operacionais` (
+            `categoria`, `subcategoria`, `descricao`, `valor`, `competencia_mes_ano`,
+            `data_vencimento`, `data_pagamento`, `status`, `forma_pagamento`,
+            `documento_referencia`, `fornecedor_recibo_id`, `observacoes`, `created_by`
+        ) VALUES (
+            :categoria, :subcategoria, :descricao, :valor, :competencia,
+            :data_vencimento, :data_pagamento, :status, :forma_pagamento,
+            :documento_referencia, :fornecedor_recibo_id, :observacoes, :created_by
+        )";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([
+            ':categoria'            => self::CATEGORIA_PAGAMENTO_FORNECEDORES,
+            ':subcategoria'         => $subcategoria,
+            ':descricao'            => $descricao,
+            ':valor'                => (float)($recibo['valor'] ?? 0),
+            ':competencia'          => $competencia,
+            ':data_vencimento'      => $dataPagamento,
+            ':data_pagamento'       => $dataPagamento,
+            ':status'               => self::STATUS_PAGO,
+            ':forma_pagamento'      => $formaPagamento,
+            ':documento_referencia' => $numeroRecibo !== '' ? mb_substr($numeroRecibo, 0, 100) : null,
+            ':fornecedor_recibo_id' => $reciboId,
+            ':observacoes'          => $observacoes,
+            ':created_by'           => $usuarioId,
+        ]);
+
+        return (int)$pdo->lastInsertId();
+    }
+
+    /**
+     * Realiza soft delete da despesa vinculada quando o recibo de fornecedor é cancelado/estornado.
+     */
+    public function excluirPorReciboFornecedor(int $reciboId, ?int $usuarioId = null): bool
+    {
+        $usuarioId = self::validarUsuarioId($usuarioId, false);
+        $pdo = self::getConnection();
+        $stmt = $pdo->prepare("
+            UPDATE `despesas_operacionais`
+            SET `deleted_at` = NOW(),
+                `updated_by` = :uid
+            WHERE `fornecedor_recibo_id` = :rid
+              AND `deleted_at` IS NULL
+        ");
+        $stmt->execute([
+            ':uid' => $usuarioId,
+            ':rid' => $reciboId,
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Monta a cláusula WHERE e os parâmetros de filtro para listagem e contagem.
+     *
+     * @return array{0: string, 1: array}
+     */
+    private function montarClausulaFiltros(array $filtros, string $alias = ''): array
+    {
+        $prefix = $alias !== '' ? $alias . '.' : '';
+        $where = ["{$prefix}deleted_at IS NULL"];
         $params = [];
 
-        if (!empty($filtros['competencia'])) {
-            $where[] = "d.competencia_mes_ano = :competencia";
-            $params[':competencia'] = $filtros['competencia'];
+        $competencia = trim((string)($filtros['competencia'] ?? ''));
+        $ano = trim((string)($filtros['ano'] ?? ''));
+        $mes = trim((string)($filtros['mes'] ?? ''));
+
+        if ($competencia !== '' && $competencia !== 'todas') {
+            $where[] = "{$prefix}competencia_mes_ano = :competencia";
+            $params[':competencia'] = $competencia;
+        } elseif ($ano !== '' && $mes !== '') {
+            $where[] = "{$prefix}competencia_mes_ano = :competencia_ano_mes";
+            $params[':competencia_ano_mes'] = "{$ano}-{$mes}";
+        } else {
+            if ($ano !== '') {
+                $where[] = "{$prefix}competencia_mes_ano LIKE :ano";
+                $params[':ano'] = $ano . '-%';
+            }
+            if ($mes !== '') {
+                $where[] = "{$prefix}competencia_mes_ano LIKE :mes";
+                $params[':mes'] = '%-' . $mes;
+            }
         }
 
         if (!empty($filtros['categoria'])) {
-            $where[] = "d.categoria = :categoria";
+            $where[] = "{$prefix}categoria = :categoria";
             $params[':categoria'] = $filtros['categoria'];
         }
 
         if (!empty($filtros['status'])) {
-            $where[] = "d.status = :status";
+            $where[] = "{$prefix}status = :status";
             $params[':status'] = $filtros['status'];
         }
 
-        if (!empty($filtros['ano'])) {
-            $where[] = "d.competencia_mes_ano LIKE :ano";
-            $params[':ano'] = $filtros['ano'] . '-%';
-        }
-
         if (!empty($filtros['busca'])) {
-            $where[] = "(d.descricao LIKE :busca_desc OR d.documento_referencia LIKE :busca_doc OR d.subcategoria LIKE :busca_sub)";
+            $where[] = "({$prefix}descricao LIKE :busca_desc OR {$prefix}documento_referencia LIKE :busca_doc OR {$prefix}subcategoria LIKE :busca_sub)";
             $buscaTerm = '%' . trim($filtros['busca']) . '%';
             $params[':busca_desc'] = $buscaTerm;
             $params[':busca_doc']  = $buscaTerm;
             $params[':busca_sub']  = $buscaTerm;
         }
 
+        return [implode(' AND ', $where), $params];
+    }
+
+    /**
+     * Lista despesas operacionais com paginação e filtros.
+     */
+    public function listar(array $filtros = [], int $limite = 50, int $offset = 0): array
+    {
+        $pdo = self::getConnection();
+        [$whereSql, $params] = $this->montarClausulaFiltros($filtros, 'd');
+
         $limiteSeguro = max(1, min(1000, $limite));
         $offsetSeguro = max(0, $offset);
         $sql = "SELECT d.*, u.nome AS criado_por_nome
                 FROM `despesas_operacionais` d
                 LEFT JOIN `usuarios` u ON d.created_by = u.id
-                WHERE " . implode(' AND ', $where) . "
+                WHERE {$whereSql}
                 ORDER BY d.competencia_mes_ano DESC, d.data_vencimento ASC, d.id DESC
                 LIMIT {$limiteSeguro} OFFSET {$offsetSeguro}";
 
@@ -261,38 +422,9 @@ class DespesaOperacional extends Model
     public function contar(array $filtros = []): int
     {
         $pdo = self::getConnection();
-        $where = ["deleted_at IS NULL"];
-        $params = [];
+        [$whereSql, $params] = $this->montarClausulaFiltros($filtros);
 
-        if (!empty($filtros['competencia'])) {
-            $where[] = "competencia_mes_ano = :competencia";
-            $params[':competencia'] = $filtros['competencia'];
-        }
-
-        if (!empty($filtros['categoria'])) {
-            $where[] = "categoria = :categoria";
-            $params[':categoria'] = $filtros['categoria'];
-        }
-
-        if (!empty($filtros['status'])) {
-            $where[] = "status = :status";
-            $params[':status'] = $filtros['status'];
-        }
-
-        if (!empty($filtros['ano'])) {
-            $where[] = "competencia_mes_ano LIKE :ano";
-            $params[':ano'] = $filtros['ano'] . '-%';
-        }
-
-        if (!empty($filtros['busca'])) {
-            $where[] = "(descricao LIKE :busca_desc OR documento_referencia LIKE :busca_doc OR subcategoria LIKE :busca_sub)";
-            $buscaTerm = '%' . trim($filtros['busca']) . '%';
-            $params[':busca_desc'] = $buscaTerm;
-            $params[':busca_doc']  = $buscaTerm;
-            $params[':busca_sub']  = $buscaTerm;
-        }
-
-        $sql = "SELECT COUNT(*) FROM `despesas_operacionais` WHERE " . implode(' AND ', $where);
+        $sql = "SELECT COUNT(*) FROM `despesas_operacionais` WHERE {$whereSql}";
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
 
@@ -300,17 +432,30 @@ class DespesaOperacional extends Model
     }
 
     /**
-     * Obtém resumo financeiro consolidado de uma competência (ou geral se 'todas').
+     * Obtém resumo financeiro consolidado filtrando por ano e/ou mês (ou geral quando ambos vazios).
      */
-    public function obterResumoCompetencia(string $competencia = 'todas'): array
+    public function obterResumoPeriodo(?string $ano = null, ?string $mes = null): array
     {
         $pdo = self::getConnection();
+        $anoLimpo = trim((string)$ano);
+        $mesLimpo = trim((string)$mes);
+
         $where = ["`deleted_at` IS NULL"];
+        $whereCat = ["`status` != 'cancelado'", "`deleted_at` IS NULL"];
         $params = [];
 
-        if (!empty($competencia) && $competencia !== 'todas') {
+        if ($anoLimpo !== '' && $mesLimpo !== '') {
             $where[] = "`competencia_mes_ano` = :comp";
-            $params[':comp'] = $competencia;
+            $whereCat[] = "`competencia_mes_ano` = :comp";
+            $params[':comp'] = "{$anoLimpo}-{$mesLimpo}";
+        } elseif ($anoLimpo !== '') {
+            $where[] = "`competencia_mes_ano` LIKE :ano";
+            $whereCat[] = "`competencia_mes_ano` LIKE :ano";
+            $params[':ano'] = $anoLimpo . '-%';
+        } elseif ($mesLimpo !== '') {
+            $where[] = "`competencia_mes_ano` LIKE :mes";
+            $whereCat[] = "`competencia_mes_ano` LIKE :mes";
+            $params[':mes'] = '%-' . $mesLimpo;
         }
 
         $sql = "SELECT 
@@ -326,25 +471,51 @@ class DespesaOperacional extends Model
         $stmt->execute($params);
         $resumo = $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
 
-        // Totais por categoria na competência
-        $whereCat = ["`status` != 'cancelado'", "`deleted_at` IS NULL"];
-        $paramsCat = [];
-
-        if (!empty($competencia) && $competencia !== 'todas') {
-            $whereCat[] = "`competencia_mes_ano` = :comp";
-            $paramsCat[':comp'] = $competencia;
-        }
-
         $sqlCat = "SELECT `categoria`, COALESCE(SUM(valor), 0.00) as total
                    FROM `despesas_operacionais`
                    WHERE " . implode(' AND ', $whereCat) . "
                    GROUP BY `categoria`";
         $stmtCat = $pdo->prepare($sqlCat);
-        $stmtCat->execute($paramsCat);
+        $stmtCat->execute($params);
         $categorias = $stmtCat->fetchAll(\PDO::FETCH_KEY_PAIR) ?: [];
 
         $resumo['categorias'] = $categorias;
         return $resumo;
+    }
+
+    /**
+     * Obtém resumo financeiro consolidado de uma competência (ou geral se 'todas').
+     */
+    public function obterResumoCompetencia(string $competencia = 'todas'): array
+    {
+        if (preg_match('/^(\d{4})-(\d{2})$/', $competencia, $m)) {
+            return $this->obterResumoPeriodo($m[1], $m[2]);
+        }
+
+        return $this->obterResumoPeriodo(null, null);
+    }
+
+    /**
+     * Obtém os anos distintos existentes nas despesas ordenados decrescente, garantindo o ano atual.
+     */
+    public function obterAnosDisponiveis(): array
+    {
+        $pdo = self::getConnection();
+        $sql = "SELECT DISTINCT LEFT(`competencia_mes_ano`, 4) AS ano
+                FROM `despesas_operacionais`
+                WHERE `deleted_at` IS NULL
+                  AND `competencia_mes_ano` REGEXP '^[0-9]{4}-[0-9]{2}$'
+                ORDER BY ano DESC";
+        $lista = $pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN) ?: [];
+        $lista = array_map('strval', $lista);
+
+        $anoAtual = date('Y');
+        if (!in_array($anoAtual, $lista, true)) {
+            $lista[] = $anoAtual;
+        }
+
+        rsort($lista, SORT_STRING);
+        return array_values(array_unique($lista));
     }
 
     /**

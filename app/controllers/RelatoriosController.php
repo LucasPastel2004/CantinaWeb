@@ -3359,6 +3359,7 @@ class RelatoriosController extends Controller
                     WHERE d.deleted_at IS NULL
                       AND d.status = 'pago'
                       AND d.data_pagamento < :ini2
+                      AND d.fornecedor_recibo_id IS NULL
                       AND NOT (
                           d.categoria = 'pagamento_fornecedores'
                           AND EXISTS (
@@ -3491,6 +3492,7 @@ class RelatoriosController extends Controller
             WHERE d.deleted_at IS NULL
               AND d.status = 'pago'
               AND d.data_pagamento BETWEEN :ini AND :fim
+              AND d.fornecedor_recibo_id IS NULL
               AND NOT (
                   d.categoria = 'pagamento_fornecedores'
                   AND EXISTS (

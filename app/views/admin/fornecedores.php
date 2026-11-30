@@ -625,7 +625,7 @@ $csrfToken = $csrf_token ?? '';
                 </div>
 
                 <div class="modal-footer py-2.5 px-4 bg-light border-top d-flex justify-content-between align-items-center">
-                    <span class="text-muted font-microcopy">Este pagamento alimentará automaticamente a coluna de Débito no Livro Caixa Diário.</span>
+                    <span class="text-muted font-microcopy">Este pagamento será lançado automaticamente em Despesas Operacionais e no Livro Caixa Diário.</span>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-enterprise btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                         <button type="submit" class="btn btn-enterprise btn-primary btn-sm px-3" id="btnSalvarEmitirRecibo">Salvar e Emitir Recibo</button>

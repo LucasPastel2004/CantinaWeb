@@ -10,6 +10,23 @@
 defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 
 $baseUrl = $baseUrl ?? '';
+$anoAtual = $anoAtual ?? '';
+$mesAtual = $mesAtual ?? '';
+$anosDisponiveis = $anosDisponiveis ?? [date('Y')];
+$mesesLista = $mesesLista ?? \App\Models\DespesaOperacional::getMeses();
+$rotuloPeriodo = $rotuloPeriodo ?? 'Todos os Períodos';
+$anoModalPadrao = $anoAtual !== '' ? $anoAtual : date('Y');
+$mesModalPadrao = $mesAtual !== '' ? $mesAtual : date('m');
+$anosModal = $anosDisponiveis;
+$anoMinModal = min(array_map('intval', $anosModal)) - 1;
+$anoMaxModal = max((int)date('Y') + 2, max(array_map('intval', $anosModal)));
+for ($aModal = $anoMaxModal; $aModal >= $anoMinModal; $aModal--) {
+    $aStr = (string)$aModal;
+    if (!in_array($aStr, $anosModal, true)) {
+        $anosModal[] = $aStr;
+    }
+}
+rsort($anosModal, SORT_STRING);
 ?>
 
 <div class="container-fluid px-2 pb-5" style="max-width: 1400px; margin: 0 auto;">
@@ -31,12 +48,12 @@ $baseUrl = $baseUrl ?? '';
         </div>
     </div>
 
-    <!-- Stat-Strip: Indicadores da Competência Selecionada -->
+    <!-- Stat-Strip: Indicadores do Período Selecionado -->
     <div class="stat-strip mb-4">
         <div class="stat-item">
-            <span class="stat-label">Competência em Análise</span>
+            <span class="stat-label">Período em Análise</span>
             <span class="stat-value font-tabular text-dark" style="font-size: 18px;">
-                <?php echo htmlspecialchars($competenciaAtual !== 'todas' ? $competenciaAtual : 'Todas as Competências', ENT_QUOTES, 'UTF-8'); ?>
+                <?php echo htmlspecialchars($rotuloPeriodo, ENT_QUOTES, 'UTF-8'); ?>
             </span>
             <span class="text-secondary text-microcopy mt-1 font-tabular">
                 <?php echo (int)($resumo['total_lancamentos'] ?? 0); ?> lançamento(s) registrados
@@ -49,7 +66,7 @@ $baseUrl = $baseUrl ?? '';
                 R$ <?php echo number_format((float)($resumo['total_geral'] ?? 0), 2, ',', '.'); ?>
             </span>
             <span class="text-secondary text-microcopy mt-1 font-tabular">
-                Valor bruto provisionado no mês
+                Valor bruto provisionado no período
             </span>
         </div>
 
@@ -79,19 +96,31 @@ $baseUrl = $baseUrl ?? '';
         <div class="card-body p-3">
             <form action="<?php echo $baseUrl; ?>/financeiro/despesas" method="GET" class="row g-2 align-items-end">
                 <input type="hidden" name="filtrar" value="1">
-                <div class="col-12 col-md-3">
-                    <label class="form-label text-microcopy text-uppercase font-weight-bold text-secondary mb-1">Competência (Mês/Ano)</label>
-                    <select name="competencia" class="form-select form-select-sm font-tabular">
-                        <option value="todas" <?php echo ($competenciaAtual === 'todas') ? 'selected' : ''; ?>>Todas as Competências</option>
-                        <?php foreach ($competenciasDisponiveis as $comp): ?>
-                            <option value="<?php echo htmlspecialchars($comp, ENT_QUOTES, 'UTF-8'); ?>" <?php echo ($competenciaAtual === $comp) ? 'selected' : ''; ?>>
-                                <?php echo htmlspecialchars($comp, ENT_QUOTES, 'UTF-8'); ?>
+                <div class="col-6 col-md-2">
+                    <label for="filtroAno" class="form-label text-microcopy text-uppercase font-weight-bold text-secondary mb-1">Ano</label>
+                    <select id="filtroAno" name="ano" class="form-select form-select-sm font-tabular">
+                        <option value="" <?php echo ($anoAtual === '') ? 'selected' : ''; ?>>Todos os Anos</option>
+                        <?php foreach ($anosDisponiveis as $anoOpt): ?>
+                            <option value="<?php echo htmlspecialchars($anoOpt, ENT_QUOTES, 'UTF-8'); ?>" <?php echo ($anoAtual === (string)$anoOpt) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($anoOpt, ENT_QUOTES, 'UTF-8'); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
                 </div>
 
-                <div class="col-12 col-md-3">
+                <div class="col-6 col-md-2">
+                    <label for="filtroMes" class="form-label text-microcopy text-uppercase font-weight-bold text-secondary mb-1">Mês</label>
+                    <select id="filtroMes" name="mes" class="form-select form-select-sm">
+                        <option value="" <?php echo ($mesAtual === '') ? 'selected' : ''; ?>>Todos os Meses</option>
+                        <?php foreach ($mesesLista as $numMes => $nomeMes): ?>
+                            <option value="<?php echo htmlspecialchars($numMes, ENT_QUOTES, 'UTF-8'); ?>" <?php echo ($mesAtual === (string)$numMes) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($nomeMes, ENT_QUOTES, 'UTF-8'); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-2">
                     <label class="form-label text-microcopy text-uppercase font-weight-bold text-secondary mb-1">Categoria de Custo</label>
                     <select name="categoria" class="form-select form-select-sm">
                         <option value="">Todas as Categorias</option>
@@ -173,9 +202,18 @@ $baseUrl = $baseUrl ?? '';
                         </tr>
                     <?php else: ?>
                         <?php foreach ($despesas as $d): ?>
+                            <?php
+                                $ehOrigemRecibo = !empty($d['fornecedor_recibo_id']);
+                                $compBr = preg_match('/^(\d{4})-(\d{2})$/', (string)$d['competencia_mes_ano'], $mComp)
+                                    ? ($mComp[2] . '/' . $mComp[1])
+                                    : (string)$d['competencia_mes_ano'];
+                                $urlRecibo = $ehOrigemRecibo
+                                    ? ($baseUrl . '/admin/fornecedores/recibo/' . (int)$d['fornecedor_recibo_id'] . '/imprimir')
+                                    : '';
+                            ?>
                             <tr>
                                 <td class="cell-center font-tabular">
-                                    <span class="code-tag"><?php echo htmlspecialchars($d['competencia_mes_ano'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                    <span class="code-tag"><?php echo htmlspecialchars($compBr, ENT_QUOTES, 'UTF-8'); ?></span>
                                 </td>
                                 <td class="cell-center font-tabular">
                                     <?php echo date('d/m/Y', strtotime($d['data_vencimento'])); ?>
@@ -191,18 +229,35 @@ $baseUrl = $baseUrl ?? '';
                                         <span class="fw-bold text-dark font-weight-bold" style="color: #0f172a;">
                                             <?php echo htmlspecialchars($d['descricao'], ENT_QUOTES, 'UTF-8'); ?>
                                         </span>
-                                        <?php if (!empty($d['subcategoria']) || !empty($d['observacoes'])): ?>
+                                        <?php if (!empty($d['subcategoria']) || !empty($d['observacoes']) || $ehOrigemRecibo): ?>
                                             <span class="text-microcopy text-muted">
-                                                <?php echo htmlspecialchars($d['subcategoria'] ?? $d['observacoes'], ENT_QUOTES, 'UTF-8'); ?>
+                                                <?php
+                                                    $detalhes = [];
+                                                    if (!empty($d['subcategoria'])) {
+                                                        $detalhes[] = $d['subcategoria'];
+                                                    } elseif (!empty($d['observacoes'])) {
+                                                        $detalhes[] = $d['observacoes'];
+                                                    }
+                                                    if ($ehOrigemRecibo) {
+                                                        $detalhes[] = 'Origem: Recibo de Fornecedor (somente leitura)';
+                                                    }
+                                                    echo htmlspecialchars(implode(' · ', $detalhes), ENT_QUOTES, 'UTF-8');
+                                                ?>
                                             </span>
                                         <?php endif; ?>
                                     </div>
                                 </td>
                                 <td class="cell-left font-tabular">
                                     <?php if (!empty($d['documento_referencia'])): ?>
-                                        <span class="code-tag text-truncate d-inline-block" style="max-width: 120px;" title="<?php echo htmlspecialchars($d['documento_referencia'], ENT_QUOTES, 'UTF-8'); ?>">
-                                            <?php echo htmlspecialchars($d['documento_referencia'], ENT_QUOTES, 'UTF-8'); ?>
-                                        </span>
+                                        <?php if ($ehOrigemRecibo): ?>
+                                            <a href="<?php echo htmlspecialchars($urlRecibo, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener" class="code-tag text-truncate d-inline-block text-decoration-none" style="max-width: 125px; color: #1d4ed8;" title="Abrir espelho A4 do recibo">
+                                                <?php echo htmlspecialchars($d['documento_referencia'], ENT_QUOTES, 'UTF-8'); ?>
+                                            </a>
+                                        <?php else: ?>
+                                            <span class="code-tag text-truncate d-inline-block" style="max-width: 120px;" title="<?php echo htmlspecialchars($d['documento_referencia'], ENT_QUOTES, 'UTF-8'); ?>">
+                                                <?php echo htmlspecialchars($d['documento_referencia'], ENT_QUOTES, 'UTF-8'); ?>
+                                            </span>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="text-muted">&mdash;</span>
                                     <?php endif; ?>
@@ -227,17 +282,26 @@ $baseUrl = $baseUrl ?? '';
                                 </td>
                                 <td class="cell-center">
                                     <div class="d-flex justify-content-center align-items-center gap-1">
-                                        <?php if ($d['status'] === 'pendente'): ?>
-                                            <button type="button" class="btn btn-action btn-sm" style="color: #15803d;" title="Marcar como Pago" onclick="abrirModalPagar(<?php echo (int)$d['id']; ?>, '<?php echo htmlspecialchars(addslashes($d['descricao']), ENT_QUOTES, 'UTF-8'); ?>', '<?php echo number_format((float)$d['valor'], 2, ',', '.'); ?>')">
-                                                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425a.247.247 0 0 1 .02-.022Z"/></svg>
+                                        <?php if ($ehOrigemRecibo): ?>
+                                            <a href="<?php echo htmlspecialchars($urlRecibo, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener" class="btn btn-action btn-sm" title="Visualizar / Imprimir Recibo">
+                                                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M5 1a2 2 0 0 0-2 2v1h10V3a2 2 0 0 0-2-2H5zm6 8H5a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/><path d="M0 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2H2a2 2 0 0 1-2-2V7zm2.5 1a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/></svg>
+                                            </a>
+                                            <a href="<?php echo $baseUrl; ?>/admin/fornecedores?filtrar=1" class="btn btn-action btn-sm" title="Gerenciar / estornar recibo em Fornecedores">
+                                                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"/><path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"/></svg>
+                                            </a>
+                                        <?php else: ?>
+                                            <?php if ($d['status'] === 'pendente'): ?>
+                                                <button type="button" class="btn btn-action btn-sm" style="color: #15803d;" title="Marcar como Pago" onclick="abrirModalPagar(<?php echo (int)$d['id']; ?>, '<?php echo htmlspecialchars(addslashes($d['descricao']), ENT_QUOTES, 'UTF-8'); ?>', '<?php echo number_format((float)$d['valor'], 2, ',', '.'); ?>')">
+                                                    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425a.247.247 0 0 1 .02-.022Z"/></svg>
+                                                </button>
+                                            <?php endif; ?>
+                                            <button type="button" class="btn btn-action btn-sm" title="Editar Despesa" onclick="editarDespesa(<?php echo (int)$d['id']; ?>)">
+                                                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z"/></svg>
+                                            </button>
+                                            <button type="button" class="btn btn-action btn-sm text-danger" title="Excluir" onclick="confirmarExclusao(<?php echo (int)$d['id']; ?>, '<?php echo htmlspecialchars(addslashes($d['descricao']), ENT_QUOTES, 'UTF-8'); ?>')">
+                                                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/><path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/></svg>
                                             </button>
                                         <?php endif; ?>
-                                        <button type="button" class="btn btn-action btn-sm" title="Editar Despesa" onclick="editarDespesa(<?php echo (int)$d['id']; ?>)">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z"/></svg>
-                                        </button>
-                                        <button type="button" class="btn btn-action btn-sm text-danger" title="Excluir" onclick="confirmarExclusao(<?php echo (int)$d['id']; ?>, '<?php echo htmlspecialchars(addslashes($d['descricao']), ENT_QUOTES, 'UTF-8'); ?>')">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/><path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/></svg>
-                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -257,7 +321,7 @@ $baseUrl = $baseUrl ?? '';
                     <ul class="pagination pagination-sm m-0">
                         <?php for ($p = 1; $p <= $totalPaginas; $p++): ?>
                             <li class="page-item <?php echo ($p === $paginaAtual) ? 'active' : ''; ?>">
-                                <a class="page-link font-tabular" href="<?php echo $baseUrl; ?>/financeiro/despesas?filtrar=1&competencia=<?php echo urlencode($competenciaAtual); ?>&categoria=<?php echo urlencode($filtros['categoria']); ?>&status=<?php echo urlencode($filtros['status']); ?>&busca=<?php echo urlencode($filtros['busca']); ?>&pagina=<?php echo $p; ?>">
+                                <a class="page-link font-tabular" href="<?php echo $baseUrl; ?>/financeiro/despesas?filtrar=1&ano=<?php echo urlencode($anoAtual); ?>&mes=<?php echo urlencode($mesAtual); ?>&categoria=<?php echo urlencode($filtros['categoria']); ?>&status=<?php echo urlencode($filtros['status']); ?>&busca=<?php echo urlencode($filtros['busca']); ?>&pagina=<?php echo $p; ?>">
                                     <?php echo $p; ?>
                                 </a>
                             </li>
@@ -314,8 +378,24 @@ $baseUrl = $baseUrl ?? '';
                         </div>
 
                         <div class="col-12 col-md-4">
-                            <label class="form-label text-microcopy text-uppercase font-weight-bold text-secondary mb-1">Competência (AAAA-MM) *</label>
-                            <input type="text" name="competencia_mes_ano" id="despesaCompetencia" class="form-control form-control-sm font-tabular" required pattern="\d{4}-\d{2}" value="<?php echo date('Y-m'); ?>">
+                            <label class="form-label text-microcopy text-uppercase font-weight-bold text-secondary mb-1">Competência (Mês / Ano) *</label>
+                            <input type="hidden" name="competencia_mes_ano" id="despesaCompetencia" value="<?php echo htmlspecialchars($anoModalPadrao . '-' . $mesModalPadrao, ENT_QUOTES, 'UTF-8'); ?>">
+                            <div class="d-flex gap-1">
+                                <select id="despesaCompMes" class="form-select form-select-sm" aria-label="Mês de competência" onchange="sincronizarCompetenciaModal()" required>
+                                    <?php foreach ($mesesLista as $numMes => $nomeMes): ?>
+                                        <option value="<?php echo htmlspecialchars($numMes, ENT_QUOTES, 'UTF-8'); ?>" <?php echo ($mesModalPadrao === (string)$numMes) ? 'selected' : ''; ?>>
+                                            <?php echo htmlspecialchars($nomeMes, ENT_QUOTES, 'UTF-8'); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <select id="despesaCompAno" class="form-select form-select-sm font-tabular" style="max-width: 92px;" aria-label="Ano de competência" onchange="sincronizarCompetenciaModal()" required>
+                                    <?php foreach ($anosModal as $anoOpt): ?>
+                                        <option value="<?php echo htmlspecialchars($anoOpt, ENT_QUOTES, 'UTF-8'); ?>" <?php echo ($anoModalPadrao === (string)$anoOpt) ? 'selected' : ''; ?>>
+                                            <?php echo htmlspecialchars($anoOpt, ENT_QUOTES, 'UTF-8'); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="col-12 col-md-4">
@@ -376,6 +456,8 @@ $baseUrl = $baseUrl ?? '';
             <form action="<?php echo $baseUrl; ?>/financeiro/despesas/pagar" method="POST">
                 <?php echo $csrf_field; ?>
                 <input type="hidden" name="id" id="pagarId" value="">
+                <input type="hidden" name="ano_redirect" value="<?php echo htmlspecialchars($anoAtual, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" name="mes_redirect" value="<?php echo htmlspecialchars($mesAtual, ENT_QUOTES, 'UTF-8'); ?>">
                 <input type="hidden" name="competencia_redirect" value="<?php echo htmlspecialchars($competenciaAtual, ENT_QUOTES, 'UTF-8'); ?>">
 
                 <div class="modal-header card-enterprise-header py-2 px-3">
@@ -417,6 +499,8 @@ $baseUrl = $baseUrl ?? '';
             <form action="<?php echo $baseUrl; ?>/financeiro/despesas/excluir" method="POST">
                 <?php echo $csrf_field; ?>
                 <input type="hidden" name="id" id="excluirId" value="">
+                <input type="hidden" name="ano_redirect" value="<?php echo htmlspecialchars($anoAtual, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" name="mes_redirect" value="<?php echo htmlspecialchars($mesAtual, ENT_QUOTES, 'UTF-8'); ?>">
                 <input type="hidden" name="competencia_redirect" value="<?php echo htmlspecialchars($competenciaAtual, ENT_QUOTES, 'UTF-8'); ?>">
 
                 <div class="modal-header card-enterprise-header py-2 px-3">
@@ -438,6 +522,33 @@ $baseUrl = $baseUrl ?? '';
 </div>
 
 <script>
+function sincronizarCompetenciaModal() {
+    const mes = document.getElementById('despesaCompMes').value || '<?php echo date("m"); ?>';
+    const ano = document.getElementById('despesaCompAno').value || '<?php echo date("Y"); ?>';
+    document.getElementById('despesaCompetencia').value = ano + '-' + mes;
+}
+
+function definirCompetenciaModal(competencia) {
+    const partes = String(competencia || '').split('-');
+    const ano = (partes[0] && /^\d{4}$/.test(partes[0])) ? partes[0] : '<?php echo date("Y"); ?>';
+    const mes = (partes[1] && /^(0[1-9]|1[0-2])$/.test(partes[1])) ? partes[1] : '<?php echo date("m"); ?>';
+
+    const selectAno = document.getElementById('despesaCompAno');
+    if (!Array.from(selectAno.options).some(o => o.value === ano)) {
+        const opt = document.createElement('option');
+        opt.value = ano;
+        opt.textContent = ano;
+        selectAno.appendChild(opt);
+    }
+    selectAno.value = ano;
+    document.getElementById('despesaCompMes').value = mes;
+    sincronizarCompetenciaModal();
+}
+
+document.getElementById('formDespesa').addEventListener('submit', function() {
+    sincronizarCompetenciaModal();
+});
+
 function alternarCamposPagamento() {
     const status = document.getElementById('despesaStatus').value;
     const campos = document.querySelectorAll('.campo-pagamento');
@@ -452,7 +563,7 @@ function abrirModalNovaDespesa() {
     form.action = '<?php echo $baseUrl; ?>/financeiro/despesas/salvar';
     document.getElementById('despesaId').value = '';
     document.getElementById('modalDespesaLabel').innerText = 'Lançamento de Despesa Operacional';
-    document.getElementById('despesaCompetencia').value = '<?php echo htmlspecialchars($competenciaAtual !== "todas" ? $competenciaAtual : date("Y-m"), ENT_QUOTES, "UTF-8"); ?>';
+    definirCompetenciaModal('<?php echo htmlspecialchars($anoModalPadrao . "-" . $mesModalPadrao, ENT_QUOTES, "UTF-8"); ?>');
     document.getElementById('despesaDataVencimento').value = '<?php echo date("Y-m-d"); ?>';
     document.getElementById('despesaStatus').value = 'pendente';
     alternarCamposPagamento();
@@ -468,9 +579,9 @@ function editarDespesa(id) {
             if (!data.sucesso || !data.despesa) {
                 if (typeof window.alertaAcao === 'function') {
                     window.alertaAcao({
-                        titulo: 'Erro',
-                        mensagem: 'Erro ao carregar dados da despesa.',
-                        tipo: 'danger'
+                        titulo: 'Aviso',
+                        mensagem: data.mensagem || 'Erro ao carregar dados da despesa.',
+                        tipo: 'warning'
                     });
                 }
                 return;
@@ -484,7 +595,7 @@ function editarDespesa(id) {
             document.getElementById('despesaValor').value = parseFloat(d.valor).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
             document.getElementById('despesaCategoria').value = d.categoria;
             document.getElementById('despesaSubcategoria').value = d.subcategoria || '';
-            document.getElementById('despesaCompetencia').value = d.competencia_mes_ano;
+            definirCompetenciaModal(d.competencia_mes_ano);
             document.getElementById('despesaDataVencimento').value = d.data_vencimento;
             document.getElementById('despesaStatus').value = d.status;
             document.getElementById('despesaDataPagamento').value = d.data_pagamento || '<?php echo date("Y-m-d"); ?>';

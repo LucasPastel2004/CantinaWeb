@@ -234,6 +234,7 @@ class Dre extends Model
                         WHERE d.competencia_mes_ano = :comp
                           AND d.status != 'cancelado'
                           AND d.deleted_at IS NULL
+                          AND d.fornecedor_recibo_id IS NULL
                         GROUP BY d.categoria";
         $stmtDesp = $pdo->prepare($sqlDespesas);
         $stmtDesp->execute([':comp' => $competencia]);
@@ -512,6 +513,7 @@ class Dre extends Model
                         WHERE COALESCE(d.data_pagamento, d.data_vencimento) BETWEEN :dt_inicio AND :dt_fim
                           AND d.status != 'cancelado'
                           AND d.deleted_at IS NULL
+                          AND d.fornecedor_recibo_id IS NULL
                           AND NOT (
                               d.categoria = 'pagamento_fornecedores'
                               AND EXISTS (

@@ -2638,6 +2638,26 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * `tests/pix_manual_approval_test.php`: **74/74** asserções aprovadas;
   * `tests/contestacoes_estorno_manual_test.php`: **39/39** asserções aprovadas.
 
+### [x] Sustentação — Lançamento Automático de Despesa ao Emitir Recibo de Fornecedor e Filtro Ano + Mês (2026-11-30)
+* **Objetivo:** Lançar automaticamente em `despesas_operacionais` toda despesa paga ao emitir um recibo de fornecedor (sem duplicidade no DRE nem no Livro Caixa Diário), blindar a despesa vinculada em modo somente leitura com estorno sincronizado pelo módulo de Fornecedores e substituir o dropdown crescente de competências por seletores independentes de Ano e Mês.
+* **Entregas Implementadas:**
+  * `database/migrations/046_vincular_fornecedor_recibo_em_despesas.php`: criação da coluna `fornecedor_recibo_id` (índice único e FK `ON DELETE CASCADE` em `despesas_operacionais`) e backfill idempotente dos recibos ativos já emitidos anteriormente;
+  * `app/models/DespesaOperacional.php`: implementação de `criarDeReciboFornecedor()` (com truncamento seguro da descrição em 150 caracteres preservando o texto integral em `observacoes`), `excluirPorReciboFornecedor()`, proteção somente leitura em `atualizar()`, `marcarComoPaga()` e `excluir()` com `\DomainException`, além de `getMeses()`, `obterAnosDisponiveis()`, `obterResumoPeriodo()` e suporte aos filtros `ano` e `mes` em `listar()`/`contar()`;
+  * `app/models/FornecedorRecibo.php`: geração automática da despesa dentro da transação de `criar()` e soft delete sincronizado da despesa em `excluir()`;
+  * `app/models/Dre.php` e `app/controllers/RelatoriosController.php`: filtro `AND d.fornecedor_recibo_id IS NULL` nas apurações de despesas para manter zero dupla contagem no DRE e no Livro Caixa Diário;
+  * `app/controllers/DespesasController.php`: leitura dos filtros independentes `ano` e `mes` (mantendo retrocompatibilidade com `?competencia=YYYY-MM`), bloqueio HTTP 403 em `editarJson()` e tratamento amigável para despesas vinculadas a recibo;
+  * `app/views/financeiro/despesas.php` e `app/views/admin/fornecedores.php`: substituição do filtro plano por `Ano` + `Mês` (também no modal de cadastro/edição manual), exibição de vínculo somente leitura com botões neutros para imprimir/gerenciar o recibo e atualização da legenda informativa no modal de recibo;
+  * `tests/recibo_despesa_automatica_e_filtro_test.php` e `tests/carga_sob_demanda_test.php`: criação da nova suíte (39 asserções) e atualização do teste de carga sob demanda para os seletores Ano/Mês.
+* **Testes Executados e Resultados:**
+  * Sintaxe PHP (`php -l`) validada sem erros nos 10 arquivos alterados/criados;
+  * `tests/recibo_despesa_automatica_e_filtro_test.php`: **39/39** asserções aprovadas;
+  * `tests/despesas_categorias_reais_test.php`: **66/66** asserções aprovadas;
+  * `tests/carga_sob_demanda_test.php`: **28/28** testes aprovados;
+  * `tests/livro_caixa_e_recibos_test.php`: **83/83** asserções aprovadas;
+  * `tests/recibo_fornecedor_produtos_e_aba_test.php`: **21/21** testes aprovados;
+  * `tests/fase24_test.php`: **105/105** asserções aprovadas;
+  * `tests/fase28_auditoria_contabil_test.php`: **54/54** asserções aprovadas.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

@@ -175,11 +175,15 @@ class CargaSobDemandaTest
 
         $this->assert(str_contains($htmlInicial, 'Não há nada para mostrar aqui'), 'Acesso inicial a /financeiro/despesas exibe mensagem "Não há nada para mostrar aqui"');
         $this->assert(str_contains($htmlInicial, 'clique no botão com a lupa'), 'Mensagem inicial orienta a clicar no botão com a lupa');
-        $this->assert(str_contains($htmlInicial, '<option value="todas" selected>Todas as Competências</option>'), 'Opção padrão do campo competência é "Todas as Competências"');
+        $this->assert(
+            str_contains($htmlInicial, '<option value="" selected>Todos os Anos</option>')
+            && str_contains($htmlInicial, '<option value="" selected>Todos os Meses</option>'),
+            'Opções padrão dos seletores Ano e Mês são "Todos os Anos" e "Todos os Meses"'
+        );
         $this->assert(!str_contains($htmlInicial, 'title="Limpar Filtros"'), 'Botão de limpar filtros NÃO aparece no estado inicial');
 
         // Cenário B: Clique no botão com a lupa (filtrar=1)
-        $_GET = ['filtrar' => '1', 'competencia' => 'todas'];
+        $_GET = ['filtrar' => '1', 'ano' => '', 'mes' => ''];
         ob_start();
         $controller->index();
         $htmlFiltrado = ob_get_clean();

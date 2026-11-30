@@ -13,6 +13,10 @@ defined('CANTINA_SISTEMA') or die('Acesso direto não permitido.');
 
 use App\Core\Model;
 
+if (!class_exists(DespesaOperacional::class)) {
+    require_once __DIR__ . '/DespesaOperacional.php';
+}
+
 class FornecedorRecibo extends Model
 {
     protected string $table = 'fornecedor_recibos';
@@ -94,6 +98,22 @@ class FornecedorRecibo extends Model
             ]);
 
             $reciboId = (int)$pdo->lastInsertId();
+
+            $stmtForn = $pdo->prepare("SELECT `nome_fantasia` FROM `fornecedores` WHERE `id` = :fid LIMIT 1");
+            $stmtForn->execute([':fid' => $fornecedorId]);
+            $fornecedorNome = (string)($stmtForn->fetchColumn() ?: '');
+
+            (new DespesaOperacional())->criarDeReciboFornecedor([
+                'id'              => $reciboId,
+                'numero_recibo'   => $numeroRecibo,
+                'fornecedor_nome' => $fornecedorNome,
+                'valor'           => $valor,
+                'data_pagamento'  => $dataPagamento,
+                'forma_pagamento' => $formaPagamento,
+                'descricao'       => $descricao,
+                'observacoes'     => $observacoes,
+            ], $usuarioId);
+
             if ($iniciouTransacao) {
                 $pdo->commit();
             }
@@ -213,6 +233,8 @@ class FornecedorRecibo extends Model
 
             $afetados = $stmt->rowCount();
             if ($afetados > 0) {
+                (new DespesaOperacional())->excluirPorReciboFornecedor($id, $usuarioId);
+
                 $operadorAuditoria = self::validarUsuarioId($usuarioId, true);
                 if ($operadorAuditoria !== null) {
                     $motivo = trim((string)$justificativa);

@@ -65,6 +65,20 @@ Todo agente de IA deve seguir rigorosamente o seguinte protocolo de trabalho em 
   * Hospedagem compartilhada gerenciada com Apache, PHP 8.2+ e MySQL na plataforma Hostnet.
   * O ambiente de hospedagem Hostnet **NÃO RODA DOCKER** nem serviços de background.
   * O código é 100% portável e opera tanto na raiz quanto em subdiretórios (ex: `/cantina/`).
+* **Acesso SSH à Produção (Hostnet — disponível por padrão):**
+  * A chave privada SSH já está configurada no ambiente do desenvolvedor em `~/.ssh/hostnet_deploy` (no PowerShell Windows: `$env:USERPROFILE\.ssh\hostnet_deploy`), devendo ser usada com `-o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes`.
+  * **Parâmetros de conexão:** Host `web165.f1.k8.com.br` | Porta `22` | Usuário `cantinawebmontei` | Diretório da aplicação `~/www` | PHP CLI `/usr/bin/php8.4` (fallback `php8.3`/`php8.2`).
+  * **Uso padrão para consultas somente leitura no banco de produção:** reutilize `~/www/config/database.php` via PHP CLI sem expor credenciais de `config/config.php` nem hashes de senha (`senha_hash`, tokens):
+    ```powershell
+    @'
+    <?php
+    define('CANTINA_SISTEMA', true);
+    $pdo = require getcwd() . '/config/database.php';
+    // Execute apenas consultas SELECT e omita colunas sensíveis na saída
+    '@ | ssh -i "$env:USERPROFILE\.ssh\hostnet_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes cantinawebmontei@web165.f1.k8.com.br "cd ~/www && /usr/bin/php8.4"
+    ```
+  * **Nota para PowerShell:** ao enviar scripts via pipe para `ssh ... "cd ~/www && /usr/bin/php8.4"`, utilize here-string com aspas simples (`@' ... '@`) para evitar interpolação de `$` pelo PowerShell e falhas de heredoc remoto causadas por quebras de linha CRLF.
+  * **Regra de segurança operacional:** utilize o acesso SSH por padrão para consultas somente leitura, inspeção de logs e diagnósticos solicitados pelo usuário; **nunca** execute `INSERT`, `UPDATE`, `DELETE`, `DROP` ou qualquer alteração em produção sem autorização explícita do usuário.
 * **Comandos Principais:**
   * Iniciar ambiente Docker: `docker compose up -d`
   * Parar ambiente Docker: `docker compose down`

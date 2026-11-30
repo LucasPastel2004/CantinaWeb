@@ -2604,6 +2604,17 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * Sintaxe PHP (`php -l`): `app/controllers/RelatoriosController.php`, `database/seed_outubro_positivo.php` e `tests/extrato_conciliacao_saldo_test.php` sem erros;
   * `tests/extrato_conciliacao_saldo_test.php` (**31/31**), `tests/fase28_auditoria_contabil_test.php` (**54/54**), `tests/fase22_test.php` (**80/80**), `tests/extrato_aluno_pagination_test.php` (**16/16**), `tests/teste_extrato_pdf_render.php` (**26/26**) e `tests/teste_simulacao_extrato_anne.php` (aprovado).
 
+### [x] Sustentação — Ajuste de Clareza na Redação do Recibo de Pagamento a Fornecedor (2026-11-30)
+* **Objetivo:** Explicitar logo no início do texto declaratório das duas vias do espelho A4 de recibo que o fornecedor favorecido é quem declara o recebimento da quantia e concede quitação à Cantina Escolar — Colégio Monteiro Lobato, mantendo a validade jurídica idêntica na 1ª Via (Cantina / Financeiro) e na 2ª Via (Fornecedor Parceiro).
+* **Entregas Implementadas:**
+  * Atualização de `app/views/admin/recibo_fornecedor_pdf.php` com sanitização/formatação defensiva de CPF/CNPJ do favorecido e redação explícita em ambas as vias (*"Eu/Nós, [Fornecedor] ([CNPJ/CPF]), declaramos que recebemos de CANTINA ESCOLAR — COLÉGIO MONTEIRO LOBATO..."*), omitindo os parênteses quando não houver documento cadastrado;
+  * Ampliação das asserções na seção 7 de `tests/livro_caixa_e_recibos_test.php` validando a presença da nova declaração nas duas vias e a formatação de CNPJ.
+* **Testes Executados e Resultados:**
+  * Validação sintática (`php -l`) em `app/views/admin/recibo_fornecedor_pdf.php` e `tests/livro_caixa_e_recibos_test.php` sem erros;
+  * `tests/livro_caixa_e_recibos_test.php`: **83/83** asserções aprovadas;
+  * `tests/recibo_fornecedor_produtos_e_aba_test.php`: **21/21** testes aprovados;
+  * Validação complementar de renderização sem CNPJ/CPF aprovada sem parênteses vazios.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

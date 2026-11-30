@@ -239,6 +239,9 @@ assertTest(str_contains($htmlRecibo, '1ª Via — Cantina / Financeiro'), "Espel
 assertTest(str_contains($htmlRecibo, '2ª Via — Fornecedor Parceiro'), "Espelho do recibo contém 2ª Via com via dupla");
 assertTest(str_contains($htmlRecibo, 'sessenta reais'), "Espelho do recibo contém valor por extenso ('sessenta reais')");
 assertTest(str_contains($htmlRecibo, 'Salgados da Vovó'), "Espelho do recibo identifica o fornecedor favorecido");
+assertTest(substr_count($htmlRecibo, 'Eu/Nós, <strong>Salgados da Vovó</strong>') === 2, "Ambas as vias iniciam a declaração identificando o fornecedor favorecido");
+assertTest(str_contains($htmlRecibo, '(CNPJ 12.345.678/0001-90)'), "Espelho do recibo exibe o CNPJ formatado na declaração");
+assertTest(substr_count($htmlRecibo, 'declaramos que recebemos de <strong>CANTINA ESCOLAR — COLÉGIO MONTEIRO LOBATO</strong>') === 2, "Ambas as vias explicitam o recebimento da Cantina Escolar");
 
 // -------------------------------------------------------------------------
 // 8. Teste de Renderização da Tela de Emissão sob Demanda (Layout Admin)

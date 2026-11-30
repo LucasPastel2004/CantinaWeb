@@ -23,6 +23,26 @@ if (file_exists($logoPath)) {
 
 $dataPagamento = !empty($recibo['data_pagamento']) ? date('d/m/Y', strtotime($recibo['data_pagamento'])) : date('d/m/Y');
 $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência Instantânea Pix' : 'Espécie (Dinheiro em Caixa)';
+
+$fornecedorNome = trim((string)($recibo['fornecedor_nome'] ?? $fornecedor['nome_fantasia'] ?? ''));
+if ($fornecedorNome === '') {
+    $fornecedorNome = 'Fornecedor Favorecido';
+}
+
+$fornecedorDocBruto = trim((string)($recibo['fornecedor_cnpj'] ?? $fornecedor['cnpj_cpf'] ?? ''));
+$docDigitos = preg_replace('/\D+/', '', $fornecedorDocBruto);
+$fornecedorDocFormatado = $fornecedorDocBruto;
+$fornecedorDocRotulo = 'CNPJ/CPF';
+if (strlen($docDigitos) === 14) {
+    $fornecedorDocFormatado = preg_replace('/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/', '$1.$2.$3/$4-$5', $docDigitos);
+    $fornecedorDocRotulo = 'CNPJ';
+} elseif (strlen($docDigitos) === 11) {
+    $fornecedorDocFormatado = preg_replace('/^(\d{3})(\d{3})(\d{3})(\d{2})$/', '$1.$2.$3-$4', $docDigitos);
+    $fornecedorDocRotulo = 'CPF';
+}
+$fornecedorDocTexto = ($fornecedorDocFormatado !== '' && $fornecedorDocFormatado !== '—')
+    ? "{$fornecedorDocRotulo} {$fornecedorDocFormatado}"
+    : '';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -352,7 +372,7 @@ $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência I
         </div>
 
         <div class="corpo-texto">
-            Recebemos de <strong>CANTINA ESCOLAR — COLÉGIO MONTEIRO LOBATO</strong> a quantia líquida de 
+            Eu/Nós, <strong><?php echo htmlspecialchars($fornecedorNome, ENT_QUOTES, 'UTF-8'); ?></strong><?php if ($fornecedorDocTexto !== ''): ?> (<?php echo htmlspecialchars($fornecedorDocTexto, ENT_QUOTES, 'UTF-8'); ?>)<?php endif; ?>, declaramos que recebemos de <strong>CANTINA ESCOLAR — COLÉGIO MONTEIRO LOBATO</strong> a quantia líquida de 
             <strong>R$ <?php echo number_format((float)($recibo['valor'] ?? 0), 2, ',', '.'); ?></strong> 
             (<em><?php echo htmlspecialchars($valorExtenso, ENT_QUOTES, 'UTF-8'); ?></em>), 
             referente a <strong><?php echo htmlspecialchars($recibo['descricao'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>, 
@@ -362,9 +382,9 @@ $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência I
         <table class="dados-grid">
             <tr>
                 <td class="bg-label">Favorecido / Fornecedor</td>
-                <td><strong><?php echo htmlspecialchars($recibo['fornecedor_nome'] ?? $fornecedor['nome_fantasia'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong></td>
+                <td><strong><?php echo htmlspecialchars($fornecedorNome, ENT_QUOTES, 'UTF-8'); ?></strong></td>
                 <td class="bg-label">CNPJ / CPF</td>
-                <td><?php echo htmlspecialchars($recibo['fornecedor_cnpj'] ?? $fornecedor['cnpj_cpf'] ?? '—', ENT_QUOTES, 'UTF-8'); ?></td>
+                <td><?php echo htmlspecialchars($fornecedorDocFormatado !== '' ? $fornecedorDocFormatado : '—', ENT_QUOTES, 'UTF-8'); ?></td>
             </tr>
             <tr>
                 <td class="bg-label">Forma de Liquidação</td>
@@ -420,7 +440,7 @@ $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência I
         </div>
 
         <div class="corpo-texto">
-            Recebemos de <strong>CANTINA ESCOLAR — COLÉGIO MONTEIRO LOBATO</strong> a quantia líquida de 
+            Eu/Nós, <strong><?php echo htmlspecialchars($fornecedorNome, ENT_QUOTES, 'UTF-8'); ?></strong><?php if ($fornecedorDocTexto !== ''): ?> (<?php echo htmlspecialchars($fornecedorDocTexto, ENT_QUOTES, 'UTF-8'); ?>)<?php endif; ?>, declaramos que recebemos de <strong>CANTINA ESCOLAR — COLÉGIO MONTEIRO LOBATO</strong> a quantia líquida de 
             <strong>R$ <?php echo number_format((float)($recibo['valor'] ?? 0), 2, ',', '.'); ?></strong> 
             (<em><?php echo htmlspecialchars($valorExtenso, ENT_QUOTES, 'UTF-8'); ?></em>), 
             referente a <strong><?php echo htmlspecialchars($recibo['descricao'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>, 
@@ -430,9 +450,9 @@ $formaPagamentoNome = ($recibo['forma_pagamento'] === 'pix') ? 'Transferência I
         <table class="dados-grid">
             <tr>
                 <td class="bg-label">Favorecido / Fornecedor</td>
-                <td><strong><?php echo htmlspecialchars($recibo['fornecedor_nome'] ?? $fornecedor['nome_fantasia'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong></td>
+                <td><strong><?php echo htmlspecialchars($fornecedorNome, ENT_QUOTES, 'UTF-8'); ?></strong></td>
                 <td class="bg-label">CNPJ / CPF</td>
-                <td><?php echo htmlspecialchars($recibo['fornecedor_cnpj'] ?? $fornecedor['cnpj_cpf'] ?? '—', ENT_QUOTES, 'UTF-8'); ?></td>
+                <td><?php echo htmlspecialchars($fornecedorDocFormatado !== '' ? $fornecedorDocFormatado : '—', ENT_QUOTES, 'UTF-8'); ?></td>
             </tr>
             <tr>
                 <td class="bg-label">Forma de Liquidação</td>

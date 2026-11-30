@@ -314,6 +314,124 @@ if ($colabAtivo) {
     asserir(!empty($respColab['dados']), 'PdvController::buscarColaborador retorna registros para colaborador ativo');
 }
 
+// 4. Regra de busca exclusiva de aluno no PDV (nome ou matrícula) e ordenação por relevância
+echo "\n[4] Verificação do isolamento por nome/matrícula do aluno e relevância no PDV...\n";
+$getOriginalPdv = $_GET;
+$pdo->beginTransaction();
+try {
+    $sufixo = (string)random_int(100000, 999999);
+    $cpfResp = '99' . $sufixo . '001';
+    $stmtResp = $pdo->prepare("
+        INSERT INTO responsaveis (cpf, nome, email, whatsapp, senha_hash, saldo_atual)
+        VALUES (:cpf, :nome, :email, :whatsapp, '', 0.00)
+    ");
+    $stmtResp->execute([
+        'cpf'      => $cpfResp,
+        'nome'     => 'RESP_PDV_EXCLUSIVO_XYZ ' . $sufixo,
+        'email'    => "resp_pdv_{$sufixo}@teste.local",
+        'whatsapp' => '62999990000',
+    ]);
+    $respId = (int)$pdo->lastInsertId();
+
+    $stmtTurma = $pdo->prepare("
+        INSERT INTO turmas (serie, nome_turma, turno, ordem_impressao)
+        VALUES (:serie, :nome_turma, :turno, :ordem)
+    ");
+    $stmtTurma->execute([
+        'serie'      => 'Infantil',
+        'nome_turma' => 'Turma A ' . $sufixo,
+        'turno'      => 'matutino',
+        'ordem'      => 1,
+    ]);
+    $turmaPrioritariaId = (int)$pdo->lastInsertId();
+
+    $stmtTurma->execute([
+        'serie'      => 'Fundamental',
+        'nome_turma' => 'Turma Z ' . $sufixo,
+        'turno'      => 'matutino',
+        'ordem'      => 999,
+    ]);
+    $turmaFinalId = (int)$pdo->lastInsertId();
+
+    $matAlunoA = 'MATPDV' . $sufixo . 'A';
+    $matAlunoB = 'MATPDV' . $sufixo . 'B';
+    $matAlunoC = 'MATPDV' . $sufixo . 'C';
+
+    $stmtAluno = $pdo->prepare("
+        INSERT INTO alunos (responsavel_id, turma_id, matricula, nome, turno, ativo)
+        VALUES (:resp_id, :turma_id, :matricula, :nome, 'matutino', 1)
+    ");
+    $stmtAluno->execute([
+        'resp_id'   => $respId,
+        'turma_id'  => $turmaPrioritariaId,
+        'matricula' => $matAlunoA,
+        'nome'      => 'MARIA TESTE ISOLADA ' . $sufixo,
+    ]);
+    $stmtAluno->execute([
+        'resp_id'   => $respId,
+        'turma_id'  => $turmaPrioritariaId,
+        'matricula' => $matAlunoB,
+        'nome'      => 'JOAO TOKENPDV MEIO ' . $sufixo,
+    ]);
+    $stmtAluno->execute([
+        'resp_id'   => $respId,
+        'turma_id'  => $turmaFinalId,
+        'matricula' => $matAlunoC,
+        'nome'      => 'TOKENPDV INICIO ALUNO ' . $sufixo,
+    ]);
+
+    // a) Busca pelo nome do responsável NÃO deve retornar o aluno no PDV
+    $_GET = ['busca' => 'RESP_PDV_EXCLUSIVO_XYZ'];
+    ob_start();
+    $controller->buscarAluno();
+    $respPorNomePai = json_decode((string)ob_get_clean(), true);
+    asserir(
+        is_array($respPorNomePai) && ($respPorNomePai['sucesso'] ?? false) === true && $respPorNomePai['dados'] === [],
+        'PdvController::buscarAluno não retorna aluno quando o termo existe apenas no nome do responsável'
+    );
+
+    // b) Busca pelo nome do aluno deve priorizar quem começa com o termo sobre quem contém no meio (mesmo em turma posterior)
+    $_GET = ['busca' => 'TOKENPDV'];
+    ob_start();
+    $controller->buscarAluno();
+    $respRelevancia = json_decode((string)ob_get_clean(), true);
+    $dadosRelevancia = $respRelevancia['dados'] ?? [];
+    asserir(
+        count($dadosRelevancia) === 2
+        && str_starts_with((string)($dadosRelevancia[0]['nome'] ?? ''), 'TOKENPDV INICIO ALUNO')
+        && str_starts_with((string)($dadosRelevancia[1]['nome'] ?? ''), 'JOAO TOKENPDV MEIO'),
+        'PdvController::buscarAluno ordena por relevância (prefixo do nome antes de ocorrência no meio, independente da turma)'
+    );
+
+    // c) Busca pela matrícula do aluno continua localizando exatamente o aluno
+    $_GET = ['busca' => $matAlunoA];
+    ob_start();
+    $controller->buscarAluno();
+    $respMatricula = json_decode((string)ob_get_clean(), true);
+    $dadosMatricula = $respMatricula['dados'] ?? [];
+    asserir(
+        count($dadosMatricula) === 1 && ($dadosMatricula[0]['matricula'] ?? '') === $matAlunoA,
+        'PdvController::buscarAluno localiza o aluno pela matrícula'
+    );
+
+    // d) Listagem administrativa padrão (sem somente_aluno) continua pesquisando também pelo responsável
+    $listaAdmin = Aluno::listarTodos(['busca' => 'RESP_PDV_EXCLUSIVO_XYZ']);
+    asserir(
+        count($listaAdmin) === 3,
+        'Aluno::listarTodos sem somente_aluno mantém busca por nome do responsável para a listagem administrativa'
+    );
+    asserir(
+        Aluno::contarTodos(['busca' => 'RESP_PDV_EXCLUSIVO_XYZ', 'somente_aluno' => true]) === 0
+        && Aluno::contarTodos(['busca' => 'RESP_PDV_EXCLUSIVO_XYZ']) === 3,
+        'Aluno::contarTodos espelha corretamente a opção somente_aluno'
+    );
+} finally {
+    $_GET = $getOriginalPdv;
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+}
+
 echo "\n----------------------------------------------------------------------\n";
 echo "RESULTADO: {$testesPassados}/{$totalTestes} testes aprovados.\n";
 if ($testesPassados === $totalTestes) {

@@ -22,7 +22,7 @@ class Aluno extends Model
     /**
      * Lista alunos com paginação/filtros, dados de turma, responsável e alérgenos
      * 
-     * @param array $filtros Filtros de busca: 'busca', 'turma_id', 'turno', 'status' ('ativos', 'inativos', 'todos')
+     * @param array $filtros Filtros de busca: 'busca', 'turma_id', 'turno', 'status' ('ativos', 'inativos', 'todos'), 'somente_aluno' (bool)
      * @param int|null $limit
      * @param int|null $offset
      * @return array
@@ -72,17 +72,36 @@ class Aluno extends Model
             $params['turno'] = $filtros['turno'];
         }
 
+        $somenteAluno = !empty($filtros['somente_aluno']);
+        $termoLimpo = trim((string)($filtros['busca'] ?? ''));
+
         // Filtro de busca textual (placeholders distintos para evitar SQLSTATE[HY093])
-        if (!empty($filtros['busca'])) {
-            $termo = '%' . trim($filtros['busca']) . '%';
-            $sql .= " AND (a.nome LIKE :busca_nome OR a.matricula LIKE :busca_mat OR r.nome LIKE :busca_resp OR r.cpf LIKE :busca_cpf)";
-            $params['busca_nome'] = $termo;
-            $params['busca_mat']  = $termo;
-            $params['busca_resp'] = $termo;
-            $params['busca_cpf']  = $termo;
+        if ($termoLimpo !== '') {
+            $termo = '%' . $termoLimpo . '%';
+            if ($somenteAluno) {
+                $sql .= " AND (a.nome LIKE :busca_nome OR a.matricula LIKE :busca_mat)";
+                $params['busca_nome'] = $termo;
+                $params['busca_mat']  = $termo;
+            } else {
+                $sql .= " AND (a.nome LIKE :busca_nome OR a.matricula LIKE :busca_mat OR r.nome LIKE :busca_resp OR r.cpf LIKE :busca_cpf)";
+                $params['busca_nome'] = $termo;
+                $params['busca_mat']  = $termo;
+                $params['busca_resp'] = $termo;
+                $params['busca_cpf']  = $termo;
+            }
         }
 
-        $sql .= " ORDER BY t.ordem_impressao ASC, t.nome_turma ASC, a.nome ASC";
+        if ($somenteAluno && $termoLimpo !== '') {
+            $sql .= " ORDER BY CASE
+                        WHEN a.matricula = :ord_mat_exata THEN 0
+                        WHEN a.nome LIKE :ord_prefixo THEN 1
+                        ELSE 2
+                      END ASC, a.nome ASC, t.ordem_impressao ASC, t.nome_turma ASC";
+            $params['ord_mat_exata'] = $termoLimpo;
+            $params['ord_prefixo']   = $termoLimpo . '%';
+        } else {
+            $sql .= " ORDER BY t.ordem_impressao ASC, t.nome_turma ASC, a.nome ASC";
+        }
 
         if ($limit !== null && $limit > 0) {
             $sql .= " LIMIT " . (int)$limit;
@@ -124,13 +143,22 @@ class Aluno extends Model
             $params['turno'] = $filtros['turno'];
         }
 
-        if (!empty($filtros['busca'])) {
-            $termo = '%' . trim($filtros['busca']) . '%';
-            $sql .= " AND (a.nome LIKE :busca_nome OR a.matricula LIKE :busca_mat OR r.nome LIKE :busca_resp OR r.cpf LIKE :busca_cpf)";
-            $params['busca_nome'] = $termo;
-            $params['busca_mat']  = $termo;
-            $params['busca_resp'] = $termo;
-            $params['busca_cpf']  = $termo;
+        $somenteAluno = !empty($filtros['somente_aluno']);
+        $termoLimpo = trim((string)($filtros['busca'] ?? ''));
+
+        if ($termoLimpo !== '') {
+            $termo = '%' . $termoLimpo . '%';
+            if ($somenteAluno) {
+                $sql .= " AND (a.nome LIKE :busca_nome OR a.matricula LIKE :busca_mat)";
+                $params['busca_nome'] = $termo;
+                $params['busca_mat']  = $termo;
+            } else {
+                $sql .= " AND (a.nome LIKE :busca_nome OR a.matricula LIKE :busca_mat OR r.nome LIKE :busca_resp OR r.cpf LIKE :busca_cpf)";
+                $params['busca_nome'] = $termo;
+                $params['busca_mat']  = $termo;
+                $params['busca_resp'] = $termo;
+                $params['busca_cpf']  = $termo;
+            }
         }
 
         $res = self::fetchOne($sql, $params);

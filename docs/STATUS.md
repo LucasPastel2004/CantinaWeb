@@ -2615,6 +2615,20 @@ Este documento reflete o estado em tempo real da implementação do sistema **Ca
   * `tests/recibo_fornecedor_produtos_e_aba_test.php`: **21/21** testes aprovados;
   * Validação complementar de renderização sem CNPJ/CPF aprovada sem parênteses vazios.
 
+### [x] Sustentação — Restrição da Busca de Alunos no PDV para Nome e Matrícula (2026-11-30)
+* **Objetivo:** Evitar resultados inesperados na busca rápida de alunos do PDV (como exibir dependentes pelo nome do responsável em vez do nome do próprio estudante) e priorizar a relevância pelo nome/matrícula do aluno em vez da ordem de impressão das turmas.
+* **Entregas Implementadas:**
+  * `app/models/Aluno.php`: inclusão do filtro opcional `'somente_aluno' => true` em `Aluno::listarTodos()` e `Aluno::contarTodos()`, restringindo o `WHERE` exclusivamente a `a.nome` e `a.matricula` e aplicando ordenação por relevância (`a.matricula` exata primeiro, depois prefixo `a.nome LIKE :ord_prefixo` e em seguida ocorrências no meio do nome), preservando intacto o filtro amplo (com responsável e CPF) na listagem administrativa `/admin/alunos`;
+  * `app/controllers/PdvController.php`: ativação de `'somente_aluno' => true` na chamada de `Aluno::listarComTurma()` em `PdvController::buscarAluno()`;
+  * `tests/pdv_busca_cliente_test.php`: inclusão da seção `[4]` cobrindo isolamento contra busca por nome do responsável, ordenação por relevância independente da turma, busca por matrícula, preservação da busca administrativa padrão e consistência de `Aluno::contarTodos()`.
+* **Testes Executados e Resultados:**
+  * Validação sintática (`php -l`) em `app/models/Aluno.php`, `app/controllers/PdvController.php` e `tests/pdv_busca_cliente_test.php` sem erros;
+  * `tests/pdv_busca_cliente_test.php`: **29/29** testes aprovados;
+  * `tests/fase8_test.php`: **57/57** asserções aprovadas;
+  * `tests/fase27_auditoria_integridade_test.php`: **40/40** asserções aprovadas;
+  * `tests/pdv_web_test.php`: **31/31** testes aprovados;
+  * `tests/recarga_dinheiro_post_test.php`: **22/22** asserções aprovadas.
+
 ## Próximo Passo Recomendado
 
 1. **Todas as 31 fases do `docs/PLANO.md` estão concluídas.** Antes do próximo deploy via GitHub Actions, cadastre o secret `HOSTNET_KNOWN_HOSTS` no repositório (Settings > Secrets and variables > Actions) com a chave pública SSH do servidor Hostnet.

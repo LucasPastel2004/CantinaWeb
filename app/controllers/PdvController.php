@@ -385,8 +385,9 @@ class PdvController extends Controller
         }
 
         $alunos = Aluno::listarComTurma([
-            'busca'  => $termo,
-            'status' => 'ativo'
+            'busca'         => $termo,
+            'status'        => 'ativo',
+            'somente_aluno' => true
         ], 8);
 
         foreach ($alunos as &$a) {

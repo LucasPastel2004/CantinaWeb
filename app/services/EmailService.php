@@ -280,9 +280,38 @@ HTML;
     }
 
     /**
+     * Resolve o peer_name esperado no certificado TLS do servidor SMTP.
+     * Na hospedagem Hostnet Ultramail, domínios customizados (ex: smtp.cantinawebmonteirolobato.com.br)
+     * apontam para servidores compartilhados cujo certificado oficial emite CN/SAN *.f1.ultramail.com.br.
+     */
+    public static function resolverPeerNameSmtp(string $host, ?string $peerNameConfigurado = null): string
+    {
+        if ($peerNameConfigurado !== null) {
+            $peerTrim = trim($peerNameConfigurado);
+            if ($peerTrim !== '') {
+                return $peerTrim;
+            }
+        }
+
+        $hostLimpo = strtolower(trim($host));
+        $ehHostnetUltramail = str_contains($hostLimpo, 'cantinawebmonteirolobato.com.br')
+            || str_ends_with($hostLimpo, '.k8.com.br')
+            || str_ends_with($hostLimpo, '.hostnet.com.br')
+            || str_ends_with($hostLimpo, '.ultramail.com.br');
+
+        if ($ehHostnetUltramail) {
+            return str_ends_with($hostLimpo, '.f1.ultramail.com.br')
+                ? $hostLimpo
+                : 'smtp.f1.ultramail.com.br';
+        }
+
+        return $hostLimpo;
+    }
+
+    /**
      * Constrói as opções SSL/TLS do socket SMTP conforme ambiente (estrito fora de development)
      */
-    public static function construirOpcoesSslSmtp(string $host, string $environment): array
+    public static function construirOpcoesSslSmtp(string $host, string $environment, ?string $peerName = null): array
     {
         $env = strtolower(trim($environment));
         if ($env !== 'development') {
@@ -290,7 +319,7 @@ HTML;
                 'verify_peer'       => true,
                 'verify_peer_name'  => true,
                 'allow_self_signed' => false,
-                'peer_name'         => $host,
+                'peer_name'         => self::resolverPeerNameSmtp($host, $peerName),
             ];
         }
 
@@ -355,14 +384,16 @@ HTML;
             $smtpPort = (int)($emailConfig['smtp_port'] ?? 587);
             $smtpUser = $emailConfig['smtp_user'] ?? $fromEmail;
             $smtpPass = $emailConfig['smtp_pass'] ?? '';
-            $smtpSecure = strtolower((string)($emailConfig['smtp_secure'] ?? 'tls'));
+            $smtpSecure = strtolower((string)($emailConfig['smtp_secure'] ?? $emailConfig['smtp_encryption'] ?? 'tls'));
+            $smtpPeerNameRaw = isset($emailConfig['smtp_peer_name']) ? trim((string)$emailConfig['smtp_peer_name']) : '';
+            $smtpPeerName = $smtpPeerNameRaw !== '' ? $smtpPeerNameRaw : null;
 
             // Se a senha estiver vazia, faz fallback seguro para mail() nativo
             if (empty($smtpPass)) {
                 return $this->enviarViaMailNativo($cleanEmail, $assunto, $mensagemHtml, $fromEmail, $fromName);
             }
 
-            return $this->enviarViaSmtpSocket($cleanEmail, $assunto, $mensagemHtml, $smtpHost, $smtpPort, $smtpUser, $smtpPass, $smtpSecure, $fromEmail, $fromName, $environment);
+            return $this->enviarViaSmtpSocket($cleanEmail, $assunto, $mensagemHtml, $smtpHost, $smtpPort, $smtpUser, $smtpPass, $smtpSecure, $fromEmail, $fromName, $environment, $smtpPeerName);
         }
 
         return true;
@@ -412,7 +443,8 @@ HTML;
         string $secure,
         string $fromEmail,
         string $fromName,
-        string $environment = 'production'
+        string $environment = 'production',
+        ?string $peerName = null
     ): bool {
         // Normalização automática de Host: na Hostnet, o host de envio é 'smtp.dominio' (mail.dominio não existe no DNS)
         if (str_contains($host, 'cantinawebmonteirolobato.com.br')) {
@@ -423,7 +455,7 @@ HTML;
 
         $timeout = 10;
         $context = stream_context_create([
-            'ssl' => self::construirOpcoesSslSmtp($host, $environment)
+            'ssl' => self::construirOpcoesSslSmtp($host, $environment, $peerName)
         ]);
 
         // Estratégia de conexão: tenta a porta configurada; se falhar, tenta a porta alternativa (587 <-> 465)
@@ -491,7 +523,9 @@ HTML;
                     if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')) {
                         $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
                     }
-                    if (!stream_socket_enable_crypto($socket, true, $cryptoMethod)) {
+                    if (!@stream_socket_enable_crypto($socket, true, $cryptoMethod)) {
+                        $tlsErr = error_get_last()['message'] ?? 'erro desconhecido';
+                        error_log('[SMTP_TLS_ERROR] Falha no handshake STARTTLS com ' . $host . ' (peer_name=' . self::resolverPeerNameSmtp($host, $peerName) . '): ' . $tlsErr . ' - Caindo para mail() nativo');
                         fclose($socket);
                         return $this->enviarViaMailNativo($para, $assunto, $html, $fromEmail, $fromName);
                     }

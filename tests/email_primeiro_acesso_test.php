@@ -76,6 +76,42 @@ assercao($envio5 === true, "sendNotificacaoMed() despachou notificação MED com
 $envio6 = $emailService->sendNotificacaoDesbloqueioMed('pai.teste@escola.com.br', 30.00, 'Carlos');
 assercao($envio6 === true, "sendNotificacaoDesbloqueioMed() despachou liberação MED com sucesso", $passed, $failed);
 
+// Testes de regressão de configuração SSL/TLS estrita para SMTP Hostnet Ultramail
+$sslHostnetProd = EmailService::construirOpcoesSslSmtp('smtp.cantinawebmonteirolobato.com.br', 'production');
+assercao(
+    ($sslHostnetProd['verify_peer'] ?? false) === true
+    && ($sslHostnetProd['verify_peer_name'] ?? false) === true
+    && ($sslHostnetProd['allow_self_signed'] ?? true) === false
+    && ($sslHostnetProd['peer_name'] ?? '') === 'smtp.f1.ultramail.com.br',
+    "construirOpcoesSslSmtp() mantém TLS estrito em produção e resolve peer_name para 'smtp.f1.ultramail.com.br' na Hostnet",
+    $passed,
+    $failed
+);
+
+$sslExplicitPeer = EmailService::construirOpcoesSslSmtp('smtp.cantinawebmonteirolobato.com.br', 'production', 'smtp.custom.exemplo.com');
+assercao(
+    ($sslExplicitPeer['peer_name'] ?? '') === 'smtp.custom.exemplo.com',
+    "construirOpcoesSslSmtp() respeita smtp_peer_name explícito quando configurado",
+    $passed,
+    $failed
+);
+
+$sslGenericProd = EmailService::construirOpcoesSslSmtp('smtp.gmail.com', 'production');
+assercao(
+    ($sslGenericProd['peer_name'] ?? '') === 'smtp.gmail.com',
+    "construirOpcoesSslSmtp() mantém peer_name original para provedores SMTP externos",
+    $passed,
+    $failed
+);
+
+$sslHostnetDev = EmailService::construirOpcoesSslSmtp('smtp.cantinawebmonteirolobato.com.br', 'development');
+assercao(
+    ($sslHostnetDev['verify_peer'] ?? true) === false,
+    "construirOpcoesSslSmtp() mantém verify_peer false em ambiente local development",
+    $passed,
+    $failed
+);
+
 // 2. Teste do Novo Fluxo de Primeiro Acesso por E-mail
 echo PHP_EOL . "--- 2. Simulação do Novo Fluxo de Primeiro Acesso (CPF -> E-mail -> Código -> Senha) ---" . PHP_EOL;
 

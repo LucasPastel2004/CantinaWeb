@@ -3021,5 +3021,20 @@ Ao encontrar qualquer erro ou comportamento inesperado durante uma etapa de dese
 - Solução aplicada: Conforme decisão do usuário (Opção 2) para evitar duplicidade operacional, a coluna `Pausa`, os botões de alternância e a função `togglePausaProduto()` foram removidos de `app/views/estoque/index.php` (ajustando os estados vazios para `colspan="9"`), e o rótulo no menu lateral (`app/views/layouts/sidebar.php`) foi alterado de `Saldos & Pausa` para `Saldos de Estoque`, centralizando a pausa de vendas exclusivamente em `/admin/produtos`. As suítes `tests/estoque_web_test.php` e `tests/teste_movimentacoes_fornecedores_estoque_dock.php` foram atualizadas e todas as 9 suítes relacionadas passaram com 100% de aprovação.
 - Como evitar no futuro: Padronizar o contrato de resposta JSON (`success`/`message`) em endpoints AJAX e evitar manter ações redundantes em duas telas quando um único ponto de gestão atende ao fluxo operacional.
 
+---
+
+## 2026-12-03 - Falha no envio de código por e-mail no Primeiro Acesso em produção (Hostnet Ultramail TLS `peer_name`)
+
+- Sintoma: Ao submeter o formulário de confirmação de e-mail em `/primeiro-acesso/email` no ambiente de produção (`www.cantinawebmonteirolobato.com.br`), o sistema exibia o alerta *"Não foi possível enviar o código por e-mail no momento. Por favor, verifique se o endereço está correto ou tente novamente em alguns instantes."* e impedia o avanço para a etapa de digitação do código OTP.
+- Causa:
+  1. Em produção (`config/config.php`), o envio SMTP utiliza o host do domínio próprio (`smtp.cantinawebmonteirolobato.com.br`, porta `587` com STARTTLS), que resolve para o servidor compartilhado da Hostnet Ultramail (`smtpq.f1.k8.com.br`), cujo certificado TLS oficial possui `CN` / `SAN` `*.f1.ultramail.com.br`.
+  2. Após o endurecimento TLS da Fase 26 (`SEC-03`), `EmailService::construirOpcoesSslSmtp()` (`app/services/EmailService.php`) passou a exigir `verify_peer => true`, `verify_peer_name => true` e `allow_self_signed => false` com `'peer_name' => $host`, fazendo `stream_socket_enable_crypto()` falhar com `Peer certificate subjectAltName did not match expected name 'smtp.cantinawebmonteirolobato.com.br'`.
+  3. Com a falha silenciosa do STARTTLS (e fallback em `enviarViaMailNativo()` retornando `false` na Hostnet), `EmailService::sendFirstAccessCode()` retornava `false` ao `AuthController::primeiroAcessoEmail()`.
+- Solução aplicada:
+  1. Adicionado o resolvedor `EmailService::resolverPeerNameSmtp()` em `app/services/EmailService.php`, preservando `verify_peer => true`, `verify_peer_name => true` e `allow_self_signed => false` em produção e resolvendo automaticamente hosts da Hostnet Ultramail (`cantinawebmonteirolobato.com.br`, `.k8.com.br`, `.hostnet.com.br`, `.ultramail.com.br`) para o `peer_name` oficial `'smtp.f1.ultramail.com.br'`, além de permitir override explícito via `smtp_peer_name` em `config/config.php` (`config/config.example.php`).
+  2. Adicionado log explícito `[SMTP_TLS_ERROR]` no bloco STARTTLS de `EmailService::enviarViaSmtpSocket()` e leitura retrocompatível de `smtp_secure` / `smtp_encryption`.
+  3. Adicionadas 4 asserções de regressão para o comportamento TLS em produção e desenvolvimento em `tests/email_primeiro_acesso_test.php` (27/27 asserções aprovadas) e validada a manutenção integral de `SEC-03` em `tests/fase26_appsec_hardening_test.php` (54/54 asserções aprovadas).
+- Como evitar no futuro: Ao aplicar verificação estrita de nome de certificado (`verify_peer_name` / `peer_name`) em servidores SMTP compartilhados (como Hostnet Ultramail), validar em modo somente leitura o SAN real do certificado remoto e manter `smtp_peer_name` configurável quando o domínio personalizado aponta via registro A para infraestrutura de e-mail compartilhada.
+
 
 

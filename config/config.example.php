@@ -61,6 +61,7 @@ return [
             'smtp_user'        => 'contato=cantinawebmonteirolobato.com.br', // Na Hostnet Ultramail o usuário utiliza '=' em vez de '@'
             'smtp_pass'        => 'SUA_SENHA_DE_EMAIL_HOSTNET',
             'smtp_secure'      => 'tls', // 'tls' (porta 587) ou 'ssl' (porta 465)
+            'smtp_peer_name'   => 'smtp.f1.ultramail.com.br', // Opcional: CN/SAN oficial do certificado TLS da Hostnet Ultramail (*.f1.ultramail.com.br)
             'from_email'       => 'contato@cantinawebmonteirolobato.com.br',
             'from_name'        => 'Cantina Web — Colégio Monteiro Lobato',
         ],

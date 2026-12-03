@@ -83,6 +83,15 @@ document.addEventListener('DOMContentLoaded', function () {
   // Inicializa comportamento de hover e clique inteligente no dock de ícones
   inicializarHoverDockSidebar();
 
+  // Elevação sutil nos cabeçalhos sticky ao rolar a página
+  initScrollChrome();
+
+  // Botão acessível de mostrar/ocultar senha em campos de autenticação
+  initPasswordToggles();
+
+  // Feedback visual não-bloqueante ao submeter formulários de autenticação
+  initFormSubmitFeedback();
+
   // Fechar menus em suspensão do dock ao clicar fora
   document.addEventListener('click', function (e) {
     const isDockClick = e.target.closest('.dock-btn') || e.target.closest('.sidebar-flyout');
@@ -91,13 +100,110 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
-  // Fechar menus em suspensão com a tecla Escape
+  // Fechar menus em suspensão e modais customizados com a tecla Escape
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       fecharFlyouts();
+      const customModalsAbertos = document.querySelectorAll('.modal-backdrop-custom:not(.d-none)');
+      if (customModalsAbertos.length > 0) {
+        const ultimoModal = customModalsAbertos[customModalsAbertos.length - 1];
+        if (ultimoModal && ultimoModal.id) {
+          fecharModal(ultimoModal.id);
+        }
+      }
     }
   });
 });
+
+/**
+ * Aplica classe .is-scrolled em cabeçalhos sticky após rolagem usando rAF + listener passivo
+ */
+function initScrollChrome() {
+  const headers = document.querySelectorAll('.portal-header, .mobile-admin-topbar');
+  if (!headers.length) return;
+
+  let ticking = false;
+  function atualizarChrome() {
+    ticking = false;
+    const scrolled = (window.scrollY || window.pageYOffset || 0) > 8;
+    headers.forEach(function (header) {
+      header.classList.toggle('is-scrolled', scrolled);
+    });
+  }
+
+  atualizarChrome();
+  window.addEventListener('scroll', function () {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(atualizarChrome);
+    }
+  }, { passive: true });
+}
+
+/**
+ * Adiciona alternador acessível de visibilidade (mostrar/ocultar) aos campos de senha
+ */
+function initPasswordToggles() {
+  const passwordInputs = document.querySelectorAll('.auth-form input[type="password"], input[type="password"][data-password-toggle]');
+  passwordInputs.forEach(function (input) {
+    if (input.dataset.passwordToggleReady === 'true') return;
+    input.dataset.passwordToggleReady = 'true';
+
+    let wrapper = input.closest('.password-field-wrapper');
+    if (!wrapper) {
+      wrapper = document.createElement('div');
+      wrapper.className = 'password-field-wrapper';
+      input.parentNode.insertBefore(wrapper, input);
+      wrapper.appendChild(input);
+    }
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'btn-password-toggle';
+    toggleBtn.setAttribute('aria-label', 'Mostrar senha');
+    toggleBtn.setAttribute('aria-pressed', 'false');
+    toggleBtn.title = 'Mostrar senha';
+
+    const eyeIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/><path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/></svg>';
+    const eyeSlashIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7.028 7.028 0 0 0-2.79.588l.77.771A5.944 5.944 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.134 13.134 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755-.165.165-.337.328-.517.486l.708.709z"/><path d="M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829l.822.822zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829z"/><path d="M3.35 5.47c-.18.16-.353.322-.518.487A13.134 13.134 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7.029 7.029 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12-.708.708z"/></svg>';
+
+    toggleBtn.innerHTML = eyeIcon;
+    toggleBtn.addEventListener('click', function () {
+      const visivel = input.type === 'text';
+      input.type = visivel ? 'password' : 'text';
+      toggleBtn.setAttribute('aria-pressed', visivel ? 'false' : 'true');
+      toggleBtn.setAttribute('aria-label', visivel ? 'Mostrar senha' : 'Ocultar senha');
+      toggleBtn.title = visivel ? 'Mostrar senha' : 'Ocultar senha';
+      toggleBtn.innerHTML = visivel ? eyeIcon : eyeSlashIcon;
+    });
+
+    wrapper.appendChild(toggleBtn);
+  });
+}
+
+/**
+ * Feedback de envio não-bloqueante em formulários de autenticação (previne duplo clique)
+ */
+function initFormSubmitFeedback() {
+  const forms = document.querySelectorAll('.auth-form');
+  forms.forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      if (e.defaultPrevented) return;
+      if (typeof form.checkValidity === 'function' && !form.checkValidity()) return;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (!submitBtn || submitBtn.dataset.submitting === 'true') return;
+      submitBtn.dataset.submitting = 'true';
+      submitBtn.classList.add('btn-loading');
+    });
+  });
+
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('.auth-form button[type="submit"][data-submitting="true"]').forEach(function (btn) {
+      delete btn.dataset.submitting;
+      btn.classList.remove('btn-loading');
+    });
+  });
+}
 
 /**
  * Formata um valor numérico para padrão CNPJ (00.000.000/0000-00)
@@ -268,6 +374,12 @@ function abrirFlyout(category, pinned) {
   if (topPos < 10) topPos = 10;
 
   targetFlyout.style.top = (window.innerWidth < 768) ? '0px' : (topPos + 'px');
+  if (window.innerWidth >= 768) {
+    const originY = Math.max(16, Math.min(realFlyoutHeight - 16, (rect.top + rect.height / 2) - topPos));
+    targetFlyout.style.transformOrigin = 'left ' + Math.round(originY) + 'px';
+  } else {
+    targetFlyout.style.transformOrigin = 'left top';
+  }
   targetFlyout.style.display = 'flex';
   targetFlyout.classList.add('show');
   targetBtn.classList.add('flyout-open');
@@ -478,7 +590,13 @@ function abrirModal(modalId) {
 
   // Se for modal customizado (classe .modal-backdrop-custom ou não possuir a classe .modal do Bootstrap)
   if (modalEl.classList.contains('modal-backdrop-custom') || !modalEl.classList.contains('modal')) {
+    modalEl._opener = document.activeElement;
     modalEl.classList.remove('d-none');
+    modalEl.setAttribute('aria-hidden', 'false');
+    const focoAlvo = modalEl.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (focoAlvo && typeof focoAlvo.focus === 'function') {
+      window.requestAnimationFrame(function () { focoAlvo.focus(); });
+    }
     return;
   }
 
@@ -500,6 +618,11 @@ function fecharModal(modalId) {
   // Se for modal customizado
   if (modalEl.classList.contains('modal-backdrop-custom') || !modalEl.classList.contains('modal')) {
     modalEl.classList.add('d-none');
+    modalEl.setAttribute('aria-hidden', 'true');
+    if (modalEl._opener && typeof modalEl._opener.focus === 'function') {
+      modalEl._opener.focus();
+      modalEl._opener = null;
+    }
     return;
   }
 
@@ -585,17 +708,17 @@ function getOrCreateConfirmModal() {
     modalEl.setAttribute('role', 'dialog');
     modalEl.innerHTML = `
       <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content modal-enterprise shadow" style="border: 1px solid #cbd5e1; border-radius: 8px;">
-          <div class="modal-header py-2 px-3 bg-light d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e2e8f0;">
+        <div class="modal-content modal-enterprise">
+          <div class="modal-header d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-2">
               <span id="modalConfirmacaoIcone" class="d-inline-flex align-items-center justify-content-center" style="font-size: 15px;"></span>
-              <span class="font-weight-bold text-dark font-13" id="modalConfirmacaoTitulo">Confirmação Operacional</span>
+              <span class="font-weight-bold text-dark font-14" id="modalConfirmacaoTitulo">Confirmação Operacional</span>
             </div>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar" style="font-size: 10px;"></button>
           </div>
-          <div class="modal-body py-3 px-3 text-secondary font-13" id="modalConfirmacaoMensagem" style="line-height: 1.5; color: #334155;">
+          <div class="modal-body" id="modalConfirmacaoMensagem">
           </div>
-          <div class="modal-footer py-2 px-3 bg-light d-flex justify-content-end gap-2" style="border-top: 1px solid #e2e8f0;">
+          <div class="modal-footer d-flex justify-content-end gap-2">
             <button type="button" class="btn btn-enterprise btn-secondary btn-sm" id="btnModalConfirmacaoCancelar" data-bs-dismiss="modal">
               Cancelar
             </button>
@@ -757,17 +880,17 @@ function getOrCreateAlertModal() {
     modalEl.setAttribute('role', 'dialog');
     modalEl.innerHTML = `
       <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content modal-enterprise shadow" style="border: 1px solid #cbd5e1; border-radius: 8px;">
-          <div class="modal-header py-2 px-3 bg-light d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e2e8f0;">
+        <div class="modal-content modal-enterprise">
+          <div class="modal-header d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-2">
               <span id="modalAlertaIcone" class="d-inline-flex align-items-center justify-content-center" style="font-size: 15px;"></span>
-              <span class="font-weight-bold text-dark font-13" id="modalAlertaTitulo">Aviso Operacional</span>
+              <span class="font-weight-bold text-dark font-14" id="modalAlertaTitulo">Aviso Operacional</span>
             </div>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar" style="font-size: 10px;"></button>
           </div>
-          <div class="modal-body py-3 px-3 text-secondary font-13" id="modalAlertaMensagem" style="line-height: 1.5; color: #334155;">
+          <div class="modal-body" id="modalAlertaMensagem">
           </div>
-          <div class="modal-footer py-2 px-3 bg-light d-flex justify-content-end" style="border-top: 1px solid #e2e8f0;">
+          <div class="modal-footer d-flex justify-content-end">
             <button type="button" class="btn btn-enterprise btn-primary btn-sm px-4 font-semibold" id="btnModalAlertaEntendido" data-bs-dismiss="modal">
               Entendido
             </button>

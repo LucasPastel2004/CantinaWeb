@@ -42,8 +42,8 @@ $fimAno            = date('Y-12-31');
     </div>
 
     <!-- Bloco de Filtro de Período & Botão de Emissão com Escolha de Formato (Texto / Gráfico / CSV) -->
-    <div class="card card-enterprise mb-4" id="secaoFiltrosDre" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: visible;">
-        <div class="card-body p-3">
+    <div class="card card-enterprise mb-4" id="secaoFiltrosDre" style="overflow: visible;">
+        <div class="card-body p-3 p-md-4">
             <form action="<?php echo $baseUrl; ?>/financeiro/dre/imprimir" method="GET" target="_blank" id="formDre" onsubmit="abrirMenuEmissaoDre(event)">
                 <div class="row g-3 align-items-end">
                     <div class="col-12 col-sm-6 col-md-4">
@@ -83,15 +83,15 @@ $fimAno            = date('Y-12-31');
                                 height: auto !important;
                                 min-height: 0 !important;
                                 max-height: none !important;
-                                padding: 10px 12px !important;
+                                padding: 11px 12px !important;
                                 margin-bottom: 8px !important;
                                 text-align: left !important;
                                 white-space: normal !important;
                                 background: #ffffff !important;
-                                border: 1px solid #cbd5e1 !important;
-                                border-radius: 6px !important;
+                                border: 1px solid rgba(15, 23, 42, 0.1) !important;
+                                border-radius: 9px !important;
                                 cursor: pointer;
-                                transition: background-color 0.15s ease, border-color 0.15s ease;
+                                transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
                                 box-sizing: border-box !important;
                             }
                             .dre-format-item:last-child {
@@ -101,9 +101,12 @@ $fimAno            = date('Y-12-31');
                                 background: #f8fafc !important;
                                 border-color: #94a3b8 !important;
                             }
+                            .dre-format-item:active {
+                                transform: scale(0.985);
+                            }
                         </style>
                         <div id="menuOpcoesDre"
-                             style="display: none; position: absolute; right: 0; left: 0; min-width: 340px; top: calc(100% + 6px); z-index: 1050; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15); padding: 10px;">
+                             style="display: none; position: absolute; right: 0; left: 0; min-width: 340px; top: calc(100% + 6px); z-index: 1050; background: rgba(255, 255, 255, 0.96); backdrop-filter: saturate(180%) blur(18px); border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 12px; box-shadow: var(--shadow-float); padding: 12px;">
                             <div class="text-microcopy text-uppercase fw-bold text-secondary px-1 pb-2 border-bottom mb-2" style="font-size: 10.5px;">
                                 Escolha o formato do DRE para o período:
                             </div>

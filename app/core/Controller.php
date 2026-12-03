@@ -17,7 +17,7 @@ abstract class Controller
     /**
      * Versão unificada dos assets (Cache Busting)
      */
-    public const ASSET_VERSION = '7.8.0';
+    public const ASSET_VERSION = '8.0.0';
 
     /**
      * Erros acumulados de validação

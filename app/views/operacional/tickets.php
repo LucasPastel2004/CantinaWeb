@@ -495,15 +495,15 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
         height: auto !important;
         min-height: 0 !important;
         max-height: none !important;
-        padding: 10px 12px !important;
+        padding: 11px 12px !important;
         margin-bottom: 8px !important;
         text-align: left !important;
         white-space: normal !important;
         background: #ffffff !important;
-        border: 1px solid #cbd5e1 !important;
-        border-radius: 6px !important;
+        border: 1px solid rgba(15, 23, 42, 0.1) !important;
+        border-radius: 9px !important;
         cursor: pointer;
-        transition: background-color 0.15s ease, border-color 0.15s ease;
+        transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
         box-sizing: border-box !important;
     }
     .ticket-format-item:last-child {
@@ -513,11 +513,14 @@ $turnoNome = ($turnoConsumo === 'matutino') ? 'Matutino' : 'Vespertino';
         background: #f8fafc !important;
         border-color: #94a3b8 !important;
     }
+    .ticket-format-item:active {
+        transform: scale(0.985);
+    }
 </style>
 <div id="menuOpcoesTickets"
      role="menu"
      aria-labelledby="menuOpcoesTicketsTitulo"
-     style="display: none; position: fixed; width: 355px; max-width: calc(100vw - 24px); z-index: 1060; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15); padding: 10px;">
+     style="display: none; position: fixed; width: 355px; max-width: calc(100vw - 24px); z-index: 1060; background: rgba(255, 255, 255, 0.96); backdrop-filter: saturate(180%) blur(18px); border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 12px; box-shadow: var(--shadow-float); padding: 12px;">
     <div id="menuOpcoesTicketsTitulo"
          class="text-microcopy text-uppercase fw-bold text-secondary px-1 pb-2 border-bottom mb-2"
          style="font-size: 10.5px;">

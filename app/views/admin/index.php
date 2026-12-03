@@ -26,35 +26,42 @@ $dataExtenso = "{$diaSemanaStr}, {$diaStr} de {$mesStr} de {$anoStr}";
 ?>
 
 <style>
-/* Estilos corporativos refinados dos cards de atalhos e tabela operacional */
+/* Estilos corporativos refinados dos cards de atalhos e tabela operacional (V3 Apple Craft) */
 .action-tile-admin {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
+    padding: 11px 14px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
     text-decoration: none !important;
-    transition: all 0.15s ease-in-out;
+    box-shadow: var(--shadow-xs);
+    transition: background-color var(--duration-fast, 160ms) ease,
+                border-color var(--duration-fast, 160ms) ease,
+                box-shadow var(--duration-fast, 160ms) var(--ease-spring),
+                transform var(--duration-press, 90ms) var(--ease-press);
 }
 .action-tile-admin:hover {
     background: #f8fafc;
-    border-color: #cbd5e1;
-    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.05);
+    border-color: var(--border-default, #cbd5e1);
+    box-shadow: var(--shadow-sm);
     transform: translateY(-1px);
 }
+.action-tile-admin:active {
+    transform: scale(0.99);
+}
 .action-tile-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
     background: #eff6ff;
     color: #1d4ed8;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: all 0.15s ease-in-out;
+    transition: background-color var(--duration-fast, 160ms) ease, color var(--duration-fast, 160ms) ease;
 }
 .action-tile-admin:hover .action-tile-icon {
     background: #1d4ed8;
@@ -62,7 +69,7 @@ $dataExtenso = "{$diaSemanaStr}, {$diaStr} de {$mesStr} de {$anoStr}";
 }
 .action-tile-arrow {
     color: #94a3b8;
-    transition: transform 0.15s ease, color 0.15s ease;
+    transition: transform var(--duration-fast, 160ms) var(--ease-spring), color var(--duration-fast, 160ms) ease;
     flex-shrink: 0;
 }
 .action-tile-admin:hover .action-tile-arrow {
@@ -79,15 +86,16 @@ $dataExtenso = "{$diaSemanaStr}, {$diaStr} de {$mesStr} de {$anoStr}";
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     border-bottom: 1px solid #e2e8f0;
-    padding: 7px 10px;
+    padding: 8px 10px;
 }
 .table-grade-horarios tbody td {
-    padding: 7px 10px;
-    border-bottom: 1px solid #f1f5f9;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.05);
     color: #1e293b;
     font-size: 12px;
+    transition: background-color 120ms ease;
 }
 .table-grade-horarios tbody tr:hover td {
     background-color: #f8fafc;

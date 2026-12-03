@@ -18,14 +18,14 @@ $shortCsrf = substr($csrfToken ?? '', 0, 16) . '...';
     <!-- Bootstrap Compilado Localmente -->
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
     <!-- Design System Institucional e Anti-Slop Guidelines -->
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '7.8.0'; ?>">
+    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.0.0'; ?>">
 </head>
 <body class="bg-surface d-flex flex-column min-vh-100">
     <!-- Barra Superior Institucional Compacta (56px) -->
     <header class="app-header">
         <div class="container-fluid d-flex align-items-center justify-content-between px-3" style="max-width: 1080px;">
             <div class="d-flex align-items-center">
-                <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="38" height="38" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: cover;">
+                <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: cover;">
                 <div class="d-flex flex-column">
                     <span class="fw-bold" style="font-size: 13px; color: var(--text-main); letter-spacing: -0.01em;">Colégio Monteiro Lobato</span>
                     <span class="text-microcopy">Cantina Web — Gestão Operacional e Nutricional</span>
@@ -274,6 +274,6 @@ $shortCsrf = substr($csrfToken ?? '', 0, 16) . '...';
 
     <!-- Bootstrap Bundle Local (Vanilla JS) -->
     <script src="<?php echo $baseUrl; ?>/assets/js/bootstrap.bundle.min.js"></script>
-    <script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '7.8.0'; ?>"></script>
+    <script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '8.0.0'; ?>"></script>
 </body>
 </html>

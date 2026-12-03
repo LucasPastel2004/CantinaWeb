@@ -37,32 +37,35 @@ $isSaldoBaixo = ($saldoAtual < 5.00);
 ?>
 
 <style>
-/* Estilos corporativos refinados exclusivos do Portal da Família */
+/* Estilos corporativos refinados exclusivos do Portal da Família (V3 Apple Craft) */
 .portal-hero-header {
     margin-bottom: 24px;
     padding-bottom: 16px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-hairline, #e2e8f0);
 }
 .portal-pillar-card {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 16px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
+    padding: 18px;
     height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    transition: all 0.15s ease-in-out;
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--duration-fast, 160ms) var(--ease-spring),
+                box-shadow var(--duration-normal, 240ms) var(--ease-spring),
+                transform var(--duration-fast, 160ms) var(--ease-spring);
 }
 .portal-pillar-card:hover {
-    border-color: #cbd5e1;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
-    transform: translateY(-1px);
+    border-color: var(--border-default, #cbd5e1);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
 }
 .portal-pillar-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 6px;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
     background: #eff6ff;
     color: #1d4ed8;
     display: flex;
@@ -72,22 +75,23 @@ $isSaldoBaixo = ($saldoAtual < 5.00);
 }
 .student-card {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
     padding: 16px;
     margin-bottom: 12px;
-    transition: all 0.15s ease-in-out;
+    box-shadow: var(--shadow-xs);
+    transition: border-color var(--duration-fast, 160ms) ease, box-shadow var(--duration-fast, 160ms) var(--ease-spring);
 }
 .student-card:last-child {
     margin-bottom: 0;
 }
 .student-card:hover {
-    border-color: #cbd5e1;
-    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+    border-color: var(--border-default, #cbd5e1);
+    box-shadow: var(--shadow-sm);
 }
 .student-avatar {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     background: #eff6ff;
     color: #1d4ed8;
@@ -103,39 +107,46 @@ $isSaldoBaixo = ($saldoAtual < 5.00);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 11px 14px;
+    padding: 12px 14px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
     text-decoration: none !important;
-    transition: all 0.15s ease-in-out;
-    margin-bottom: 8px;
+    box-shadow: var(--shadow-xs);
+    transition: background-color var(--duration-fast, 160ms) ease,
+                border-color var(--duration-fast, 160ms) ease,
+                box-shadow var(--duration-fast, 160ms) var(--ease-spring),
+                transform var(--duration-press, 90ms) var(--ease-press);
+    margin-bottom: 10px;
 }
 .action-tile-portal:hover {
     background: #f8fafc;
-    border-color: #cbd5e1;
-    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+    border-color: var(--border-default, #cbd5e1);
+    box-shadow: var(--shadow-sm);
     transform: translateY(-1px);
 }
+.action-tile-portal:active {
+    transform: scale(0.99);
+}
 .action-tile-portal .action-tile-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
     background: #eff6ff;
     color: #1d4ed8;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: all 0.15s ease-in-out;
+    transition: background-color var(--duration-fast, 160ms) ease, color var(--duration-fast, 160ms) ease;
 }
 .action-tile-portal:hover .action-tile-icon {
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: #dbeafe;
+    color: #1e40af;
 }
 .action-tile-portal .action-tile-arrow {
     color: #94a3b8;
-    transition: transform 0.15s ease, color 0.15s ease;
+    transition: transform var(--duration-fast, 160ms) var(--ease-spring), color var(--duration-fast, 160ms) ease;
     flex-shrink: 0;
 }
 .action-tile-portal:hover .action-tile-arrow {
@@ -148,7 +159,7 @@ $isSaldoBaixo = ($saldoAtual < 5.00);
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     border-bottom: 1px solid #e2e8f0;
     padding: 9px 12px;
 }

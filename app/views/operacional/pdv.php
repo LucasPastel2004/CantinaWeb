@@ -45,11 +45,11 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
     flex-wrap: wrap;
     align-items: center;
     background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
     padding: 6px 12px;
     gap: 6px 10px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: var(--shadow-sm);
     flex-shrink: 0;
     margin-bottom: 8px;
     overflow: visible !important;
@@ -144,10 +144,10 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
 /* Coluna Esquerda: Catálogo */
 .pdv-catalog {
     background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 10px 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
+    padding: 12px;
+    box-shadow: var(--shadow-sm);
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -161,16 +161,16 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     padding-bottom: 8px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
     flex-shrink: 0;
 }
 
 .pdv-category-nav {
     display: flex;
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 5px;
     overflow-x: auto;
     padding-bottom: 2px;
     scrollbar-width: thin;
@@ -182,16 +182,17 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 4px 10px;
+    padding: 5px 11px;
     font-size: 11.5px;
     font-weight: 600;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
     background-color: #ffffff;
     color: #334155;
     cursor: pointer;
+    touch-action: manipulation;
     white-space: nowrap;
-    transition: all 0.15s ease;
+    transition: all var(--duration-fast, 160ms) var(--ease-spring);
     user-select: none;
     line-height: 1.2;
 }
@@ -206,7 +207,7 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
     background-color: #1d4ed8 !important;
     border-color: #1e40af !important;
     color: #ffffff !important;
-    box-shadow: 0 1px 3px rgba(29, 78, 216, 0.25);
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
 }
 
 .pdv-products-grid {
@@ -225,27 +226,31 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
 
 .pdv-prod-card {
     background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: 10px;
     padding: 8px;
     cursor: pointer;
+    touch-action: manipulation;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     min-height: 145px;
     position: relative;
-    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: var(--shadow-xs);
+    transition: border-color var(--duration-fast, 160ms) var(--ease-spring),
+                box-shadow var(--duration-fast, 160ms) var(--ease-spring),
+                transform var(--duration-press, 90ms) var(--ease-press);
     user-select: none;
 }
 
 .pdv-prod-card:hover:not(.disabled) {
     border-color: #94a3b8;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--shadow-md);
 }
 
 .pdv-prod-card:active:not(.disabled) {
-    transform: translateY(0) scale(0.99);
+    transform: translateY(0) scale(0.975);
 }
 
 .pdv-prod-card.disabled {
@@ -317,15 +322,15 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
 /* Coluna Direita: Cupom de Venda / Painel do Caixa Ampliado */
 .pdv-cart-panel {
     background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
     max-height: 100%;
     position: static;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    box-shadow: var(--shadow-sm);
     overflow: hidden;
 }
 
@@ -337,10 +342,10 @@ $csrfToken = \App\Core\Session::generateCsrfToken();
 }
 
 .pdv-cart-header {
-    padding: 10px 14px;
-    border-bottom: 1px solid #e2e8f0;
-    background-color: #f8fafc;
-    border-radius: 8px 8px 0 0;
+    padding: 11px 14px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    background-color: #fafbfd;
+    border-radius: var(--radius-md, 12px) var(--radius-md, 12px) 0 0;
     display: flex;
     align-items: center;
     justify-content: space-between;

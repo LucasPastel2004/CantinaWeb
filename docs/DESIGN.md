@@ -1,20 +1,20 @@
 ---
 system_name: "Cantina Web - Colégio Monteiro Lobato"
-version: "2.0.0"
-document_type: "Design System & UI Guidelines (Anti-Slop Enterprise Edition)"
-target_surface: "Web Desktop & POS Terminals (1366x768 / 1920x1080)"
-theme: "Editorial Utilitarian / High-Density Enterprise"
+version: "3.0.0"
+document_type: "Design System & UI Guidelines (Apple Enterprise Craft Edition)"
+target_surface: "Web Desktop, Mobile & POS Terminals (375px / 1366x768 / 1920x1080)"
+theme: "Editorial Utilitarian / High-Density Apple Enterprise Craft"
 institution:
   name: "Colégio Monteiro Lobato"
   tagline: "Valores para o Futuro!"
   logo_asset: "logo-colegio.jpg"
 ---
 
-# Design System & Diretrizes Visuais de Interface (V2 — Anti-Slop)
+# Design System & Diretrizes Visuais de Interface (V3 — Apple Enterprise Craft)
 
-Este documento estabelece a especificação estética, formal e cromática do sistema **Cantina Web — Colégio Monteiro Lobato**, refinada a partir das diretrizes da skill **`design-taste-frontend`**.
+Este documento estabelece a especificação estética, formal, interativa e cromática do sistema **Cantina Web — Colégio Monteiro Lobato**, evoluída a partir da base Anti-Slop (V2) com os princípios das skills **`apple-design`**, **`uiux-designer`** e **`frontend-expert`**.
 
-O objetivo é erradicar padrões genéricos de templates de IA ("AI slop" — tais como pílulas fluorescentes espalhadas, cabeçalhos de tabela em azul royal berrante e excesso de caixas cinzas repetitivas), adotando um arquétipo utilitário corporativo contemporâneo, austero, refinado e com identidade de autor (inspirado em referências como Stripe, Linear, GitHub Enterprise e Apple Enterprise).
+O objetivo é erradicar padrões genéricos de templates de IA ("AI slop" — tais como pílulas fluorescentes espalhadas, cabeçalhos de tabela em azul royal berrante e excesso de caixas cinzas repetitivas), unindo o rigor utilitário corporativo (acento único `#1d4ed8`, densidade analítica e `.font-tabular`) à fluidez física, profundidade sutil, precisão tipográfica óptica e acessibilidade de nível Apple.
 
 ---
 
@@ -176,3 +176,14 @@ Ao contrário dos templates antigos com faixas azuis pesadas, a tabela adota o p
 2. **Contraste Mínimo 4.5:1:** Todo texto contra qualquer superfície deve atender ao critério WCAG AA.
 3. **Sem Quebra de Linha em Ações:** Textos de botões devem caber em uma única linha no desktop.
 4. **Fonte Tabular:** Valores em reais e quantidades sempre alinhados verticalmente com `font-variant-numeric: tabular-nums;`.
+
+---
+
+## 9. Refinamento V3 — Apple Enterprise Craft (`assets/css/custom.css` & `assets/js/app.js`)
+
+A revisão V3 (`ASSET_VERSION = '8.0.0'`) eleva o acabamento de interface preservando integralmente a arquitetura nativa (PHP MVC + Bootstrap 5.3.3 local + Vanilla JS) e os espelhos de impressão A4 / 80mm (`@media print` intactos):
+
+1. **Tipografia & Hierarquia Óptica:** Pilha tipográfica Apple-first (`--font-sans`, `--font-display`, `--font-mono`), `font-optical-sizing: auto`, escalas fluidas com `clamp()` e tracking/leading calibrados para títulos executivos e saldos financeiros.
+2. **Profundidade, Bordas Hairline & Materiais Translúcidos:** Sombras em múltiplas camadas (`--shadow-xs` a `--shadow-float`, `--shadow-primary`), bordas sutis (`--border-hairline`) e superfícies translúcidas com `backdrop-filter: saturate(180%) blur(...)` em barras de topo (`.app-header`, `.portal-header`, `.mobile-admin-topbar`), navegação móvel (`.mobile-bottom-nav`, `.mobile-comanda-sticky`), `.sidebar-flyout`, dropdowns, popovers e modais — com estado dinâmico `.is-scrolled` controlado por `initScrollChrome()`.
+3. **Física de Movimento Spring & Resposta Tátil:** Curvas `--ease-spring`, `--ease-spring-snappy`, `--ease-press` e `--ease-exit` aplicadas a botões, cards interativos, controles segmentados (`.auth-toggle-group`), medalhões de estado vazio (`.empty-state-icon-badge`), origem espacial dinâmica nos flyouts do dock (`abrirFlyout()`) e feedback de envio não bloqueante (`.btn-loading` + reset em `pageshow`).
+4. **Acessibilidade, Touch Targets & Conformidade Mobile:** Skip link `.skip-to-content` (`#portalMainContent`), gerenciamento de foco e `Escape` em modais (`abrirModal()` / `fecharModal()`), alternador acessível de senha (`initPasswordToggles()`), alvos mínimos de toque (`min-height: 44px`), `font-size: 16px !important` em campos móveis (anti-zoom iOS), `touch-action: manipulation` e suporte integral a `@media (prefers-reduced-motion: reduce)`, `@media (prefers-reduced-transparency: reduce)` e `@media (prefers-contrast: more)`.

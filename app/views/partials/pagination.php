@@ -54,7 +54,7 @@ if ($pagFim < $totalPaginas) {
 }
 ?>
 
-<div class="card-footer bg-white border-top py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="font-size: 12px; border-color: #e2e8f0;">
+<div class="card-footer bg-white border-top py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="font-size: 12px;">
     <!-- Contador Analítico de Registros -->
     <div class="text-secondary d-flex align-items-center gap-1">
         <span>Mostrando</span>
@@ -100,6 +100,7 @@ if ($pagFim < $totalPaginas) {
             <?php for ($p = $pagInicio; $p <= $pagFim; $p++): ?>
                 <?php if ($p === $paginaAtual): ?>
                     <span class="btn btn-enterprise btn-primary btn-sm px-2 py-1 font-tabular font-semibold" 
+                          aria-current="page"
                           style="font-size: 11.5px; min-width: 28px; cursor: default;">
                         <?php echo $p; ?>
                     </span>

@@ -49,17 +49,17 @@ $ordPor       = $filtros['ordenar_por'] ?? 'maior_consumo';
 
 .card-filtro-container {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--border-hairline, #e2e8f0);
+    border-radius: var(--radius-md, 12px);
     padding: 24px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    box-shadow: var(--shadow-sm);
 }
 .label-campo-escolar {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
-    color: #334155;
+    color: #475569;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     margin-bottom: 6px;
     display: block;
 }

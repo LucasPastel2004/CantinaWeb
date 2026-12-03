@@ -76,7 +76,7 @@ $pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoMan
                         <span class="bullet">●</span> Ativo
                     </span>
                 </div>
-                <div class="font-tabular my-1" id="display-saldo-total" style="font-size: 24px; font-weight: 700; color: var(--text-primary, #0f172a);">
+                <div class="font-tabular my-1" id="display-saldo-total" style="font-size: clamp(22px, 2vw, 26px); font-weight: 700; letter-spacing: -0.025em; color: var(--text-primary, #0f172a);">
                     R$ <?php echo number_format($resumo['saldo_atual'], 2, ',', '.'); ?>
                 </div>
                 <div class="text-muted" style="font-size: 11px;">
@@ -96,7 +96,7 @@ $pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoMan
                         Agendamentos
                     </span>
                 </div>
-                <div class="font-tabular my-1 text-secondary" id="display-saldo-reservado" style="font-size: 24px; font-weight: 700;">
+                <div class="font-tabular my-1 text-secondary" id="display-saldo-reservado" style="font-size: clamp(22px, 2vw, 26px); font-weight: 700; letter-spacing: -0.025em;">
                     R$ <?php echo number_format($resumo['saldo_reservado'], 2, ',', '.'); ?>
                 </div>
                 <div class="text-muted" style="font-size: 11px;">
@@ -116,7 +116,7 @@ $pixAtivoEhManual = $temPixAtivo ? (!empty($pixAtivo['modo_manual']) || $modoMan
                         Livre
                     </span>
                 </div>
-                <div class="font-tabular my-1" id="display-saldo-disponivel" style="font-size: 24px; font-weight: 700; color: #16a34a;">
+                <div class="font-tabular my-1" id="display-saldo-disponivel" style="font-size: clamp(22px, 2vw, 26px); font-weight: 700; letter-spacing: -0.025em; color: #16a34a;">
                     R$ <?php echo number_format($resumo['saldo_disponivel'], 2, ',', '.'); ?>
                 </div>
                 <div class="text-muted" style="font-size: 11px;">

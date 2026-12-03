@@ -120,8 +120,8 @@ if (empty($categorias) && !empty($produtos)) {
             ?>
             <div class="dia-semana-col">
                 <a href="<?php echo $baseUrl; ?>/portal/agendamento?aluno=<?php echo $alunoSelecionado['id']; ?>&semana=<?php echo $semanaRef; ?>&data=<?php echo $dia['data']; ?>" 
-                   class="card-enterprise h-100 p-2 text-decoration-none d-block transition-all"
-                   style="border-radius: 6px; <?php echo $isDiaSel ? 'border: 2px solid #475569; background: #f8fafc;' : 'border: 1px solid #e2e8f0; background: #fff;'; ?> <?php echo !$podePedir ? 'opacity: 0.75;' : ''; ?>">
+                   class="card-enterprise dia-semana-card h-100 p-2 text-decoration-none d-block transition-all <?php echo $isDiaSel ? 'is-selected' : ''; ?>"
+                   style="<?php echo !$podePedir ? 'opacity: 0.72;' : ''; ?>">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span class="text-secondary" style="font-size: 11px; font-weight: 600; text-transform: uppercase;">
                             <?php echo $dia['dia_semana_abrev']; ?>

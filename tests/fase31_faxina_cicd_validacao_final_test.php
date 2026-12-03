@@ -213,11 +213,12 @@ $assertF31(
     "Seletores CSS ativos (.nav-link, .btn-sidebar-toggle, .portal-nav-bar) preservados"
 );
 $assertF31(!str_contains($sidebar, 'sidebarEdgeTrigger') && !str_contains($sidebar, 'btn-sidebar-collapse'), "Elementos legados removidos de sidebar.php");
-$assertF31(Controller::ASSET_VERSION === '7.8.0', "Controller::ASSET_VERSION atualizado para 7.8.0");
+$versaoAtiva = Controller::ASSET_VERSION;
+$assertF31(version_compare($versaoAtiva, '7.8.0', '>='), "Controller::ASSET_VERSION atualizado (>= 7.8.0, atual: {$versaoAtiva})");
 
 foreach (['app/views/layouts/admin.php', 'app/views/layouts/portal.php', 'app/views/layouts/auth.php', 'app/views/home/index.php', 'app/views/errors/404.php', 'app/views/errors/500.php'] as $viewVer) {
     $cView = (string)file_get_contents($root . '/' . $viewVer);
-    $assertF31(str_contains($cView, '7.8.0'), "Cache-busting 7.8.0 presente em {$viewVer}");
+    $assertF31(str_contains($cView, $versaoAtiva), "Cache-busting {$versaoAtiva} presente em {$viewVer}");
 }
 
 // 7. Preservação de tabelas históricas XML no MySQL

@@ -25,18 +25,18 @@ $title = !empty($pageTitle)
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
 
     <!-- Design System Corporativo Anti-Slop (Enterprise High-Density) -->
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '7.8.0'; ?>">
+    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.0.0'; ?>">
 
     <!-- Favicon Oficial -->
     <link rel="icon" type="image/jpeg" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg">
 </head>
 <body class="bg-surface d-flex flex-column min-vh-100 justify-content-between">
 
-<div class="auth-wrapper flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
+<main class="auth-wrapper flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
     <div class="auth-card-container">
         <!-- Logotipo Oficial Centralizado (80px - 88px) -->
         <div class="text-center mb-4">
-            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="84" height="84" class="auth-logo mb-2" style="width: 84px; height: 84px; max-width: 84px; max-height: 84px; border-radius: 50%; object-fit: cover;">
+            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="84" height="84" loading="eager" decoding="async" class="auth-logo mb-2" style="width: 84px; height: 84px; max-width: 84px; max-height: 84px; border-radius: 50%; object-fit: cover;">
             <h1 class="auth-brand-name mb-0">Colégio Monteiro Lobato</h1>
             <span class="auth-brand-sub">Cantina Web &bull; Valores para o Futuro!</span>
         </div>
@@ -54,7 +54,7 @@ $title = !empty($pageTitle)
             <span>Dúvidas ou suporte? Entre em contato com a secretaria da escola.</span>
         </div>
     </div>
-</div>
+</main>
 
 <footer class="text-center py-3 text-muted font-tabular" style="font-size: 11px;">
     <span>Cantina Web &bull; Versão 2.0.0 &copy; <?php echo date('Y'); ?></span>
@@ -64,6 +64,6 @@ $title = !empty($pageTitle)
 <script src="<?php echo $baseUrl; ?>/assets/js/bootstrap.bundle.min.js"></script>
 
 <!-- Scripts Vanilla JS Locais -->
-<script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '7.8.0'; ?>"></script>
+<script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '8.0.0'; ?>"></script>
 </body>
 </html>

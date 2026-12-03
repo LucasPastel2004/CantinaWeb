@@ -175,3 +175,13 @@ Todo agente de IA deve seguir rigorosamente o seguinte protocolo de trabalho em 
 * Assegure que nenhum arquivo de segredo (`config/config.php`), uploads privados ou logs seja versionado.
 * Crie commits atômicos com mensagens claras em português no modo imperativo (ex: `git commit -m "Corrige alinhamento do relatório de corte"`).
 * Lembre o usuário de sincronizar o repositório com `git push`.
+
+---
+
+## 9. Uso Obrigatório das 3 Skills Globais de Frontend & Design (Sem Exceções)
+
+Em **toda e qualquer tarefa gráfica, visual, de design, layout, CSS, tipografia, responsividade, animação, componente ou interface frontend** neste projeto (sem exceções, incluindo ajustes pontuais, telas de impressão e novos módulos), o agente deve obrigatoriamente consultar e aplicar em conjunto as 3 skills globais do Antigravity antes de editar qualquer interface:
+
+1. **`apple-design`**: física de movimento natural e curvas com spring, resposta imediata ao toque/interação, profundidade, escala tipográfica fluida, `tabular-nums` (essencial nos valores monetários e relatórios), wayfinding, rótulos diretos e suporte completo a `prefers-reduced-motion`, `prefers-reduced-transparency` e `prefers-contrast`;
+2. **`uiux-designer`**: inteligência UI/UX e controle de qualidade visual, contraste WCAG AA mínimo (`>= 4.5:1`), alvos de toque mínimos (`>= 44px`), hierarquia visual clara, responsividade sem overflow horizontal e acabamento consistente de formulários, tabelas, cards e modais;
+3. **`frontend-expert`**: engenharia frontend modular adaptada à stack nativa do projeto (PHP 8.2+ MVC + Bootstrap 5.3.3 local + `assets/css/custom.css` + Vanilla JS em `assets/js/app.js` + `docs/DESIGN.md` enterprise UI), garantindo CLS zero, carregamento progressivo e aderência às diretrizes Anti-Slop Enterprise UI e Print to PDF nativo.

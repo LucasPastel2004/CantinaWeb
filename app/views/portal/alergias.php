@@ -94,7 +94,7 @@ $alergenosDoAluno  = $alergenosDoAluno ?? [];
                             $marcado = in_array((int)$alerg['id'], $alergenosDoAluno, true);
                             ?>
                             <div class="col-12 col-sm-6">
-                                <label class="p-3 border rounded d-flex align-items-start gap-3 h-100 cursor-pointer transition-all" style="background-color: <?php echo $marcado ? '#fffbeb' : '#ffffff'; ?>; border-color: <?php echo $marcado ? '#fde68a' : '#e2e8f0'; ?> !important;" for="alerg_<?php echo $alerg['id']; ?>">
+                                <label class="alergeno-card p-3 d-flex align-items-start gap-3 h-100 cursor-pointer" for="alerg_<?php echo $alerg['id']; ?>">
                                     <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" name="alergenos[]" value="<?php echo $alerg['id']; ?>" id="alerg_<?php echo $alerg['id']; ?>" <?php echo $marcado ? 'checked' : ''; ?>>
                                     <div class="flex-grow-1">
                                         <div class="font-weight-semibold text-dark mb-1">

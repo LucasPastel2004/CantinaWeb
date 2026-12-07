@@ -726,6 +726,22 @@ $router->get('/relatorios/dre/csv', [\App\Controllers\DreController::class, 'csv
     \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_ADMINISTRADOR)
 ]);
 
+// 7. Central de Ajuda e Manuais Integrados (Equipe da Cantina & Portal da Família)
+$router->get('/admin/manual', [\App\Controllers\ManualController::class, 'equipe'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_OPERADOR, \App\Core\RBAC::ROLE_ADMINISTRADOR])
+]);
+$router->get('/admin/manual/imprimir', [\App\Controllers\ManualController::class, 'equipeImprimir'], [
+    \App\Core\RBAC::requireRole([\App\Core\RBAC::ROLE_OPERADOR, \App\Core\RBAC::ROLE_ADMINISTRADOR])
+]);
+$router->get('/portal/ajuda', [\App\Controllers\ManualController::class, 'familiaPortal'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_RESPONSAVEL)
+]);
+$router->get('/portal/ajuda/imprimir', [\App\Controllers\ManualController::class, 'familiaImprimir'], [
+    \App\Core\RBAC::requireRole(\App\Core\RBAC::ROLE_RESPONSAVEL)
+]);
+$router->get('/ajuda', [\App\Controllers\ManualController::class, 'familiaPublica']);
+$router->get('/ajuda/imprimir', [\App\Controllers\ManualController::class, 'familiaImprimir']);
+
 // 9. Despacha a requisição HTTP atual
 $router->dispatch();
 

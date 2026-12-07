@@ -491,6 +491,27 @@ $dataExtenso = "{$diaSemanaStr}, {$diaStr} de {$mesStr} de {$anoStr}";
                             </a>
                         </div>
 
+                        <!-- Atalho 7: Manual de Uso e Ajuda -->
+                        <div class="col-12">
+                            <a href="<?php echo $baseUrl; ?>/admin/manual" class="action-tile-admin">
+                                <div class="d-flex align-items-center gap-2.5 overflow-hidden">
+                                    <div class="action-tile-icon">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                                            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="overflow-hidden">
+                                        <span class="d-block font-weight-bold text-dark text-truncate" style="font-size: 12.5px;">Manual de Uso e Ajuda</span>
+                                        <span class="text-muted d-block text-truncate" style="font-size: 11px;">Passo a passo completo do sistema e tira-dúvidas (imprimível em PDF)</span>
+                                    </div>
+                                </div>
+                                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" class="action-tile-arrow">
+                                    <path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
+                                </svg>
+                            </a>
+                        </div>
+
                     </div>
                 </div>
             </div>

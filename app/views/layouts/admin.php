@@ -47,7 +47,7 @@ $dataAtual = date('d/m/Y');
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
 
     <!-- Design System Corporativo Anti-Slop (Enterprise High-Density) -->
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.0.0'; ?>">
+    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.1.0'; ?>">
 
     <!-- Favicon Oficial -->
     <link rel="icon" type="image/jpeg" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg">
@@ -78,6 +78,9 @@ $dataAtual = date('d/m/Y');
                 </a>
             </div>
             <div class="d-flex align-items-center gap-1">
+                <a href="<?php echo $baseUrl; ?>/admin/manual" class="mobile-admin-badge text-decoration-none" title="Manual de Uso e Ajuda" aria-label="Manual de Uso e Ajuda">
+                    ?
+                </a>
                 <a href="<?php echo $baseUrl; ?>/operacional/caixa" class="mobile-admin-badge text-decoration-none <?php echo ($statusCaixa === 'Aberto') ? 'caixa-aberto' : 'caixa-fechado'; ?>">
                     <span class="bullet">●</span> <?php echo htmlspecialchars($turnoAtivo, ENT_QUOTES, 'UTF-8'); ?>
                 </a>
@@ -107,6 +110,6 @@ $dataAtual = date('d/m/Y');
 <script src="<?php echo $baseUrl; ?>/assets/js/bootstrap.bundle.min.js"></script>
 
 <!-- Utilitários e Scripts Vanilla JS -->
-<script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '8.0.0'; ?>"></script>
+<script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '8.1.0'; ?>"></script>
 </body>
 </html>

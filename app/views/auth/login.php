@@ -68,6 +68,12 @@ $tab = $tab ?? 'familia';
         <a href="<?php echo $baseUrl; ?>/primeiro-acesso" class="btn btn-enterprise btn-secondary w-100 py-2 text-center text-decoration-none">
             Ativar Primeiro Acesso
         </a>
+
+        <div class="text-center mt-3">
+            <a href="<?php echo $baseUrl; ?>/ajuda" class="text-microcopy text-primary text-decoration-none fw-medium">
+                Primeira vez usando? Veja o Guia Passo a Passo da Família &rarr;
+            </a>
+        </div>
     </form>
 <?php else: ?>
     <!-- Formulário de Login da Equipe Interna (Operador / Admin) -->

@@ -27,6 +27,7 @@ $isAdminActive = in_array($activeMenu, ['importacao', 'alunos', 'turmas', 'colab
 $isRelatoriosActive = in_array($activeMenu, ['relatorios', 'extrato_aluno', 'vendas_filtros', 'relatorio_alimento', 'devedores', 'corte_relatorio'], true);
 $isCardapioActive = in_array($activeMenu, ['produtos', 'categorias', 'cardapio'], true);
 $isProdutosActive = $isCardapioActive;
+$isManualActive = ($activeMenu === 'manual');
 ?>
 
 <!-- Backdrop para fechar menus em suspensão e mobile -->
@@ -147,6 +148,18 @@ $isProdutosActive = $isCardapioActive;
             </svg>
         </button>
         <?php endif; ?>
+
+        <!-- 7. Manual de Uso e Ajuda (Acesso direto para toda a equipe) -->
+        <a href="<?php echo $baseUrl; ?>/admin/manual"
+           class="dock-btn <?php echo $isManualActive ? 'is-current' : ''; ?>"
+           id="btnCategoryManual"
+           title="Manual de Uso e Ajuda"
+           aria-label="Manual de Uso e Ajuda">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+        </a>
     </nav>
 
     <!-- Rodapé do Dock: Botão de Encerramento de Sessão (Logout) -->

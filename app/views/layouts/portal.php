@@ -42,7 +42,7 @@ $nomeFormatadoTopo = implode(' ', array_map(function($p) use ($preposicoesLayout
 $inicialTopo = mb_strtoupper(mb_substr($nomeFormatadoTopo !== '' ? $nomeFormatadoTopo : 'R', 0, 1, 'UTF-8'), 'UTF-8');
 
 $isSaldoBaixo = ($saldoAtual < 5.00);
-$assetVersion = $assetVersion ?? '8.0.0';
+$assetVersion = $assetVersion ?? '8.1.0';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -78,6 +78,15 @@ $assetVersion = $assetVersion ?? '8.0.0';
 
         <!-- Widget de Saldo da Carteira Familiar (Azul Marinho Corporativo) -->
         <div class="d-flex align-items-center gap-2">
+            <a href="<?php echo $baseUrl; ?>/portal/ajuda" class="btn btn-enterprise btn-secondary btn-portal-header btn-sm text-decoration-none d-inline-flex align-items-center gap-1 <?php echo ($activeMenu === 'ajuda') ? 'active' : ''; ?>" title="Guia de Ajuda e Manual de Uso">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                <span class="d-none d-sm-inline">Ajuda</span>
+            </a>
+
             <a href="<?php echo $baseUrl; ?>/portal/carteira" class="btn btn-enterprise btn-secondary btn-portal-header btn-sm text-decoration-none" title="Ver Carteira Familiar e Extrato">
                 <span class="portal-header-label" style="font-size: 12px;">Saldo:</span>
                 <strong class="font-tabular ms-1 portal-header-value" style="font-size: 13px;">R$ <?php echo number_format($saldoAtual, 2, ',', '.'); ?></strong>
@@ -101,6 +110,7 @@ $assetVersion = $assetVersion ?? '8.0.0';
                         <div class="text-microcopy text-muted font-tabular"><?php echo $subtituloCargoLayout; ?></div>
                     </li>
                     <li><a class="dropdown-item mt-1" href="<?php echo $baseUrl; ?>/portal/perfil">Meus Dados</a></li>
+                    <li><a class="dropdown-item" href="<?php echo $baseUrl; ?>/portal/ajuda">Ajuda e Manual de Uso</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <form action="<?php echo $baseUrl; ?>/logout" method="POST" class="m-0">
@@ -230,6 +240,6 @@ $assetVersion = $assetVersion ?? '8.0.0';
 <script src="<?php echo $baseUrl; ?>/assets/js/bootstrap.bundle.min.js"></script>
 
 <!-- Scripts Vanilla JS Locais -->
-<script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '8.0.0'; ?>"></script>
+<script src="<?php echo $baseUrl; ?>/assets/js/app.js?v=<?php echo $assetVersion ?? '8.1.0'; ?>"></script>
 </body>
 </html>

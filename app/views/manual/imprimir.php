@@ -17,7 +17,7 @@ $modoImpressao = true;
 $emissao = date('d/m/Y \à\s H:i');
 $logoDataUri = class_exists(\App\Services\PdfService::class)
     ? \App\Services\PdfService::getLogoDataUri(false)
-    : ($baseUrl . '/assets/img/logo-colegio.jpg');
+    : ($baseUrl . '/assets/img/logo-colegio.png');
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">

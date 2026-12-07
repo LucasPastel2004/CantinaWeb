@@ -3227,11 +3227,7 @@ class RelatoriosController extends Controller
 
         $dados = $this->obterDadosLivroCaixa($dataInicio, $dataFim);
 
-        $logoPath = dirname(__DIR__, 2) . '/assets/img/logo-colegio.jpg';
-        $logoDataUri = '';
-        if (file_exists($logoPath)) {
-            $logoDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logoPath));
-        }
+        $logoDataUri = \App\Services\PdfService::getLogoDataUri(false);
 
         $this->render('relatorios/livro_caixa_pdf', [
             'dados'          => $dados,

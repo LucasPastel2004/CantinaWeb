@@ -38,7 +38,7 @@ $isManualActive = ($activeMenu === 'manual');
     <!-- Topo do Dock com Logotipo Oficial (Redireciona para a Visão Geral /admin) -->
     <div class="dock-header sidebar-header" style="background-color: #0f172a;">
         <a href="<?php echo $baseUrl; ?>/admin" class="dock-brand sidebar-brand" title="Monteiro Lobato — Visão Geral da Cantina" aria-label="Visão Geral da Cantina">
-            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="36" height="36" loading="eager" decoding="async" class="header-logo" style="width: 36px; height: 36px; max-width: 36px; max-height: 36px; border-radius: 50%; object-fit: cover; background-color: #ffffff; padding: 1.5px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 2px 6px rgba(0, 0, 0, 0.35);">
+            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>" alt="Logo Colégio Monteiro Lobato" width="36" height="36" loading="eager" decoding="async" class="header-logo" style="width: 36px; height: 36px; max-width: 36px; max-height: 36px; border-radius: 50%; object-fit: contain; background-color: transparent;">
             <div class="sidebar-brand-text d-none" aria-hidden="true">
                 <span class="sidebar-brand-name">Monteiro Lobato</span>
                 <span class="sidebar-brand-sub">Painel da Cantina</span>

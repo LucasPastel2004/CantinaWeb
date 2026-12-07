@@ -47,10 +47,10 @@ $dataAtual = date('d/m/Y');
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
 
     <!-- Design System Corporativo Anti-Slop (Enterprise High-Density) -->
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.1.0'; ?>">
+    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.2.0'; ?>">
 
     <!-- Favicon Oficial -->
-    <link rel="icon" type="image/jpeg" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg">
+    <link rel="icon" type="image/png" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>">
 </head>
 <body class="bg-surface">
 <a href="#mainContent" class="skip-to-content">Pular para o conteúdo principal</a>
@@ -70,7 +70,7 @@ $dataAtual = date('d/m/Y');
                     <svg class="icon-toggle-arrow" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/></svg>
                 </button>
                 <a href="<?php echo $baseUrl; ?>/admin" class="d-flex align-items-center gap-2 text-decoration-none">
-                    <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,0.25);">
+                    <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>" alt="Logo Colégio Monteiro Lobato" width="28" height="28" loading="eager" decoding="async" style="width: 28px; height: 28px; border-radius: 50%; object-fit: contain; background-color: transparent;">
                     <div class="d-flex flex-column">
                         <span class="mobile-admin-brand">Monteiro Lobato</span>
                         <span class="mobile-admin-sub">Painel da Cantina</span>

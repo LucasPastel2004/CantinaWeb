@@ -42,7 +42,7 @@ $nomeFormatadoTopo = implode(' ', array_map(function($p) use ($preposicoesLayout
 $inicialTopo = mb_strtoupper(mb_substr($nomeFormatadoTopo !== '' ? $nomeFormatadoTopo : 'R', 0, 1, 'UTF-8'), 'UTF-8');
 
 $isSaldoBaixo = ($saldoAtual < 5.00);
-$assetVersion = $assetVersion ?? '8.1.0';
+$assetVersion = $assetVersion ?? '8.2.0';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -59,7 +59,7 @@ $assetVersion = $assetVersion ?? '8.1.0';
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion; ?>">
 
     <!-- Favicon Oficial -->
-    <link rel="icon" type="image/jpeg" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg">
+    <link rel="icon" type="image/png" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion; ?>">
 </head>
 <body class="bg-surface d-flex flex-column min-vh-100">
 <a href="#portalMainContent" class="skip-to-content">Pular para o conteúdo principal</a>
@@ -69,7 +69,7 @@ $assetVersion = $assetVersion ?? '8.1.0';
     <div class="container-fluid px-3 px-md-4 d-flex align-items-center justify-content-between" style="max-width: 1140px;">
         <!-- Identidade Oficial -->
         <a href="<?php echo $baseUrl; ?>/portal" class="d-flex align-items-center text-decoration-none">
-            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: cover;">
+            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion; ?>" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: contain; background-color: transparent;">
             <div class="d-flex flex-column">
                 <span class="portal-brand-title">Monteiro Lobato</span>
                 <span class="text-microcopy">Portal da Família</span>

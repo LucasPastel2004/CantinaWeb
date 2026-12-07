@@ -15,10 +15,17 @@ $fornecedor = $fornecedor ?? [];
 $valorExtenso = $valorExtenso ?? '';
 $isPdf = $isPdf ?? false;
 
-$logoPath = dirname(__DIR__, 2) . '/assets/img/logo-colegio.jpg';
-$logoDataUri = '';
-if (file_exists($logoPath)) {
-    $logoDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logoPath));
+$logoDataUri = class_exists(\App\Services\PdfService::class)
+    ? \App\Services\PdfService::getLogoDataUri(false)
+    : '';
+if ($logoDataUri === '') {
+    $logoPng = dirname(__DIR__, 2) . '/assets/img/logo-colegio.png';
+    $logoJpg = dirname(__DIR__, 2) . '/assets/img/logo-colegio.jpg';
+    if (file_exists($logoPng)) {
+        $logoDataUri = 'data:image/png;base64,' . base64_encode((string)file_get_contents($logoPng));
+    } elseif (file_exists($logoJpg)) {
+        $logoDataUri = 'data:image/jpeg;base64,' . base64_encode((string)file_get_contents($logoJpg));
+    }
 }
 
 $dataPagamento = !empty($recibo['data_pagamento']) ? date('d/m/Y', strtotime($recibo['data_pagamento'])) : date('d/m/Y');

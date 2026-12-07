@@ -25,10 +25,10 @@ $title = !empty($pageTitle)
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
 
     <!-- Design System Corporativo Anti-Slop (Enterprise High-Density) -->
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.1.0'; ?>">
+    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.2.0'; ?>">
 
     <!-- Favicon Oficial -->
-    <link rel="icon" type="image/jpeg" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg">
+    <link rel="icon" type="image/png" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>">
 </head>
 <body class="bg-surface d-flex flex-column min-vh-100 justify-content-between">
 
@@ -36,7 +36,7 @@ $title = !empty($pageTitle)
     <div class="auth-card-container">
         <!-- Logotipo Oficial Centralizado (80px - 88px) -->
         <div class="text-center mb-4">
-            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="84" height="84" loading="eager" decoding="async" class="auth-logo mb-2" style="width: 84px; height: 84px; max-width: 84px; max-height: 84px; border-radius: 50%; object-fit: cover;">
+            <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>" alt="Logo Colégio Monteiro Lobato" width="84" height="84" loading="eager" decoding="async" class="auth-logo mb-2" style="width: 84px; height: 84px; max-width: 84px; max-height: 84px; border-radius: 50%; object-fit: contain; background-color: transparent;">
             <h1 class="auth-brand-name mb-0">Colégio Monteiro Lobato</h1>
             <span class="auth-brand-sub">Cantina Web &bull; Valores para o Futuro!</span>
         </div>

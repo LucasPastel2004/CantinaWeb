@@ -15,13 +15,14 @@ $baseUrl = $baseUrl ?? '';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>404 — Recurso Não Encontrado | Cantina Web</title>
     <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.0.0'; ?>">
+    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/custom.css?v=<?php echo $assetVersion ?? '8.2.0'; ?>">
+    <link rel="icon" type="image/png" href="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>">
 </head>
 <body class="d-flex flex-column min-vh-100 bg-surface">
     <header class="app-header">
         <div class="container-fluid d-flex align-items-center justify-content-between px-3" style="max-width: 1080px;">
             <div class="d-flex align-items-center">
-                <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: cover;">
+                <img src="<?php echo $baseUrl; ?>/assets/img/logo-colegio.png?v=<?php echo $assetVersion ?? '8.2.0'; ?>" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: contain; background-color: transparent;">
                 <div class="d-flex flex-column">
                     <span class="fw-bold" style="font-size: 13px; color: var(--text-main);">Colégio Monteiro Lobato</span>
                     <span class="text-microcopy">Cantina Web — Gestão Operacional e Nutricional</span>

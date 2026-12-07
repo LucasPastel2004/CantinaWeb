@@ -7,7 +7,7 @@ theme: "Editorial Utilitarian / High-Density Apple Enterprise Craft"
 institution:
   name: "Colégio Monteiro Lobato"
   tagline: "Valores para o Futuro!"
-  logo_asset: "logo-colegio.jpg"
+  logo_asset: "logo-colegio.png"
 ---
 
 # Design System & Diretrizes Visuais de Interface (V3 — Apple Enterprise Craft)
@@ -21,8 +21,8 @@ O objetivo é erradicar padrões genéricos de templates de IA ("AI slop" — ta
 ## 1. Identidade Visual e Branding Oficial
 
 ### Logo Oficial da Instituição
-* **Arquivo:** `assets/img/logo-colegio.jpg` (logo circular oficial com degradê azul celeste, livro aberto, pena e pássaros em revoada).
-* **Aplicação na Topbar:** Diâmetro fixo de `36px` a `38px`, perfeitamente circular, com micro-aro de contorno sutil (`box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04)`), garantindo separação elegante sobre o fundo branco.
+* **Arquivo:** `assets/img/logo-colegio.png` (PNG RGBA 512×512 com canal alfa real transparente, degradê azul celeste, livro aberto, pena e pássaros em revoada; mantidos derivados `logo-colegio.jpg` e `logo-colegio-thermal.jpg` para retrocompatibilidade e impressão térmica de 80mm).
+* **Aplicação na Topbar:** Diâmetro fixo de `36px` a `38px`, perfeitamente circular e transparente (`background-color: transparent`, `object-fit: contain`), com sombra sutil de profundidade sem fundo ou aro branco.
 * **Aplicação em Relatórios A4:** Canto superior esquerdo timbrado, dimensão `48px`, acompanhado pela tipografia institucional.
 * **Aplicação na Tela de Login:** Centralizado com `80px` a `88px` acima do título de acesso.
 
@@ -62,13 +62,13 @@ A paleta prioriza bases neutras de alto contraste com um **único azul nobre ins
 
 ### Dock de Navegação Lateral (Opção A — Azul Marinho Corporativo Monolítico)
 * **Corpo do Dock (`.app-sidebar`, `.dock-nav`):** `#0f172a` (Slate 900 / Dark Navy profundo) — coluna vertical contínua de 100vh com elegância corporativa, eliminando a fadiga visual de turnos operacionais.
-* **Cabeçalho do Logo (`.dock-header`):** `#0f172a` (mesma cor contínua da barra), eliminando recortes ou quebras visuais. O logotipo oficial do Colégio Monteiro Lobato repousa sobre um micro-aro circular protetor branco com relevo (`box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 2px 6px rgba(0, 0, 0, 0.35)` e fundo `#ffffff`), mantendo 100% da fidelidade e nitidez das cores originais da instituição.
+* **Cabeçalho do Logo (`.dock-header`):** `#0f172a` (mesma cor contínua da barra), eliminando recortes ou quebras visuais. O logotipo oficial do Colégio Monteiro Lobato (`logo-colegio.png`, com transparência real) flutua diretamente sobre a barra azul marinho com sombra suave de profundidade (`box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35)` e fundo `transparent`), sem fundo ou aro branco, recebendo destaque sutil em azul celeste no hover.
 * **Ícones em Repouso (`.dock-btn`):** `#94a3b8` (Slate 400 claro), garantindo contraste WCAG AA sobre a base marinho. Hover em `#1e293b` com ícone em `#ffffff`.
 * **Item Ativo / Flyout Aberto (`.dock-btn.active`, `.dock-btn.is-current`, `.dock-btn.flyout-open`):** Fundo no azul nobre institucional `#1d4ed8` com borda `#2563eb`, ícone em `#ffffff` e sombra de destaque `rgba(29, 78, 216, 0.4)`.
 * **Rodapé do Dock e Logout (`.dock-footer`, `.btn-dock-logout`):** `#0f172a` (mesma cor contínua da barra), perfeitamente integrado. Ícone discreto `#94a3b8` em repouso com transição suave em hover para fundo vermelho corporativo `#dc2626` e ícone `#ffffff`.
 * **Cabeçalhos dos Menus Flutuantes (`.flyout-header`):** `#0f172a` (mesma cor azul marinho da barra lateral) em todas as categorias (Operacional, Estoque, Financeiro, Administração e Relatórios). Título em branco puro (`#ffffff`) em caixa alta com tracking suave e botão de fechar (`.btn-flyout-close`) em tom neutro suave `#94a3b8` (hover `#ffffff`), criando uma extensão harmoniosa e elegante do dock.
 * **Topbar Superior Eliminada (Layout Full-Height sem Barras Transversais):** A antiga barra superior transversal (`.app-topbar`) foi removida de todas as telas operacionais e administrativas. Isso elimina poluição visual e liberação de espaço vertical imediato (+54px em telas normais e 100vh pleno no PDV Frente de Caixa), permitindo que os cards, grades e formulários iniciem diretamente no topo da tela com elegância e alta densidade, ao lado do Dock lateral de ícones.
-* **Barra Superior do Portal da Família (`.portal-header`, `.portal-nav-bar`):** Adota a mesma tonalidade nobre azul marinho corporativo do dock administrativo (`#0f172a` / `rgb(15, 23, 42)`) com divisores em `#1e293b`, logotipo protegido por aro branco circular com relevo, títulos e textos em alto contraste (`#ffffff` e `#94a3b8`) e abas ativas realçadas com borda inferior em azul celeste `#38bdf8`.
+* **Barra Superior do Portal da Família (`.portal-header`, `.portal-nav-bar`):** Adota a mesma tonalidade nobre azul marinho corporativo do dock administrativo (`#0f172a` / `rgb(15, 23, 42)`) com divisores em `#1e293b`, logotipo transparente flutuando diretamente sobre a barra com sombra suave (sem aro ou fundo branco), títulos e textos em alto contraste (`#ffffff` e `#94a3b8`) e abas ativas realçadas com borda inferior em azul celeste `#38bdf8`.
 * **Footer da Aplicação (`.app-admin-footer`, `.portal-footer`):** Adota a cor de fundo cinza contínua da página (`var(--surface-bg)`, `#edf2f7`) com borda superior sutil (`var(--border-subtle)`), eliminando o bloco branco transversal no rodapé e mantendo a barra de informações institucionais perfeitamente contínua e integrada à superfície da página.
 
 ### Cores Semânticas Funcionais (Uso Discreto e Pontual)

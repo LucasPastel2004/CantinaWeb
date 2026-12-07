@@ -41,12 +41,12 @@ class PdfService
      */
     public static function getLogoPath(): string
     {
-        $caminho = dirname(__DIR__, 2) . '/assets/img/logo-colegio.jpg';
-        if (file_exists($caminho)) {
-            return $caminho;
-        }
-
         $candidatos = [
+            dirname(__DIR__, 2) . '/assets/img/logo-colegio.png',
+            'assets/img/logo-colegio.png',
+            __DIR__ . '/../../assets/img/logo-colegio.png',
+            '/var/www/html/assets/img/logo-colegio.png',
+            dirname(__DIR__, 2) . '/assets/img/logo-colegio.jpg',
             'assets/img/logo-colegio.jpg',
             __DIR__ . '/../../assets/img/logo-colegio.jpg',
             '/var/www/html/assets/img/logo-colegio.jpg'
@@ -91,7 +91,8 @@ class PdfService
             if (!empty($path) && file_exists($path)) {
                 $data = file_get_contents($path);
                 if ($data !== false) {
-                    self::$cachedLogoDataUri = 'data:image/jpeg;base64,' . base64_encode($data);
+                    $mime = str_ends_with(strtolower($path), '.png') ? 'image/png' : 'image/jpeg';
+                    self::$cachedLogoDataUri = 'data:' . $mime . ';base64,' . base64_encode($data);
                     return self::$cachedLogoDataUri;
                 }
             }
@@ -105,7 +106,8 @@ class PdfService
         if (!empty($path) && file_exists($path)) {
             $data = file_get_contents($path);
             if ($data !== false) {
-                self::$cachedLogoDataUriOriginal = 'data:image/jpeg;base64,' . base64_encode($data);
+                $mime = str_ends_with(strtolower($path), '.png') ? 'image/png' : 'image/jpeg';
+                self::$cachedLogoDataUriOriginal = 'data:' . $mime . ';base64,' . base64_encode($data);
                 return self::$cachedLogoDataUriOriginal;
             }
         }

@@ -41,7 +41,7 @@ class Configuracao extends Model
                 'Cantina Web — Colégio Monteiro Lobato',
                 '12.345.678/0001-90',
                 '(11) 98765-4321',
-                'assets/img/logo-colegio.jpg',
+                'assets/img/logo-colegio.png',
                 0.01,
                 5.00,
                 60,

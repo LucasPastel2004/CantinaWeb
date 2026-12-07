@@ -235,10 +235,11 @@ h2, .h2-title {
   max-height: 38px !important;
   max-width: 38px !important;
   border-radius: 50% !important;
-  object-fit: cover !important;
+  object-fit: contain !important;
   flex-shrink: 0 !important;
   margin-right: var(--space-2);
-  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 2px 5px rgba(15, 23, 42, 0.06);
+  background-color: transparent !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
   display: inline-block;
 }
 
@@ -1291,17 +1292,17 @@ textarea.form-control {
   max-width: 36px !important;
   max-height: 36px !important;
   border-radius: 50% !important;
-  object-fit: cover !important;
+  object-fit: contain !important;
   margin-right: 0 !important;
-  background-color: #ffffff !important;
-  padding: 1.5px !important;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 3px 8px rgba(0, 0, 0, 0.35) !important;
+  background-color: transparent !important;
+  padding: 0 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
   transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast) ease;
 }
 
 .dock-brand:hover .header-logo {
   transform: scale(1.07);
-  box-shadow: 0 0 0 2px #38bdf8, 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.75), 0 4px 12px rgba(0, 0, 0, 0.45) !important;
 }
 
 .dock-nav,
@@ -1930,16 +1931,17 @@ textarea.form-control {
 }
 
 .portal-header .header-logo {
-  background: #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 3px 8px rgba(0, 0, 0, 0.35);
+  background: transparent;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
   border-radius: 50%;
-  padding: 1px;
+  object-fit: contain;
+  padding: 0;
   transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast) ease;
 }
 
 .portal-header a:hover .header-logo {
   transform: scale(1.06);
-  box-shadow: 0 0 0 2px #38bdf8, 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.75), 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
 .portal-brand-title {
@@ -2081,9 +2083,9 @@ textarea.form-control {
   width: 86px;
   height: 86px;
   border-radius: 50%;
-  object-fit: cover;
-  background-color: #ffffff;
-  box-shadow: 0 0 0 3px #ffffff, 0 10px 24px rgba(15, 23, 42, 0.12);
+  object-fit: contain;
+  background-color: transparent;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
 }
 
 .auth-brand-name {

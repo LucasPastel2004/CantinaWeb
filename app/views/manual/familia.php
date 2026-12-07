@@ -23,7 +23,7 @@ $modoImpressao = false;
     <title>Guia do Portal da Família — Colégio Monteiro Lobato</title>
     <link rel="stylesheet" href="<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/assets/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/assets/css/custom.css?v=<?php echo htmlspecialchars($assetVersion, ENT_QUOTES, 'UTF-8'); ?>">
-    <link rel="icon" type="image/jpeg" href="<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/assets/img/logo-colegio.jpg">
+    <link rel="icon" type="image/png" href="<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/assets/img/logo-colegio.png?v=<?php echo htmlspecialchars($assetVersion, ENT_QUOTES, 'UTF-8'); ?>">
 </head>
 <body class="bg-surface d-flex flex-column min-vh-100">
 <a href="#familiaManualMain" class="skip-to-content">Pular para o conteúdo principal</a>
@@ -31,7 +31,7 @@ $modoImpressao = false;
 <header class="portal-header">
     <div class="container-fluid px-3 px-md-4 d-flex align-items-center justify-content-between" style="max-width: 1140px;">
         <a href="<?php echo htmlspecialchars($voltarUrl, ENT_QUOTES, 'UTF-8'); ?>" class="d-flex align-items-center text-decoration-none">
-            <img src="<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/assets/img/logo-colegio.jpg" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: cover;">
+            <img src="<?php echo htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8'); ?>/assets/img/logo-colegio.png?v=<?php echo htmlspecialchars($assetVersion, ENT_QUOTES, 'UTF-8'); ?>" alt="Logo Colégio Monteiro Lobato" width="38" height="38" loading="eager" decoding="async" class="header-logo" style="width: 38px; height: 38px; max-width: 38px; max-height: 38px; border-radius: 50%; object-fit: contain; background-color: transparent;">
             <div class="d-flex flex-column">
                 <span class="portal-brand-title">Monteiro Lobato</span>
                 <span class="text-microcopy">Portal da Família &bull; Ajuda</span>

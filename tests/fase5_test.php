@@ -96,6 +96,7 @@ class Fase5Test
             'app/views/partials/pagination.php',
             'assets/css/custom.css',
             'assets/js/app.js',
+            'assets/img/logo-colegio.png',
             'assets/img/logo-colegio.jpg',
         ];
 
@@ -186,7 +187,7 @@ class Fase5Test
 
         $this->assert(str_contains($html, 'Portal da Família'), "Layout renderiza título do Portal da Família");
         $this->assert(str_contains($html, 'R$ 250,75'), "Layout renderiza saldo familiar com formatação brasileira (R$ 250,75)");
-        $this->assert(str_contains($html, 'logo-colegio.jpg'), "Layout renderiza logotipo oficial circular");
+        $this->assert(str_contains($html, 'logo-colegio.png'), "Layout renderiza logotipo oficial circular");
         $this->assert(str_contains($html, 'font-tabular'), "Layout inclui classes de tipografia tabular");
         $this->assert(str_contains($html, 'Responsável Teste'), "Layout exibe nome do responsável logado");
     }

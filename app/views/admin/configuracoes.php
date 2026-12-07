@@ -90,9 +90,9 @@ $csrfField = $csrf_field ?? '';
                             Logotipo Oficial da Instituição
                         </label>
                         <div class="d-flex align-items-center gap-3">
-                            <img src="<?php echo $baseUrl . '/' . htmlspecialchars((string)($configuracoes['logo_path'] ?? 'assets/img/logo-colegio.jpg'), ENT_QUOTES, 'UTF-8'); ?>" 
+                            <img src="<?php echo $baseUrl . '/' . htmlspecialchars((string)($configuracoes['logo_path'] ?? 'assets/img/logo-colegio.png'), ENT_QUOTES, 'UTF-8'); ?>" 
                                  alt="Logotipo Atual" width="48" height="48" 
-                                 style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);">
+                                 style="width: 48px; height: 48px; border-radius: 50%; object-fit: contain; background-color: transparent;">
                             <div class="flex-grow-1">
                                 <input type="file" class="form-control form-control-sm" id="logo" name="logo" accept=".jpg,.jpeg,.png,.webp">
                                 <span class="text-muted" style="font-size: 11px;">Formatos aceitos: JPG, PNG ou WebP (máx. 10 MB).</span>

@@ -72,7 +72,7 @@ $corteHtml = \App\Services\PdfService::gerarHtmlRelatorioCorte([
     'status_corte' => ['rotulo' => 'Corte Fechado'],
     'itens' => []
 ]);
-assertTeste(str_contains($corteHtml, 'data:image/jpeg;base64,'), "HTML Relatório de Corte inclui tag img com data:image/jpeg");
+assertTeste(str_contains($corteHtml, 'data:image/png;base64,') || str_contains($corteHtml, 'data:image/jpeg;base64,'), "HTML Relatório de Corte inclui tag img com data URI");
 assertTeste(str_contains($corteHtml, 'COLÉGIO MONTEIRO LOBATO') || str_contains($corteHtml, 'Colégio Monteiro Lobato'), "HTML Relatório de Corte contém título institucional");
 
 $caixaHtml = \App\Services\PdfService::gerarEspelhoFechamentoCaixaHtml([
@@ -81,7 +81,7 @@ $caixaHtml = \App\Services\PdfService::gerarEspelhoFechamentoCaixaHtml([
     'operador_nome' => 'Operador Teste',
     'status' => 'fechado'
 ]);
-assertTeste(str_contains($caixaHtml, 'data:image/jpeg;base64,'), "HTML Fechamento de Caixa inclui logotipo em data URI");
+assertTeste(str_contains($caixaHtml, 'data:image/png;base64,') || str_contains($caixaHtml, 'data:image/jpeg;base64,'), "HTML Fechamento de Caixa inclui logotipo em data URI");
 assertTeste(str_contains($caixaHtml, 'Colégio Monteiro Lobato'), "HTML Fechamento de Caixa contém denominação do colégio");
 
 $vendaHtml = \App\Services\PdfService::gerarEspelhoComprovanteVendaBalcaoHtml([

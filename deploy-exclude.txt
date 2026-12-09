@@ -22,6 +22,8 @@ README.md
 README*.md
 
 # Ambientes Locais de Teste e Containers Docker
+Dockerfile
+.dockerignore
 docker-compose.yml
 docker-data/
 .docker/

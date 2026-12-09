@@ -1,0 +1,3 @@
+# O código da aplicação é montado via volume em desenvolvimento local (./:/var/www/html).
+# Ignorar todo o contexto evita enviar arquivos locais, .git e segredos ao daemon Docker.
+*

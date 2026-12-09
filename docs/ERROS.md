@@ -3036,5 +3036,15 @@ Ao encontrar qualquer erro ou comportamento inesperado durante uma etapa de dese
   3. Adicionadas 4 asserções de regressão para o comportamento TLS em produção e desenvolvimento em `tests/email_primeiro_acesso_test.php` (27/27 asserções aprovadas) e validada a manutenção integral de `SEC-03` em `tests/fase26_appsec_hardening_test.php` (54/54 asserções aprovadas).
 - Como evitar no futuro: Ao aplicar verificação estrita de nome de certificado (`verify_peer_name` / `peer_name`) em servidores SMTP compartilhados (como Hostnet Ultramail), validar em modo somente leitura o SAN real do certificado remoto e manter `smtp_peer_name` configurável quando o domínio personalizado aponta via registro A para infraestrutura de e-mail compartilhada.
 
+---
+
+## 2026-12-09 - Falha TLS x509 no BuildKit ao executar `docker compose build --pull` para `cantina_app`
+
+- Sintoma: `failed to authorize: failed to fetch oauth token: Post "https://auth.docker.io/token": tls: failed to verify certificate: x509: certificate signed by unknown authority` ao executar `docker compose build --pull --no-cache app`.
+- Causa: O resolvedor de metadados do BuildKit não confiava no certificado intermediário da rede ao consultar `auth.docker.io`, enquanto o daemon principal do Docker (`docker pull`) utilizava corretamente a cadeia de certificados do host.
+- Solução aplicada: Executado `docker pull php:8.2-apache` diretamente para atualizar a imagem base local para a versão mais recente (`sha256:b984866993ba8189f1df9f4fc4a09be9ad7603fd27b20e42a693c830f751f98d`), seguido de `docker compose build --no-cache app` consumindo a imagem recém-baixada e aplicando `apt-get update && apt-get upgrade -y`.
+- Como evitar no futuro: Quando `docker compose build --pull` falhar por validação TLS do BuildKit em ambientes corporativos/proxy, atualizar primeiro a imagem base com `docker pull <imagem>` e executar o build sem a flag `--pull`.
+
+
 
 

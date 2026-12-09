@@ -1,6 +1,7 @@
 services:
   app:
-    image: php:8.2-apache
+    build: .
+    image: cantina_app:latest
     container_name: cantina_app
     restart: unless-stopped
     ports:
@@ -9,10 +10,6 @@ services:
       - ./:/var/www/html
     environment:
       - APACHE_DOCUMENT_ROOT=/var/www/html
-    command: >
-      bash -c "a2enmod rewrite headers &&
-               docker-php-ext-install pdo pdo_mysql &&
-               apache2-foreground"
     depends_on:
       - db
 
